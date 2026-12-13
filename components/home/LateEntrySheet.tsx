@@ -5,7 +5,6 @@ import { StepRow } from "@/components/quick/StepRow";
 import { FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useAddTimed, useStatsLogs } from "@/lib/data/logs";
@@ -54,7 +53,7 @@ import { CATEGORIES } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 import { tapFeedback } from "@/lib/ui/haptics";
 
-const SIDES: { value: BreastSide | ""; label: string }[] = [
+const SIDES: { value: BreastSide; label: string }[] = [
   { value: "left", label: "Trái" },
   { value: "right", label: "Phải" },
 ];
@@ -86,6 +85,34 @@ function Chip({
     >
       {label}
     </button>
+  );
+}
+
+// The sheet's two-way choices (type, mode, side). Chips like every other
+// answer here, filled when chosen: the segmented control's chosen half hardly
+// stood out on the sheet (the user, 2026-12-13). `value` null lights neither.
+export function Choices<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T | null;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1.5">
+      {options.map((option) => (
+        <Chip
+          key={option.value}
+          on={option.value === value}
+          label={option.label}
+          onClick={() => onChange(option.value)}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -186,13 +213,13 @@ export function LateEntrySheetView({
       }
     >
       <div className="flex flex-col gap-4 pt-1">
-        <Segmented
+        <Choices
           label="Ghi sau cho"
           options={LATE_TYPES}
           value={type}
           onChange={(next) => onEvent({ kind: "type", type: next })}
         />
-        <Segmented
+        <Choices
           label="Xong chưa?"
           options={LATE_MODES[type]}
           value={mode}
@@ -202,13 +229,11 @@ export function LateEntrySheetView({
         {breast && (
           <div className="flex flex-col gap-2">
             <span className={FIELD_LABEL}>Bên nào?</span>
-            <Segmented
+            <Choices
               label="Bên nào?"
               options={SIDES}
-              value={state.side ?? ""}
-              onChange={(next) => {
-                if (next !== "") onEvent({ kind: "side", side: next });
-              }}
+              value={state.side}
+              onChange={(next) => onEvent({ kind: "side", side: next })}
             />
             {nextSide && (
               <span className={cx(SMALL, "text-muted")}>
