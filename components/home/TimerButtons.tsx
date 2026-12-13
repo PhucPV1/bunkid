@@ -15,6 +15,7 @@ import {
   CATEGORY_TEXT,
 } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
+import { LateButton } from "./LateButton";
 import { GROUP_LABEL } from "./sectionTitle";
 
 type TimerAction = Extract<QuickAction, { kind: "timer" }>;
@@ -29,16 +30,26 @@ export function TimerButtons({
   busy,
   onTimer,
   suggestSide = null,
+  onLate,
 }: {
   running: RunningLog[];
   busy: boolean;
   onTimer: (button: TimerButton) => void;
   // Spec 2026-11-17 §5.3: the breast side to label "Nên bú"; null shows no label.
   suggestSide?: BreastSide | null;
+  // Spec 2026-12-13 R32: opens "Ghi sau"; the button sits beside the title.
+  onLate?: () => void;
 }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className={GROUP_LABEL}>Bấm giờ</h2>
+      {onLate ? (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={GROUP_LABEL}>Bấm giờ</h2>
+          <LateButton onClick={onLate} />
+        </div>
+      ) : (
+        <h2 className={GROUP_LABEL}>Bấm giờ</h2>
+      )}
       <div className="grid grid-cols-5 gap-1">
         {TIMER_ACTIONS.map((action) => {
           const on = isActionRunning(action, running);

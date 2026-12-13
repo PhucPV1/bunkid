@@ -74,6 +74,7 @@ export function HeroCardView({
   onTimer,
   onStop,
   nextSide = null,
+  onLate,
 }: {
   state: HeroState<LogRow>;
   now: Date;
@@ -84,6 +85,8 @@ export function HeroCardView({
   onStop: (log: LogRow) => void;
   // Spec 2026-11-17 §5.3: which side to offer first; null shows no hint.
   nextSide?: NextSide | null;
+  // Spec 2026-12-13 R33: opens "Ghi sau"; shown under the two feed buttons.
+  onLate?: () => void;
 }) {
   if (state.kind === "none") return null;
 
@@ -110,6 +113,12 @@ export function HeroCardView({
         {feedButton(LEFT, "left", "Bú trái")}
         {feedButton(RIGHT, "right", "Bú phải")}
       </div>
+      {onLate && (
+        <Button variant="secondary" size="md" block onClick={() => onLate()}>
+          <Icon name="clock" size={18} strokeWidth={2.2} />
+          Bé bú xong rồi, ghi sau
+        </Button>
+      )}
       {nextSide && (
         <span className="text-center text-[13px] leading-[18px] text-muted tabular-nums">
           Lần trước: {nextSide.last === "left" ? "trái" : "phải"} lúc{" "}
