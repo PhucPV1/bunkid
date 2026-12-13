@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { PendingMark } from "@/components/sync/PendingMark";
+import { Button } from "@/components/ui/Button";
 import { findElements } from "@/components/ui/testTree";
 import type { HeroState } from "@/lib/rules/hero";
 import type { LogRow } from "@/lib/supabase/rows";
@@ -259,5 +260,59 @@ describe("HeroCardView next-side hint (spec 2026-11-17 §5.3)", () => {
     );
     expect(awake).not.toContain("Nên bú");
     expect(awake).not.toContain("Lần trước");
+  });
+});
+
+// Spec 2026-12-13 R33.
+describe("HeroCardView 'Ghi sau' button", () => {
+  const LABEL = "Bé bú xong rồi, ghi sau";
+  const overdue: HeroState<LogRow> = {
+    kind: "overdue",
+    due: new Date("2026-11-14T04:40:00Z"),
+    lateMinutes: 20,
+  };
+  const nextSide = {
+    suggest: "right" as const,
+    last: "left" as const,
+    lastAt: "2026-11-14T03:05:00.000Z",
+  };
+
+  it("sits between the feed buttons and 'Lần trước' when overdue or empty", () => {
+    for (const state of [overdue, { kind: "empty" }] as HeroState<LogRow>[]) {
+      const out = html(props(state, { nextSide, onLate: () => {} }));
+      const button = out.match(
+        /<button type="button" class="([^"]*)"><svg width="18" height="18"[^>]*><path d="([^"]*)"><\/path><\/svg>Bé bú xong rồi, ghi sau<\/button>/,
+      );
+      expect(button, state.kind).not.toBeNull();
+      expect(button?.[1]).toContain("glass text-ink");
+      expect(button?.[1]).toContain("min-h-11");
+      expect(button?.[1]).toContain("w-full");
+      expect(button?.[2]).toBe(ICON_PATHS.clock);
+      expect(out.indexOf("Bú phải")).toBeLessThan(out.indexOf(LABEL));
+      expect(out.indexOf(LABEL)).toBeLessThan(out.indexOf("Lần trước:"));
+    }
+  });
+
+  it("calls onLate with no argument", () => {
+    const onLate = vi.fn();
+    const [late] = findElements(
+      HeroCardView(props(overdue, { onLate })),
+      (el) => el.type === Button && el.props.block === true,
+    );
+    (late.props.onClick as (event: unknown) => void)({ type: "click" });
+    expect(onLate).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("is not shown on the other cards, nor without onLate", () => {
+    const sleeping = row({ type: "sleep", details: {} });
+    for (const state of [
+      { kind: "running", log: row({}) },
+      { kind: "running", log: sleeping },
+      { kind: "awake", since: new Date("2026-11-14T04:00:00Z") },
+      { kind: "none" },
+    ] as HeroState<LogRow>[])
+      expect(html(props(state, { onLate: () => {} }))).not.toContain(LABEL);
+    expect(html(props(overdue))).not.toContain(LABEL);
+    expect(html(props({ kind: "empty" }))).not.toContain(LABEL);
   });
 });
