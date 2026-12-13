@@ -1,7 +1,7 @@
 import type { LogLike } from "./describeLog";
 import { formatMinutes } from "./hero";
-import { formatVnTime } from "./time";
-import type { RunningLog } from "./timer";
+import { formatVnTime, vnDateString } from "./time";
+import type { BreastSide, RunningLog } from "./timer";
 
 // Spec 2026-12-13: "Ghi sau", a breast feed or a sleep logged after the fact
 // from "how long" and "how long ago" instead of clock times.
@@ -181,4 +181,220 @@ export function overlapText(log: LogLike): string {
 // (unique index logs_one_running_timer), so "still going" cannot start one.
 export function lateBlocked(running: RunningLog[], type: LateType): boolean {
   return running.some((log) => log.type === type);
+}
+
+export type LateDuration = { minutes: number | null; custom: boolean };
+export type LateAgo = { minutes: number; custom: boolean };
+
+// R53: everything the sheet remembers.
+export type LateState = {
+  type: LateType;
+  mode: LateMode;
+  side: BreastSide | null;
+  // null minutes: not chosen yet (breast then follows the usual length).
+  breast: LateDuration;
+  sleep: LateDuration;
+  // "Xong lúc nào?" and "Bé bắt đầu … từ lúc nào?" keep separate answers.
+  ago: LateAgo;
+  startAgo: LateAgo;
+  touched: boolean;
+};
+
+export type LateEvent =
+  | { kind: "type"; type: LateType }
+  | { kind: "mode"; mode: LateMode }
+  | { kind: "side"; side: BreastSide }
+  | { kind: "durationChip"; minutes: number }
+  | { kind: "durationOther"; current: number | null }
+  | { kind: "durationStep"; dir: -1 | 1; current: number | null }
+  | { kind: "agoChip"; minutes: number }
+  | { kind: "agoOther" }
+  | { kind: "agoStep"; dir: -1 | 1 };
+
+export function initialLateState(suggestSide: BreastSide | null): LateState {
+  return {
+    type: "breast",
+    mode: "done",
+    side: suggestSide,
+    breast: { minutes: null, custom: false },
+    sleep: { minutes: null, custom: false },
+    ago: { minutes: 0, custom: false },
+    startAgo: { minutes: 0, custom: false },
+    touched: false,
+  };
+}
+
+function withDuration(state: LateState, next: LateDuration): LateState {
+  const now = state[state.type];
+  if (now.minutes === next.minutes && now.custom === next.custom) return state;
+  return { ...state, [state.type]: next, touched: true };
+}
+
+function withAgo(state: LateState, next: LateAgo): LateState {
+  const key = state.mode === "done" ? "ago" : "startAgo";
+  const now = state[key];
+  if (now.minutes === next.minutes && now.custom === next.custom) return state;
+  return { ...state, [key]: next, touched: true };
+}
+
+// R53. An event that changes nothing returns the same object, which is how a
+// held − or + button learns that it reached the limit.
+export function lateReducer(state: LateState, event: LateEvent): LateState {
+  switch (event.kind) {
+    case "type":
+      return event.type === state.type
+        ? state
+        : { ...state, type: event.type, touched: true };
+    case "mode":
+      return event.mode === state.mode
+        ? state
+        : { ...state, mode: event.mode, touched: true };
+    case "side":
+      return event.side === state.side
+        ? state
+        : { ...state, side: event.side, touched: true };
+    case "durationChip":
+      return withDuration(state, { minutes: event.minutes, custom: false });
+    case "durationOther":
+      return withDuration(state, {
+        minutes: event.current ?? DURATION_OTHER_START[state.type],
+        custom: true,
+      });
+    case "durationStep": {
+      const base = state[state.type].minutes ?? event.current;
+      if (base === null) return state;
+      const { min, max, step } = DURATION_LIMIT[state.type];
+      return withDuration(state, {
+        minutes: clamp(base + event.dir * step, min, max),
+        custom: true,
+      });
+    }
+    case "agoChip":
+      return withAgo(state, { minutes: event.minutes, custom: false });
+    case "agoOther":
+      return withAgo(state, { minutes: lateAgo(state).minutes, custom: true });
+    case "agoStep":
+      return withAgo(state, {
+        minutes: clamp(lateAgo(state).minutes + event.dir, 0, AGO_MAX),
+        custom: true,
+      });
+  }
+}
+
+// The "how long ago" answer of the current mode.
+export function lateAgo(state: LateState): LateAgo {
+  return state.mode === "done" ? state.ago : state.startAgo;
+}
+
+// R18: the breast duration in use. Until the user picks one it follows the
+// usual length; a usual length that is not a chip shows in the "Khác" row.
+export function breastDuration(
+  state: LateState,
+  usual: number | null,
+): LateDuration {
+  if (state.breast.minutes !== null) return state.breast;
+  if (usual === null) return { minutes: null, custom: false };
+  const chip = DURATION_CHIPS.breast.some((c) => c.minutes === usual);
+  return { minutes: usual, custom: !chip };
+}
+
+// R18: the duration in use for the current type.
+export function lateDuration(
+  state: LateState,
+  usual: number | null,
+): LateDuration {
+  return state.type === "breast" ? breastDuration(state, usual) : state.sleep;
+}
+
+// R10.
+export function lateReady(input: {
+  state: LateState;
+  duration: LateDuration;
+  blocked: boolean;
+}): boolean {
+  const { state, duration, blocked } = input;
+  if (state.type === "breast" && state.side === null) return false;
+  if (state.mode === "going") return !blocked;
+  return duration.minutes !== null;
+}
+
+const SIDE_TEXT: Record<BreastSide, string> = { left: "trái", right: "phải" };
+
+function dayWords(start: Date, end: Date, now: Date): string {
+  const today = vnDateString(now);
+  const from = formatVnTime(start);
+  const to = formatVnTime(end);
+  if (vnDateString(end) !== today) return `Từ ${from} đến ${to} hôm qua`;
+  if (vnDateString(start) !== today)
+    return `Từ ${from} hôm qua đến ${to} hôm nay`;
+  return `Từ ${from} đến ${to} hôm nay`;
+}
+
+// R11: the two lines of the summary card. `blocked` only matters while "still
+// going" is chosen.
+export function lateSummary(input: {
+  state: LateState;
+  duration: LateDuration;
+  blocked: boolean;
+  now: Date;
+}): { title: string; sub: string } {
+  const { state, duration, blocked, now } = input;
+  const breast = state.type === "breast";
+  if (state.mode === "going" && blocked)
+    return breast
+      ? {
+          title: "Đang có timer bú chạy",
+          sub: "Bấm Dừng ở Hôm nay khi bé bú xong",
+        }
+      : {
+          title: "Đang có timer ngủ chạy",
+          sub: "Bấm Dừng ở Hôm nay khi bé dậy",
+        };
+  if (breast && state.side === null)
+    return { title: "Chọn bên bú", sub: "Bấm Trái hoặc Phải ở trên" };
+  const name = breast ? `bú ${SIDE_TEXT[state.side ?? "left"]}` : "ngủ";
+  if (state.mode === "going") {
+    const { start } = lateTimes({
+      mode: "going",
+      durationMin: 0,
+      agoMin: state.startAgo.minutes,
+      now,
+    });
+    return {
+      title: `Đang ${name} · từ ${formatVnTime(start)}`,
+      sub: breast
+        ? "Đồng hồ chạy tiếp, bú xong thì bấm Dừng"
+        : "Đồng hồ chạy tiếp, bé dậy thì bấm Dừng",
+    };
+  }
+  if (duration.minutes === null)
+    return {
+      title: breast ? "Chọn thời lượng bú" : "Chọn thời lượng ngủ",
+      sub: "Bấm một chip ở trên, hoặc Khác",
+    };
+  const { start, end } = lateTimes({
+    mode: "done",
+    durationMin: duration.minutes,
+    agoMin: state.ago.minutes,
+    now,
+  });
+  const length = formatMinutes(duration.minutes);
+  return {
+    title: breast
+      ? `Bú ${SIDE_TEXT[state.side ?? "left"]} · ${length}`
+      : `Ngủ · ${length}`,
+    sub: dayWords(start, end ?? start, now),
+  };
+}
+
+// R26: the text of the main button.
+export function lateCta(state: LateState, now: Date): string {
+  if (state.mode === "done") return "Lưu";
+  const { start } = lateTimes({
+    mode: "going",
+    durationMin: 0,
+    agoMin: state.startAgo.minutes,
+    now,
+  });
+  return `Bấm giờ từ ${formatVnTime(start)}`;
 }
