@@ -757,3 +757,28 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 42 — Ghi sau cho Bú mẹ và Ngủ (spec 2026-12-13)
+
+Bước này có ghi dữ liệu thật: làm xong thì xóa các bản ghi thử trong Nhật ký. Một máy là đủ.
+
+1. Mở Hôm nay khi không có timer nào chạy. Kỳ vọng: cạnh chữ "Bấm giờ" có nút "Quên bấm? Ghi sau"; nếu thẻ lớn đang có "Bú trái" / "Bú phải" thì ngay dưới hai nút đó có nút "Bé bú xong rồi, ghi sau".
+2. Bấm "Quên bấm? Ghi sau". Kỳ vọng: sheet "Ghi sau" trượt lên, đang ở "Bú mẹ" và "Bú xong rồi"; bên bú chọn sẵn bên gợi ý kèm dòng "Lần trước: … lúc …"; nếu bé đã có từ 3 cữ bú trong 7 ngày thì có dòng "{tên bé} thường bú … phút" và thời lượng đó được chọn sẵn; "Vừa xong" được chọn sẵn; thẻ tóm tắt ghi "Bú … · … phút" và "Từ … đến … hôm nay". Không chip nào bị cắt chữ.
+3. Bấm "Lưu". Kỳ vọng: sheet đóng, có thông báo "Đã ghi Bú … · … phút lúc …" kèm "Hoàn tác"; "Bú gần nhất" và cữ tới trên Hôm nay đổi theo. Bấm "Hoàn tác". Kỳ vọng: bản ghi biến mất, các ô trở lại như trước.
+4. Mở lại sheet, ở "Xong lúc nào?" bấm "5p trước" rồi "Khác", bấm + hai lần. Kỳ vọng: hàng − + ghi "7 phút trước" và "lúc …" đúng bằng giờ hiện tại trừ 7 phút; thẻ tóm tắt đổi theo. Giữ nút +. Kỳ vọng: số chạy liên tục, thả ra thì dừng. Ở "Bú khoảng bao lâu?" bấm "Khác" rồi chỉnh về 12 phút. Bấm "Lưu". Kỳ vọng: Nhật ký có cữ bú 12 phút với giờ đúng như thẻ tóm tắt đã ghi.
+5. Mở lại sheet, gạt sang "Ngủ". Kỳ vọng: không còn "Bên nào?"; không chip thời lượng nào được chọn; nút "Lưu" mờ và thẻ tóm tắt ghi "Chọn thời lượng ngủ". Bấm "45p" rồi "Lưu". Kỳ vọng: Nhật ký có giấc ngủ 45 phút kết thúc lúc vừa bấm.
+6. Mở lại sheet, gạt "Ngủ", gạt "Vẫn đang ngủ", bấm "10p trước". Kỳ vọng: nút chính ghi "Bấm giờ từ …" với giờ hiện tại trừ 10 phút. Bấm nút đó. Kỳ vọng: sheet đóng; thẻ lớn hiện "Đang ngủ" với đồng hồ chạy từ khoảng 10:00. Bấm "Dừng". Kỳ vọng: giấc ngủ dài khoảng 10 phút vào Nhật ký.
+7. Bấm giờ "Ngủ" để có một timer đang chạy, mở sheet, gạt "Ngủ" rồi "Vẫn đang ngủ". Kỳ vọng: thẻ tóm tắt ghi "Đang có timer ngủ chạy", nút chính mờ. Đóng sheet, bấm "Dừng".
+8. Mở sheet, gạt "Ngủ", chọn một thời lượng và một mốc "trước" sao cho đè lên giấc ngủ vừa ghi ở mục 5. Kỳ vọng: có dòng cam "Trùng với giấc ngủ …–…", nút "Lưu" vẫn bấm được. Đóng sheet, không lưu.
+9. Mở một tab khác (Nhật ký), bấm "+". Kỳ vọng: ở nhóm "Bấm giờ" có nút "Quên bấm? Ghi sau"; bấm vào thì sheet "+" đóng và sheet "Ghi sau" mở ở "Bú mẹ". Đổi một lựa chọn rồi bấm nút Đóng. Kỳ vọng: hỏi "Bỏ thay đổi?". Bấm "Bỏ thay đổi".
+10. Bật chế độ máy bay, ghi sau một cữ bú. Kỳ vọng: bản ghi hiện ngay kèm dấu chờ đồng bộ. Tắt chế độ máy bay. Kỳ vọng: dấu chờ mất, máy khác trong gia đình thấy bản ghi.
+11. Bật Ban đêm, mở sheet. Kỳ vọng: chip được chọn, dòng cảnh báo và thẻ tóm tắt đều đọc được. Tắt Ban đêm.
+12. Xóa các bản ghi thử trong Nhật ký.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
