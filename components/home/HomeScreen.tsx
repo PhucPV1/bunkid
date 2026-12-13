@@ -132,6 +132,7 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
               onTimer={actions.pressTimer}
               onStop={actions.stopTimer}
               nextSide={nextSide}
+              onLate={actions.openLate}
             />
           )}
 
@@ -163,6 +164,7 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
             busy={actions.busy}
             onTimer={actions.pressTimer}
             suggestSide={nextSide?.suggest ?? null}
+            onLate={actions.openLate}
           />
 
           <QuickLogGrid

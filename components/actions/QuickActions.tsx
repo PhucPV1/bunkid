@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { LateEntrySheet } from "@/components/home/LateEntrySheet";
 import { PumpSheet } from "@/components/home/PumpSheet";
 import { QuickEntrySheet } from "@/components/home/QuickEntrySheet";
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
@@ -115,6 +116,8 @@ export type QuickActionsValue = {
   openActionSheet: (groups?: QuickActionGroup[]) => void;
   toggleActionSheet: () => void;
   closeActionSheet: () => void;
+  // Spec 2026-12-13 R35: opens the "Ghi sau" sheet, on Bú mẹ.
+  openLate: () => void;
 };
 
 const QuickActionsContext = createContext<QuickActionsValue | null>(null);
@@ -148,6 +151,7 @@ export function QuickActionsProvider({
   const [pumpStopped, setPumpStopped] = useState<string | null>(null);
   // Spec §7.4: the Undo toast for that stop waits until the ml sheet closes.
   const [heldToast, setHeldToast] = useState<UndoToast | null>(null);
+  const [late, setLate] = useState(false);
 
   const rows = logs.data ?? [];
   const running = toRunning(rows);
@@ -217,6 +221,7 @@ export function QuickActionsProvider({
     openActionSheet: (groups) => dispatchActionSheet({ type: "open", groups }),
     toggleActionSheet: () => dispatchActionSheet({ type: "toggle" }),
     closeActionSheet: () => dispatchActionSheet({ type: "close" }),
+    openLate: () => setLate(true),
   };
 
   return (
@@ -231,6 +236,16 @@ export function QuickActionsProvider({
           rows={rows}
           onSaved={(saved) => showUndo(instantToast(saved))}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {late && (
+        <LateEntrySheet
+          baby={baby}
+          userId={userId}
+          rows={rows}
+          running={running}
+          onSaved={showUndo}
+          onClose={() => setLate(false)}
         />
       )}
       {pumpStopped && (

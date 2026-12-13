@@ -1,5 +1,6 @@
 "use client";
 
+import { LateButton } from "@/components/home/LateButton";
 import { HintBadge } from "@/components/ui/HintBadge";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
@@ -33,6 +34,7 @@ export function QuickActionGrid({
   onPick,
   suggestSide = null,
   groups,
+  onLate,
 }: {
   running: RunningLog[];
   onPick: (action: QuickAction) => void;
@@ -40,6 +42,8 @@ export function QuickActionGrid({
   suggestSide?: BreastSide | null;
   // Draw only these groups; all three when left out.
   groups?: QuickActionGroup[];
+  // Spec 2026-12-13 R34: opens "Ghi sau"; the button sits beside "Bấm giờ".
+  onLate?: () => void;
 }) {
   // Like TimerButtons: "Dừng …" is only read out, the label keeps the name.
   const roundButton = (action: QuickAction) => {
@@ -113,9 +117,18 @@ export function QuickActionGrid({
         const timers = group === "timer";
         return (
           <section key={group} className="flex flex-col gap-2">
-            <h3 className="text-[13px] leading-[18px] font-semibold text-muted">
-              {title}
-            </h3>
+            {timers && onLate ? (
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[13px] leading-[18px] font-semibold text-muted">
+                  {title}
+                </h3>
+                <LateButton onClick={onLate} />
+              </div>
+            ) : (
+              <h3 className="text-[13px] leading-[18px] font-semibold text-muted">
+                {title}
+              </h3>
+            )}
             <div
               className={
                 timers ? "grid grid-cols-5 gap-1" : "grid grid-cols-4 gap-2"
@@ -140,6 +153,7 @@ export function ActionSheetView({
   onPick,
   suggestSide = null,
   groups,
+  onLate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -148,6 +162,7 @@ export function ActionSheetView({
   onPick: (action: QuickAction) => void;
   suggestSide?: BreastSide | null;
   groups?: QuickActionGroup[];
+  onLate?: () => void;
 }) {
   return (
     <Sheet
@@ -161,6 +176,7 @@ export function ActionSheetView({
         onPick={onPick}
         suggestSide={suggestSide}
         groups={groups}
+        onLate={onLate}
       />
     </Sheet>
   );
@@ -187,6 +203,10 @@ export function ActionSheet({
       running={actions.running}
       suggestSide={actions.suggestSide}
       groups={groups}
+      onLate={() => {
+        onClose();
+        actions.openLate();
+      }}
       onPick={(action) => {
         onClose();
         if (action.kind === "timer") actions.pressTimer(action.button);
