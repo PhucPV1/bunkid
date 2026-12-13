@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { StepRow, type StepSide } from "@/components/quick/StepRow";
 import { Button } from "@/components/ui/Button";
-import { Segmented } from "@/components/ui/Segmented";
 import { findElements } from "@/components/ui/testTree";
 import {
   initialLateState,
@@ -13,7 +12,7 @@ import {
 } from "@/lib/rules/lateEntry";
 import type { RunningLog } from "@/lib/rules/timer";
 import { ICON_PATHS } from "@/lib/ui/icons";
-import { LateEntrySheetView } from "./LateEntrySheet";
+import { Choices, LateEntrySheetView } from "./LateEntrySheet";
 
 type Props = ComponentProps<typeof LateEntrySheetView>;
 
@@ -134,6 +133,28 @@ describe("LateEntrySheetView: a finished breast feed", () => {
     );
   });
 
+  // The user, 2026-12-13: the segmented look did not show clearly which of
+  // "Bú mẹ", "Bú xong rồi", "Trái" was chosen. They are chips now, filled when on.
+  it("draws type, mode and side as chips, filled when chosen", () => {
+    const markup = html();
+    const ON =
+      'aria-pressed="true" class="min-h-11 rounded-full px-1 text-center text-[15px] whitespace-nowrap bg-ink font-semibold text-bg">';
+    const OFF =
+      'aria-pressed="false" class="min-h-11 rounded-full px-1 text-center text-[15px] whitespace-nowrap glass font-medium text-ink">';
+    for (const label of ["Bú mẹ", "Bú xong rồi", "Phải"])
+      expect(markup).toContain(`${ON}${label}<`);
+    for (const label of ["Ngủ", "Vẫn đang bú", "Trái"])
+      expect(markup).toContain(`${OFF}${label}<`);
+    for (const group of ["Ghi sau cho", "Xong chưa?", "Bên nào?"])
+      expect(markup).toContain(
+        `role="group" aria-label="${group}" class="grid grid-cols-2 gap-1.5"`,
+      );
+    // No side chosen yet: neither chip is filled.
+    const noSide = html({ state: initialLateState(null), nextSide: null });
+    expect(noSide).toContain(`${OFF}Trái<`);
+    expect(noSide).toContain(`${OFF}Phải<`);
+  });
+
   it("sends an event for each control", () => {
     const onEvent = vi.fn<(event: LateEvent) => boolean>(() => true);
     const onSubmit = vi.fn();
@@ -148,7 +169,7 @@ describe("LateEntrySheetView: a finished breast feed", () => {
     const segment = (label: string) =>
       findElements(
         tree,
-        (el) => el.type === Segmented && el.props.label === label,
+        (el) => el.type === Choices && el.props.label === label,
       )[0].props.onChange as (next: string) => void;
 
     press("20p");
@@ -158,8 +179,6 @@ describe("LateEntrySheetView: a finished breast feed", () => {
     segment("Ghi sau cho")("sleep");
     segment("Xong chưa?")("going");
     segment("Bên nào?")("left");
-    // The side control has no empty choice to send.
-    segment("Bên nào?")("");
     expect(onEvent.mock.calls.map(([event]) => event)).toEqual([
       { kind: "durationChip", minutes: 20 },
       { kind: "durationOther", current: 15 },
