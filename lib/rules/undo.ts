@@ -68,6 +68,29 @@ export function instantToast(saved: {
   };
 }
 
+// Spec 2026-12-13 R39: a finished breast feed or sleep logged after the fact.
+// The time in the message is when it ended; Undo deletes the new row.
+export function timedToast(saved: {
+  id: string;
+  type: string;
+  details: Record<string, unknown>;
+  start: Date;
+  end: Date;
+}): UndoToast {
+  return {
+    message: savedMessage(
+      {
+        type: saved.type,
+        started_at: saved.start.toISOString(),
+        ended_at: saved.end.toISOString(),
+        details: saved.details,
+      },
+      saved.end,
+    ),
+    undo: { kind: "delete", id: saved.id },
+  };
+}
+
 export function stopToast(log: StoppedLog, at: Date): UndoToast {
   return {
     message: savedMessage({ ...log, ended_at: at.toISOString() }, at),

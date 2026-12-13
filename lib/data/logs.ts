@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { historyPageRange, nextHistoryPage } from "@/lib/rules/history";
+import { timedRow, type LateType } from "@/lib/rules/lateEntry";
 import type { LogType } from "@/lib/rules/logDetails";
 import type { LogPatch } from "@/lib/rules/logForm";
 import {
@@ -166,6 +167,31 @@ export function useAddInstant(babyId: string, userId: string) {
         babyId,
         userId,
         row: { type, started_at: iso, ended_at: iso, details },
+      });
+      return rowId;
+    },
+  });
+}
+
+// Spec 2026-12-13 R37: one breast or sleep row with its own times, finished
+// or still running (endedAt null). Resolves to the row's id for the Undo toast.
+export function useAddTimed(babyId: string, userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async (input: {
+      type: LateType;
+      details: Record<string, unknown>;
+      startedAt: Date;
+      endedAt: Date | null;
+    }): Promise<string> => {
+      const rowId = crypto.randomUUID();
+      await enqueueLogChange(queryClient, {
+        op: "insert",
+        rowId,
+        babyId,
+        userId,
+        row: timedRow(input),
       });
       return rowId;
     },

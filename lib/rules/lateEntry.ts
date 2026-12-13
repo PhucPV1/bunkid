@@ -398,3 +398,53 @@ export function lateCta(state: LateState, now: Date): string {
   });
   return `Bấm giờ từ ${formatVnTime(start)}`;
 }
+
+// R38, R40: what to save for the current answers, counted back from `now`
+// (the moment of the press, R49). Null while the sheet is not ready (R10).
+// `endedAt` is null for a timer that keeps running.
+export function lateSave(input: {
+  state: LateState;
+  duration: LateDuration;
+  blocked: boolean;
+  now: Date;
+}): {
+  type: LateType;
+  details: Record<string, unknown>;
+  startedAt: Date;
+  endedAt: Date | null;
+} | null {
+  const { state, duration, now } = input;
+  if (!lateReady(input)) return null;
+  const { start, end } = lateTimes({
+    mode: state.mode,
+    durationMin: duration.minutes ?? 0,
+    agoMin: lateAgo(state).minutes,
+    now,
+  });
+  return {
+    type: state.type,
+    details: state.type === "breast" ? { side: state.side } : {},
+    startedAt: start,
+    endedAt: end,
+  };
+}
+
+// R37: the row useAddTimed inserts.
+export function timedRow(input: {
+  type: LateType;
+  details: Record<string, unknown>;
+  startedAt: Date;
+  endedAt: Date | null;
+}): {
+  type: LateType;
+  started_at: string;
+  ended_at: string | null;
+  details: Record<string, unknown>;
+} {
+  return {
+    type: input.type,
+    started_at: input.startedAt.toISOString(),
+    ended_at: input.endedAt === null ? null : input.endedAt.toISOString(),
+    details: input.details,
+  };
+}
