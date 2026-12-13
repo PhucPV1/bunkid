@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { hostElements } from "@/components/ui/testTree";
+import { LateButton } from "@/components/home/LateButton";
+import { findElements, hostElements } from "@/components/ui/testTree";
 import { QUICK_ACTIONS } from "@/lib/rules/quickActions";
 import type { RunningLog } from "@/lib/rules/timer";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -244,5 +245,49 @@ describe("QuickActionGrid next-side hint (spec 2026-11-17 §5.3)", () => {
       <QuickActionGrid running={[]} onPick={() => {}} />,
     );
     expect(html).not.toContain("Nên bú");
+  });
+});
+
+// Spec 2026-12-13 R34.
+describe("the 'Ghi sau' button of the + sheet", () => {
+  const view = (over: { onLate?: () => void; groups?: ["other"] }) =>
+    renderToStaticMarkup(
+      <ActionSheetView
+        open
+        babyName="Bun"
+        running={[]}
+        onClose={() => {}}
+        onPick={() => {}}
+        {...over}
+      />,
+    );
+
+  it("sits beside the Bấm giờ title when given onLate", () => {
+    const html = view({ onLate: () => {} });
+    expect(titlesOf(html)).toEqual(["Khác", "Ghi nhanh", "Bấm giờ"]);
+    const [other, quick, timers] = sectionsOf(html);
+    expect(timers).toMatch(
+      /<div class="flex items-center justify-between gap-3"><h3 class="text-\[13px\] leading-\[18px\] font-semibold text-muted">Bấm giờ<\/h3><button type="button" class="[^"]*min-h-11[^"]*">.*Quên bấm\? Ghi sau<\/button><\/div>/,
+    );
+    expect(other).not.toContain("Ghi sau");
+    expect(quick).not.toContain("Ghi sau");
+    // The five timer buttons and the new one.
+    expect(timers.match(/<button/g)).toHaveLength(6);
+  });
+
+  it("is absent without onLate, and when only Khác is drawn", () => {
+    expect(view({})).not.toContain("Ghi sau");
+    const onlyOther = view({ onLate: () => {}, groups: ["other"] });
+    expect(titlesOf(onlyOther)).toEqual(["Khác"]);
+    expect(onlyOther).not.toContain("Ghi sau");
+  });
+
+  it("hands onLate to the button", () => {
+    const onLate = vi.fn();
+    const [late] = findElements(
+      QuickActionGrid({ running: [], onPick: () => {}, onLate }),
+      (el) => el.type === LateButton,
+    );
+    expect(late.props.onClick).toBe(onLate);
   });
 });

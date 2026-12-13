@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
+const openLate = vi.hoisted(() => vi.fn());
 const useRangeLogs = vi.hoisted(() => vi.fn());
 const startEpisode = vi.hoisted(() => vi.fn());
 const updateEpisode = vi.hoisted(() => vi.fn());
@@ -63,6 +64,7 @@ vi.mock("@/components/actions/QuickActions", () => ({
     stopTimer: () => {},
     openInstant,
     openActionSheet,
+    openLate,
   }),
 }));
 vi.mock("./QuickLogGrid", async (importOriginal) => {
@@ -497,5 +499,20 @@ describe("HomeScreen with an open illness episode", () => {
       "kb.illness.closeSnoozedAt.ep1": NOW.getTime() - 3_600_000,
     };
     expect(loaded([])).not.toContain("48 giờ");
+  });
+});
+
+// Spec 2026-12-13 R36.
+describe("HomeScreen 'Ghi sau' entries", () => {
+  it("offers it beside Bấm giờ always, and under the feed buttons of an overdue card", () => {
+    // Fed four hours ago with a three-hour interval: the card is overdue.
+    const overdue = loaded([bottle("f1", "01:00")]);
+    expect(overdue).toContain(">Trễ cữ bú<");
+    expect(overdue).toContain("Quên bấm? Ghi sau</button>");
+    expect(overdue).toContain("Bé bú xong rồi, ghi sau</button>");
+    // A sleep timer is running: the card has no feed buttons.
+    const running = loaded(DAY);
+    expect(running).toContain("Quên bấm? Ghi sau</button>");
+    expect(running).not.toContain("Bé bú xong rồi, ghi sau");
   });
 });
