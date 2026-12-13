@@ -152,12 +152,15 @@ describe("TimerButtons 'Ghi sau' button", () => {
     for (const part of [
       "min-h-11",
       "rounded-full",
-      "bg-accent-tint",
+      "glass",
       "px-3.5",
       "text-sm font-semibold",
       "text-accent-text",
     ])
       expect(row?.[1]).toContain(part);
+    // Measured 2026-12-13: accent text on the accent tint is 4.22:1 on the rose
+    // page and 4.27:1 on peach; on glass it is at least 5.5:1 in every theme.
+    expect(row?.[1]).not.toContain("bg-accent-tint");
     expect(row?.[2]).toBe(ICON_PATHS.clock);
     expect(html.match(/<button/g)).toHaveLength(6);
   });
