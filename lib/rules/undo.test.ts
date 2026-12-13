@@ -9,6 +9,7 @@ import {
   savedMessage,
   stopToast,
   stoppedOnly,
+  timedToast,
   toastText,
   UNDO_LABEL,
   undoFailedMessage,
@@ -55,6 +56,30 @@ describe("undo toasts", () => {
       message: "Đã ghi Bình 90 ml sữa công thức lúc 12:00",
       undo: { kind: "delete", id: "n1" },
     });
+  });
+
+  it("a log made after the fact: its length and end time, undo deletes it", () => {
+    expect(
+      timedToast({
+        id: "n9",
+        type: "breast",
+        details: { side: "right" },
+        start: new Date("2026-12-13T07:10:00.000Z"),
+        end: new Date("2026-12-13T07:25:00.000Z"),
+      }),
+    ).toEqual({
+      message: "Đã ghi Bú phải · 15 phút lúc 14:25",
+      undo: { kind: "delete", id: "n9" },
+    });
+    expect(
+      timedToast({
+        id: "n10",
+        type: "sleep",
+        details: {},
+        start: new Date("2026-12-13T05:02:00.000Z"),
+        end: new Date("2026-12-13T06:32:00.000Z"),
+      }).message,
+    ).toBe("Đã ghi Ngủ · 1 giờ 30 phút lúc 13:32");
   });
 
   it("toastText keeps up to 60 characters and marks a cut with …", () => {

@@ -17,10 +17,12 @@ import {
   lateOverlap,
   lateReady,
   lateReducer,
+  lateSave,
   lateSummary,
   lateTimes,
   OTHER_LABEL,
   overlapText,
+  timedRow,
   usualBreastMinutes,
   type LateDuration,
   type LateEvent,
@@ -609,5 +611,129 @@ describe("lateSummary and lateCta (R11, R26)", () => {
     });
     expect(lateCta(going, NOW)).toBe("Bấm giờ từ 14:22");
     expect(lateCta(right, NOW)).toBe("Lưu");
+  });
+});
+
+describe("lateSave (R38, R40, R49)", () => {
+  const plus = (times: number): LateEvent[] =>
+    Array.from({ length: times }, () => ({ kind: "agoStep", dir: 1 }));
+  const min = (minutes: number): LateDuration => ({ minutes, custom: false });
+  const none: LateDuration = { minutes: null, custom: false };
+  const right = initialLateState("right");
+  const iso = (
+    saved: ReturnType<typeof lateSave>,
+  ): [string | undefined, string | null | undefined] => [
+    saved?.startedAt.toISOString(),
+    saved?.endedAt === null ? null : saved?.endedAt.toISOString(),
+  ];
+
+  it("gives a finished feed its side and its times", () => {
+    const state = run(right, { kind: "agoOther" }, ...plus(7));
+    const saved = lateSave({
+      state,
+      duration: min(15),
+      blocked: false,
+      now: NOW,
+    });
+    expect(saved?.type).toBe("breast");
+    expect(saved?.details).toEqual({ side: "right" });
+    expect(iso(saved)).toEqual([vn("14:10:00"), vn("14:25:00")]);
+  });
+
+  it("counts back from the moment it is called", () => {
+    const later = new Date(NOW.getTime() + 3 * 60_000);
+    const saved = lateSave({
+      state: right,
+      duration: min(15),
+      blocked: false,
+      now: later,
+    });
+    expect(iso(saved)).toEqual([vn("14:20:00"), vn("14:35:00")]);
+  });
+
+  it("gives a finished sleep no details", () => {
+    const state = run(
+      right,
+      { kind: "type", type: "sleep" },
+      { kind: "agoChip", minutes: 30 },
+    );
+    const saved = lateSave({
+      state,
+      duration: min(90),
+      blocked: false,
+      now: NOW,
+    });
+    expect(saved?.type).toBe("sleep");
+    expect(saved?.details).toEqual({});
+    expect(iso(saved)).toEqual([vn("12:32:00"), vn("14:02:00")]);
+  });
+
+  it("gives a timer that keeps running a start and no end", () => {
+    const going = run(
+      right,
+      { kind: "agoChip", minutes: 30 },
+      { kind: "mode", mode: "going" },
+      { kind: "agoChip", minutes: 10 },
+    );
+    // The answer of "Xong lúc nào?" (30) plays no part.
+    const saved = lateSave({
+      state: going,
+      duration: none,
+      blocked: false,
+      now: NOW,
+    });
+    expect(saved?.details).toEqual({ side: "right" });
+    expect(iso(saved)).toEqual([vn("14:22:00"), null]);
+    const sleep = run(going, { kind: "type", type: "sleep" });
+    expect(
+      lateSave({ state: sleep, duration: none, blocked: false, now: NOW })
+        ?.details,
+    ).toEqual({});
+  });
+
+  it("saves nothing while the sheet is not ready", () => {
+    const going = run(right, { kind: "mode", mode: "going" });
+    expect(
+      lateSave({ state: right, duration: none, blocked: false, now: NOW }),
+    ).toBeNull();
+    expect(
+      lateSave({
+        state: initialLateState(null),
+        duration: min(15),
+        blocked: false,
+        now: NOW,
+      }),
+    ).toBeNull();
+    expect(
+      lateSave({ state: going, duration: none, blocked: true, now: NOW }),
+    ).toBeNull();
+  });
+});
+
+describe("timedRow (R37)", () => {
+  it("builds the row of a finished log and of a running one", () => {
+    const startedAt = new Date(vn("14:10:00"));
+    const endedAt = new Date(vn("14:25:00"));
+    expect(
+      timedRow({
+        type: "breast",
+        details: { side: "right" },
+        startedAt,
+        endedAt,
+      }),
+    ).toEqual({
+      type: "breast",
+      started_at: "2026-12-13T07:10:00.000Z",
+      ended_at: "2026-12-13T07:25:00.000Z",
+      details: { side: "right" },
+    });
+    expect(
+      timedRow({ type: "sleep", details: {}, startedAt, endedAt: null }),
+    ).toEqual({
+      type: "sleep",
+      started_at: "2026-12-13T07:10:00.000Z",
+      ended_at: null,
+      details: {},
+    });
   });
 });

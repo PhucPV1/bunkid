@@ -94,6 +94,12 @@ describe("overdueTimers", () => {
     ];
     expect(overdueTimers(logs, NOW)).toEqual([]);
   });
+
+  // Spec 2026-12-13 R50: "Ghi sau" may start a breast timer an hour back.
+  it("counts a breast timer backdated by 60 minutes as overdue at once", () => {
+    const logs = [timed("b", "breast", 60, null, { side: "right" })];
+    expect(overdueTimers(logs, NOW).map((l) => l.id)).toEqual(["b"]);
+  });
 });
 
 describe("nextBreastSide", () => {
