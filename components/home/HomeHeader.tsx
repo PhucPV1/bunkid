@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { AppIcon } from "@/components/brand/AppIcon";
 import { Icon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
-import { LOGO_GRADIENT, LOGO_INK } from "@/lib/brand/logo";
 import { useNightMode } from "@/lib/hooks/useTheme";
 
 export function HomeHeaderView({
@@ -17,23 +17,13 @@ export function HomeHeaderView({
   night: boolean;
   onToggleNight: () => void;
 }) {
-  const initial = name.trim().charAt(0).toUpperCase();
   return (
     <header className="flex items-center justify-between gap-3">
       <Link
         href="/cai-dat"
         className="flex min-h-11 min-w-0 items-center gap-2.5 text-ink"
       >
-        <span
-          aria-hidden="true"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-bold in-data-[theme=night]:opacity-60"
-          style={{
-            backgroundImage: `linear-gradient(140deg, ${LOGO_GRADIENT.from}, ${LOGO_GRADIENT.to})`,
-            color: LOGO_INK,
-          }}
-        >
-          {initial}
-        </span>
+        <AppIcon size={44} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-xl leading-6 font-bold">{name}</span>
           <span className="text-[13px] text-muted">{age}</span>

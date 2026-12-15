@@ -1,7 +1,6 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { LOGO_GRADIENT, LOGO_INK } from "@/lib/brand/logo";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { HomeHeader, HomeHeaderView } from "./HomeHeader";
 
@@ -35,14 +34,12 @@ const day = renderToStaticMarkup(
 );
 
 describe("HomeHeaderView", () => {
-  it("links the avatar, name and age to Cài đặt", () => {
+  it("links the app icon, name and age to Cài đặt", () => {
     expect(day).toContain('href="/cai-dat"');
-    expect(day).toContain(">B</span>");
-    expect(day).toContain(
-      `linear-gradient(140deg, ${LOGO_GRADIENT.from}, ${LOGO_GRADIENT.to})`,
+    expect(day).toMatch(
+      /<img[^>]*src="\/icons\/icon.svg"[^>]*width="44"[^>]*height="44"/,
     );
-    expect(day).toContain(`color:${LOGO_INK}`);
-    expect(day).toContain("size-11 shrink-0 items-center");
+    expect(day).not.toContain(">B</span>");
     expect(day).toContain(">bun</span>");
     expect(day).toContain(">2 tháng 4 ngày</span>");
     expect(day).not.toContain("Xin chào");

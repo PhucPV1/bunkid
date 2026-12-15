@@ -1,5 +1,5 @@
 export const LOGO_GRADIENT = { from: "#FFD9C7", to: "#EE7AA3" } as const;
-// The bun's face colour; also the text colour on the logo gradient (e.g. the baby's avatar).
+// The bun's face colour; also the text colour on the logo gradient.
 export const LOGO_INK = "#2B1B22";
 
 const DEFS =

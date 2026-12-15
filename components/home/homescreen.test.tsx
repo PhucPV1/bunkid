@@ -282,7 +282,10 @@ describe("HomeScreen with logs", () => {
   it("stacks the blocks 14 px apart, in the spec's order", () => {
     state.actionError = new Error("boom");
     const html = loaded(DAY);
-    expect(html).toMatch(/^<main class="[^"]*\bgap-3\.5\b[^"]*">/);
+    // React hoists a preload <link> for the header's app icon ahead of <main>.
+    expect(html).toMatch(
+      /^(?:<link rel="preload"[^>]*\/>)?<main class="[^"]*\bgap-3\.5\b[^"]*">/,
+    );
     expect(html).not.toContain("gap-[18px]");
     expectInOrder(html, [
       "</header>",

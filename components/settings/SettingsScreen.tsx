@@ -3,11 +3,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { AppIcon } from "@/components/brand/AppIcon";
 import { OnlineOnly } from "@/components/OnlineOnly";
 import { Icon } from "@/components/ui/Icon";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { LOGO_GRADIENT, LOGO_INK } from "@/lib/brand/logo";
 import { useMembers } from "@/lib/data/family";
 import { forgetPushOnThisDevice } from "@/lib/push/browser";
 import { formatInterval, roleLabel } from "@/lib/rules/familySettings";
@@ -50,16 +50,7 @@ export function SettingsScreen({
 
   const profile = (
     <>
-      <span
-        aria-hidden="true"
-        className="flex size-[60px] shrink-0 items-center justify-center rounded-full text-2xl font-bold in-data-[theme=night]:opacity-60"
-        style={{
-          backgroundImage: `linear-gradient(140deg, ${LOGO_GRADIENT.from}, ${LOGO_GRADIENT.to})`,
-          color: LOGO_INK,
-        }}
-      >
-        {baby.name.trim().charAt(0).toUpperCase()}
-      </span>
+      <AppIcon size={60} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-xl font-bold">{baby.name}</span>
         <span className="text-sm text-muted">{babySubtitle(baby)}</span>

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AppIcon } from "@/components/brand/AppIcon";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { GOOGLE_BUTTON, GOOGLE_G_COLORS } from "@/lib/ui/tokens";
 import { GoogleButton } from "./GoogleButton";
@@ -23,6 +24,19 @@ describe("BrandMark", () => {
     expect(html).toContain('width="64"');
     expect(html).toMatch(/<p[^>]*text-\[28px\][^>]*>Kim Bun<\/p>/);
     expect(html).not.toContain("<h1");
+  });
+});
+
+describe("AppIcon", () => {
+  it("the app's own icon at the given size, decorative, dimmed at night", () => {
+    const html = renderToStaticMarkup(<AppIcon size={60} />);
+    expect(html).toContain('src="/icons/icon.svg"');
+    expect(html).toContain('alt=""');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('width="60"');
+    expect(html).toContain('height="60"');
+    expect(html).toContain("rounded-[22%]");
+    expect(html).toContain("in-data-[theme=night]:opacity-60");
   });
 });
 
