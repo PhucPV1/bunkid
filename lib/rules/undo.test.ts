@@ -123,6 +123,13 @@ describe("undo toasts", () => {
     });
   });
 
+  it("spec 2026-12-16 R19: a timer stopped at an earlier time says that length and time", () => {
+    expect(stopToast(breastLog, new Date("2026-11-14T04:53:00.000Z"))).toEqual({
+      message: "Đã ghi Bú trái · 5 phút lúc 11:53",
+      undo: { kind: "resume", log: breastLog },
+    });
+  });
+
   it("resuming clears ended_at and keeps everything else", () => {
     expect(resumePatch(breastLog)).toEqual({
       started_at: "2026-11-14T04:48:00.000Z",
