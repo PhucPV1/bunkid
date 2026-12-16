@@ -35,6 +35,7 @@ const props = (
   busy: false,
   onTimer: () => {},
   onStop: () => {},
+  onForgot: () => {},
   ...over,
 });
 const html = (p: Parameters<typeof HeroCardView>[0]) =>
@@ -88,7 +89,7 @@ describe("HeroCardView running", () => {
     expect(out).toContain("grid-cols-2");
     expect(classOf(out, "Đổi bên")).toContain("glass");
     expect(classOf(out, "Dừng")).toContain("bg-accent");
-    expect(out.match(/<button/g)).toHaveLength(2);
+    expect(out.match(/<button/g)).toHaveLength(3);
   });
 
   it("Đổi bên presses the other side, Dừng stops this log", () => {
@@ -101,7 +102,7 @@ describe("HeroCardView running", () => {
     expect(onStop).toHaveBeenCalledWith(breast);
   });
 
-  it("other timers: one large Dừng at the right of the top row, no button row", () => {
+  it("other timers: one large Dừng at the right of the top row, no Đổi bên", () => {
     const onStop = vi.fn();
     const p = props({ kind: "running", log: sleep }, { onStop });
     const out = html(p);
@@ -110,13 +111,38 @@ describe("HeroCardView running", () => {
     expect(out).toContain(">Đang ngủ</span>");
     expect(out).not.toContain("Đổi bên");
     expect(out).not.toContain("grid-cols-2");
-    expect(out.match(/<button/g)).toHaveLength(1);
+    expect(out.match(/<button/g)).toHaveLength(2);
     expect(classOf(out, "Dừng")).toContain("bg-accent");
     expect(classOf(out, "Dừng")).toContain("min-h-[50px]");
     expect(classOf(out, "Dừng")).toContain("shrink-0");
-    expect(out).toMatch(/<\/button><\/div><\/section>$/);
     (byText(p, "Dừng")[0].props.onClick as () => void)();
     expect(onStop).toHaveBeenCalledWith(sleep);
+  });
+
+  // Spec 2026-12-16 R20, R23 (T10).
+  it("every timer has Quên dừng? on its own last row, even when just started", () => {
+    for (const log of [
+      breast,
+      sleep,
+      row({ type: "pump", details: {} }),
+      row({ type: "tummy", details: {}, started_at: NOW.toISOString() }),
+    ]) {
+      const onForgot = vi.fn();
+      const p = props({ kind: "running", log }, { onForgot });
+      const out = html(p);
+      expect(out).toMatch(
+        /<button[^>]*class="[^"]*glass[^"]*min-h-11[^"]*w-full[^"]*"><svg[^>]*>.*<\/svg>Quên dừng\? Chọn số phút<\/button><\/section>$/,
+      );
+      const [button] = findElements(
+        HeroCardView(p),
+        (el) =>
+          Array.isArray(el.props.children) &&
+          el.props.children.includes("Quên dừng? Chọn số phút"),
+      );
+      expect(button.props.disabled).toBe(false);
+      (button.props.onClick as () => void)();
+      expect(onForgot.mock.calls).toEqual([[log]]);
+    }
   });
 
   it("names every timer", () => {
@@ -197,10 +223,10 @@ describe("HeroCardView other states", () => {
     const disabled = (state: HeroState<LogRow>) =>
       html(props(state, { busy: true })).match(/disabled=""/g);
     expect(disabled({ kind: "empty" })).toHaveLength(2);
-    expect(disabled({ kind: "running", log: row({}) })).toHaveLength(2);
+    expect(disabled({ kind: "running", log: row({}) })).toHaveLength(3);
     expect(
       disabled({ kind: "running", log: row({ type: "sleep", details: {} }) }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 });
 

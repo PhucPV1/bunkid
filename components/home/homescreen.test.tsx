@@ -20,10 +20,13 @@ const state = vi.hoisted(() => ({
   banners: null as Record<string, unknown> | null,
   card: null as Record<string, unknown> | null,
   reminder: null as Record<string, unknown> | null,
+  // The "Quên dừng?" handlers it gave to the yellow banners and the timer rows.
+  forgot: [] as [string, () => void][],
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
 const openLate = vi.hoisted(() => vi.fn());
+const openStopAt = vi.hoisted(() => vi.fn());
 const useRangeLogs = vi.hoisted(() => vi.fn());
 const startEpisode = vi.hoisted(() => vi.fn());
 const updateEpisode = vi.hoisted(() => vi.fn());
@@ -65,6 +68,7 @@ vi.mock("@/components/actions/QuickActions", () => ({
     openInstant,
     openActionSheet,
     openLate,
+    openStopAt,
   }),
 }));
 vi.mock("./QuickLogGrid", async (importOriginal) => {
@@ -84,6 +88,37 @@ vi.mock("./AlertBanners", async (importOriginal) => {
     AlertBanners: (props: Props) => {
       state.banners = props;
       return actual.AlertBanners(props);
+    },
+  };
+});
+vi.mock("./LongTimerBanner", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./LongTimerBanner")>();
+  type Props = Parameters<typeof actual.LongTimerBanner>[0];
+  return {
+    LongTimerBanner: (props: Props) => {
+      state.forgot.push(["banner", props.onForgot]);
+      return actual.LongTimerBanner(props);
+    },
+  };
+});
+vi.mock("./HeroCard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./HeroCard")>();
+  type Props = Parameters<typeof actual.HeroCardView>[0];
+  return {
+    HeroCardView: (props: Props) => {
+      const log = props.state.kind === "running" ? props.state.log : null;
+      if (log) state.forgot.push(["hero", () => props.onForgot(log)]);
+      return actual.HeroCardView(props);
+    },
+  };
+});
+vi.mock("./TimerRow", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./TimerRow")>();
+  type Props = Parameters<typeof actual.TimerRow>[0];
+  return {
+    TimerRow: (props: Props) => {
+      state.forgot.push(["row", props.onForgot]);
+      return actual.TimerRow(props);
     },
   };
 });
@@ -181,9 +216,11 @@ beforeEach(() => {
   state.banners = null;
   state.card = null;
   state.reminder = null;
+  state.forgot = [];
   for (const mock of [
     openActionSheet,
     openInstant,
+    openStopAt,
     startEpisode,
     updateEpisode,
     markStored,
@@ -300,6 +337,21 @@ describe("HomeScreen with logs", () => {
       "Có lỗi xảy ra: boom",
       ">24 giờ qua<",
       ">Gần đây<",
+    ]);
+  });
+
+  // Spec 2026-12-16 R10, R20–R22 (T10).
+  it("Quên dừng? on the banner, the hero card and the timer row opens the sheet for that timer", () => {
+    loaded(DAY);
+    const opened = state.forgot.map(([place, press]) => {
+      openStopAt.mockClear();
+      press();
+      return [place, (openStopAt.mock.calls[0][0] as LogRow).id];
+    });
+    expect(opened).toEqual([
+      ["banner", "t1"],
+      ["hero", "s1"],
+      ["row", "t1"],
     ]);
   });
 

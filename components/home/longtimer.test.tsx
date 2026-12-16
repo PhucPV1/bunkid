@@ -20,9 +20,14 @@ const tummy: LogRow = {
 };
 
 describe("LongTimerBanner", () => {
-  it("is a yellow status row with a clock, the question and a Dừng button", () => {
+  it("is a yellow status row with a clock, the question and a Quên dừng? button, no Dừng", () => {
     const html = renderToStaticMarkup(
-      <LongTimerBanner log={tummy} now={NOW} busy={false} onStop={() => {}} />,
+      <LongTimerBanner
+        log={tummy}
+        now={NOW}
+        busy={false}
+        onForgot={() => {}}
+      />,
     );
     expect(html).toContain('role="status"');
     expect(html).toContain("bg-warn-soft");
@@ -30,19 +35,20 @@ describe("LongTimerBanner", () => {
     expect(html).toContain(`d="${ICON_PATHS.clock}"`);
     expect(html).toContain("Nằm sấp đã chạy 32 phút. Còn đang nằm sấp không?");
     expect(html).toContain("min-h-11");
-    expect(html).toContain(">Dừng</button>");
+    expect(html).toContain(">Quên dừng?</button>");
+    expect(html).not.toContain(">Dừng</button>");
   });
 
-  it("Dừng calls onStop and is disabled while busy", () => {
-    const onStop = vi.fn();
+  it("Quên dừng? calls onForgot and is disabled while busy", () => {
+    const onForgot = vi.fn();
     const [button] = findElements(
-      LongTimerBanner({ log: tummy, now: NOW, busy: false, onStop }),
+      LongTimerBanner({ log: tummy, now: NOW, busy: false, onForgot }),
       (el) => el.type === "button",
     );
     (button.props.onClick as () => void)();
-    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onForgot).toHaveBeenCalledTimes(1);
     const html = renderToStaticMarkup(
-      <LongTimerBanner log={tummy} now={NOW} busy onStop={onStop} />,
+      <LongTimerBanner log={tummy} now={NOW} busy onForgot={onForgot} />,
     );
     expect(html).toContain("disabled");
   });

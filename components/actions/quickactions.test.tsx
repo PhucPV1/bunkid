@@ -30,6 +30,7 @@ function Probe() {
         typeof actions.pressTimer,
         typeof actions.stopTimer,
         typeof actions.openInstant,
+        typeof actions.openStopAt,
         actions.running.length,
         String(actions.busy),
       ].join(",")}
@@ -52,7 +53,9 @@ describe("QuickActionsProvider", () => {
         </ToastProvider>,
       ),
     );
-    expect(html).toContain("<span>function,function,function,0,false</span>");
+    expect(html).toContain(
+      "<span>function,function,function,function,0,false</span>",
+    );
     expect(html).not.toContain("<form");
   });
 

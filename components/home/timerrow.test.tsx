@@ -30,6 +30,7 @@ describe("TimerRow", () => {
         busy={false}
         pending={false}
         onStop={() => {}}
+        onForgot={() => {}}
       />,
     );
     expect(html).toContain(">Ngủ · 1 giờ 30 phút · Ba");
@@ -48,11 +49,37 @@ describe("TimerRow", () => {
       busy: true,
       pending: false,
       onStop,
+      onForgot: () => {},
     });
     const [stop] = findElements(tree, (el) => el.props.children === "Dừng");
     expect(stop.props.disabled).toBe(true);
     (stop.props.onClick as () => void)();
     expect(onStop).toHaveBeenCalledOnce();
+  });
+
+  // Spec 2026-12-16 R21 (T10).
+  it("has Quên dừng? and Dừng side by side under the text", () => {
+    const onForgot = vi.fn();
+    const tree = TimerRow({
+      log: sleep,
+      who: "Ba",
+      now: NOW,
+      busy: true,
+      pending: false,
+      onStop: () => {},
+      onForgot,
+    });
+    const html = renderToStaticMarkup(tree);
+    expect(html).toMatch(
+      /<div class="grid grid-cols-2 gap-2"><button[^>]*glass[^>]*>Quên dừng\?<\/button><button[^>]*glass[^>]*>Dừng<\/button><\/div><\/div>$/,
+    );
+    const [forgot] = findElements(
+      tree,
+      (el) => el.props.children === "Quên dừng?",
+    );
+    expect(forgot.props.disabled).toBe(true);
+    (forgot.props.onClick as () => void)();
+    expect(onForgot).toHaveBeenCalledOnce();
   });
 });
 
