@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useQuickActions } from "@/components/actions/QuickActions";
+import { LogSheets } from "@/components/history/LogSheets";
 import { SyncBarSlot } from "@/components/sync/SyncSlot";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { useEmergencyContacts } from "@/lib/data/emergency";
@@ -13,13 +15,14 @@ import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
 import { homeAlerts, vitaminDToday } from "@/lib/rules/alerts";
 import { heroState } from "@/lib/rules/hero";
+import { historySheet, type HistorySheet } from "@/lib/rules/history";
 import { medicinePrefill } from "@/lib/rules/quickEntry";
 import { rateLast24h, WINDOW_MS, windowTotals } from "@/lib/rules/ratings";
 import { statusTiles } from "@/lib/rules/status";
 import { homeStatTiles, totalsLine } from "@/lib/rules/summaryText";
 import { ageDays, formatAgeVi } from "@/lib/rules/time";
 import { nextBreastSide, overdueTimers } from "@/lib/rules/timer";
-import type { Baby } from "@/lib/supabase/rows";
+import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { AlertBanners } from "./AlertBanners";
 import { CloseReminder, EpisodeCard } from "./EpisodeHomeCards";
 import { HeroCardView } from "./HeroCard";
@@ -35,7 +38,15 @@ import { TimerRow } from "./TimerRow";
 import { useHomeIllness } from "./useHomeIllness";
 import { VitaminDButton } from "./VitaminDButton";
 
-export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
+export function HomeScreen({
+  baby,
+  member,
+  userId,
+}: {
+  baby: Baby;
+  member: FamilyMember;
+  userId: string;
+}) {
   const now = useNow(1000);
   useLogsRealtime(baby.id);
   const logs = useRecentLogs(baby.id);
@@ -44,6 +55,8 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
   // Loaded here too so /khan-cap has the family's numbers even when first opened offline.
   useEmergencyContacts(baby.family_id);
   const actions = useQuickActions();
+  // Spec 2026-12-16 R35: what a tapped row of "Gần đây" opened.
+  const [sheet, setSheet] = useState<HistorySheet<LogRow> | null>(null);
   const pending = pendingRowIds(entriesFor(useOutboxEntries(userId), "logs"));
   // Offline at start the fetch is "paused", not "fetching": keep the page so logs go to the outbox.
   const loading = logs.isPending && logs.fetchStatus === "fetching";
@@ -204,10 +217,22 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
               now={now}
               nameOf={nameOf}
               pending={pending}
+              onOpen={(log) => setSheet(historySheet(log))}
             />
           )}
         </>
       )}
+
+      <LogSheets
+        sheet={sheet}
+        baby={baby}
+        member={member}
+        userId={userId}
+        rows={rows}
+        now={now}
+        nameOf={nameOf}
+        onClose={() => setSheet(null)}
+      />
     </main>
   );
 }

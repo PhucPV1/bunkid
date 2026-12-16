@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useQuickActions } from "@/components/actions/QuickActions";
-import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { Button } from "@/components/ui/Button";
 import { ChipGroup } from "@/components/ui/ChipGroup";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -25,7 +24,6 @@ import {
   periodOpenKey,
 } from "@/lib/rules/dayPeriods";
 import {
-  canModifyLog,
   daySummary,
   groupByVnDay,
   HISTORY_FILTERS,
@@ -33,10 +31,9 @@ import {
   type HistorySheet,
   type HistoryFilter,
 } from "@/lib/rules/history";
-import { ageDays } from "@/lib/rules/time";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { HistoryList } from "./HistoryList";
-import { LogEditSheet } from "./LogEditSheet";
+import { LogSheets } from "./LogSheets";
 
 type SheetState = HistorySheet<LogRow> | null;
 
@@ -216,30 +213,16 @@ export function HistoryScreen({
         </Button>
       )}
 
-      {sheet?.kind === "symptoms" && (
-        <SymptomDaySheet
-          baby={baby}
-          userId={userId}
-          canModify={(createdBy) => canModifyLog(member, createdBy)}
-          day={sheet.day}
-          sub="Cả ngày"
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet?.kind === "log" && (
-        <LogEditSheet
-          babyId={baby.id}
-          userId={userId}
-          log={sheet.log}
-          canModify={
-            sheet.log === null || canModifyLog(member, sheet.log.created_by)
-          }
-          who={sheet.log ? nameOf(sheet.log.created_by) : ""}
-          recentLogs={rows}
-          ageDays={ageDays(baby.dob, now)}
-          onClose={() => setSheet(null)}
-        />
-      )}
+      <LogSheets
+        sheet={sheet}
+        baby={baby}
+        member={member}
+        userId={userId}
+        rows={rows}
+        now={now}
+        nameOf={nameOf}
+        onClose={() => setSheet(null)}
+      />
     </main>
   );
 }

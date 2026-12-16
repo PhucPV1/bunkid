@@ -18,11 +18,14 @@ export function RecentCard({
   now,
   nameOf,
   pending,
+  onOpen,
 }: {
   logs: LogRow[];
   now: Date;
   nameOf: (userId: string) => string;
   pending: Set<string>;
+  // Spec 2026-12-16 R34: a row opens its log, like a row of Nhật ký.
+  onOpen: (log: LogRow) => void;
 }) {
   return (
     <section className="flex flex-col gap-2.5">
@@ -44,32 +47,40 @@ export function RecentCard({
           {logs.slice(0, MAX_ROWS).map((log) => {
             const category = CATEGORIES[log.type as LogType];
             return (
-              <li
-                key={log.id}
-                className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
-              >
-                {category && (
-                  <span
-                    className={cx(
-                      "flex size-8 shrink-0 items-center justify-center rounded-full",
-                      CATEGORY_CHIP[category.token],
-                    )}
-                  >
-                    <Icon name={category.icon} size={17} strokeWidth={2.2} />
+              <li key={log.id} className="border-b border-line last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => onOpen(log)}
+                  className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left"
+                >
+                  {category && (
+                    <span
+                      className={cx(
+                        "flex size-8 shrink-0 items-center justify-center rounded-full",
+                        CATEGORY_CHIP[category.token],
+                      )}
+                    >
+                      <Icon name={category.icon} size={17} strokeWidth={2.2} />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="line-clamp-2 text-base font-medium text-ink">
+                      {describeLog(log, now)}
+                    </span>
+                    <span className="text-[13px] leading-[18px] text-muted">
+                      {nameOf(log.created_by)}{" "}
+                      <PendingMark pending={pending.has(log.id)} />
+                    </span>
                   </span>
-                )}
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-base font-medium text-ink">
-                    {describeLog(log, now)}
+                  <span className="text-[15px] font-semibold text-ink tabular-nums">
+                    {logTimeText(log)}
                   </span>
-                  <span className="text-[13px] leading-[18px] text-muted">
-                    {nameOf(log.created_by)}{" "}
-                    <PendingMark pending={pending.has(log.id)} />
-                  </span>
-                </span>
-                <span className="text-[15px] font-semibold text-ink tabular-nums">
-                  {logTimeText(log)}
-                </span>
+                  <Icon
+                    name="chevronRight"
+                    size={18}
+                    className="shrink-0 text-muted"
+                  />
+                </button>
               </li>
             );
           })}
