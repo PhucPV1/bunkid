@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { FieldList } from "@/components/quick/FieldList";
 import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +9,14 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useDeleteLog, useSaveLog } from "@/lib/data/logs";
 import { medicineWarnings } from "@/lib/rules/alerts";
 import { describeLog } from "@/lib/rules/describeLog";
+import {
+  editLength,
+  editTimes,
+  openTimes,
+  sameTimes,
+  stepMinutes,
+  type EditEvent,
+} from "@/lib/rules/editTimes";
 import { isTimerType, type LogType } from "@/lib/rules/logDetails";
 import {
   buildLogPatch,
@@ -19,13 +27,11 @@ import {
   valuesFromDetails,
 } from "@/lib/rules/logForm";
 import type { QuickValues } from "@/lib/rules/quickEntry";
-import {
-  formatVnTime,
-  fromVnLocalInput,
-  toVnLocalInput,
-} from "@/lib/rules/time";
+import { formatVnTime } from "@/lib/rules/time";
+import type { TimerType } from "@/lib/rules/timerMinutes";
 import type { LogRow } from "@/lib/supabase/rows";
 import { categoryOf } from "@/lib/ui/categories";
+import { MinutesField } from "./MinutesField";
 
 export function LogEditSheet({
   babyId,
@@ -56,43 +62,55 @@ export function LogEditSheet({
   const [values, setValues] = useState<QuickValues>(() =>
     log ? valuesFromDetails(type, log.details) : defaultLogValues(type),
   );
-  const [start, setStart] = useState(() =>
-    toVnLocalInput(log ? new Date(log.started_at) : new Date()),
-  );
-  const [end, setEnd] = useState(() => {
-    if (!log) return toVnLocalInput(new Date());
-    return log.ended_at ? toVnLocalInput(new Date(log.ended_at)) : "";
-  });
+  const [times, setTimes] = useState(() => openTimes(log, new Date()));
+  // A held − or + steps faster than renders, so it reads the newest times.
+  const latest = useRef(times);
   const [note, setNote] = useState(log?.note ?? "");
   const [message, setMessage] = useState<string | null>(null);
   // What the form held when it opened, to tell whether the user has changed anything.
-  const [opened] = useState(() =>
-    JSON.stringify({ type, values, start, end, note }),
-  );
+  const [opened] = useState(() => ({
+    fields: JSON.stringify({ type, values, note }),
+    times,
+  }));
 
   const readOnly = log !== null && !canModify;
   const timer = isTimerType(type);
   const allowOpenEnd = log !== null && log.ended_at === null;
-  const startAt = fromVnLocalInput(start);
+  const startAt = times.start;
+  const startValid = !Number.isNaN(startAt.getTime());
   const warnings =
-    !log &&
-    type === "medicine" &&
-    values.antipyretic === true &&
-    !Number.isNaN(startAt.getTime())
+    !log && type === "medicine" && values.antipyretic === true && startValid
       ? medicineWarnings({ logs: recentLogs, at: startAt })
       : [];
   const busy = save.isPending || remove.isPending;
   const dirty =
-    !readOnly && JSON.stringify({ type, values, start, end, note }) !== opened;
+    !readOnly &&
+    (JSON.stringify({ type, values, note }) !== opened.fields ||
+      !sameTimes(times, opened.times));
   const category = categoryOf(type);
+
+  function edit(event: EditEvent) {
+    latest.current = editTimes(latest.current, event);
+    setTimes(latest.current);
+  }
+
+  function step(dir: -1 | 1): boolean {
+    const minutes = stepMinutes(
+      editLength(latest.current, allowOpenEnd, new Date()),
+      dir,
+    );
+    if (minutes === null) return false;
+    edit({ kind: "minutes", minutes });
+    return true;
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const built = buildLogPatch({
       type,
       values,
-      start,
-      end,
+      start: times.start,
+      end: times.end,
       note,
       allowOpenEnd,
       now: new Date(),
@@ -121,7 +139,7 @@ export function LogEditSheet({
   const dateField = (
     label: string,
     value: string,
-    setValue: (next: string) => void,
+    kind: "start" | "end",
     hint?: string,
   ) => (
     <label className="flex flex-col gap-1.5">
@@ -130,7 +148,7 @@ export function LogEditSheet({
         type="datetime-local"
         className={FIELD_INPUT}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => edit({ kind, text: event.target.value })}
       />
       {hint && <span className="text-[13px] text-muted">{hint}</span>}
     </label>
@@ -221,12 +239,25 @@ export function LogEditSheet({
               onChange={setValues}
               ageDays={ageDays}
             />
-            {dateField(timer ? "Bắt đầu" : "Thời điểm", start, setStart)}
+            {dateField(
+              timer ? "Bắt đầu" : "Thời điểm",
+              times.startText,
+              "start",
+            )}
+            {timer && (
+              <MinutesField
+                type={type as TimerType}
+                length={editLength(times, allowOpenEnd, new Date())}
+                disabled={!startValid}
+                onMinutes={(minutes) => edit({ kind: "minutes", minutes })}
+                onStep={step}
+              />
+            )}
             {timer &&
               dateField(
                 "Kết thúc",
-                end,
-                setEnd,
+                times.endText,
+                "end",
                 allowOpenEnd ? "Để trống nếu vẫn đang chạy." : undefined,
               )}
             {hasNoteField(type) && (

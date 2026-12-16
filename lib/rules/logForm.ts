@@ -6,7 +6,6 @@ import {
   type QuickField,
   type QuickValues,
 } from "./quickEntry";
-import { fromVnLocalInput } from "./time";
 
 // Spec 2026-11-27 §4.1: Ghi bù has no Triệu chứng; an earlier day's symptoms
 // are recorded with the day strip of the symptom sheet.
@@ -120,8 +119,10 @@ const FUTURE_SLACK_MS = 60_000;
 export function buildLogPatch(input: {
   type: LogType;
   values: QuickValues;
-  start: string;
-  end: string;
+  // The exact times to save (editTimes.ts). A field without a valid time is an
+  // Invalid Date; an empty end field is null.
+  start: Date;
+  end: Date | null;
   note: string;
   allowOpenEnd: boolean;
   now: Date;
@@ -129,19 +130,19 @@ export function buildLogPatch(input: {
   const details = buildLogDetails(input.type, input.values);
   if (!details.ok) return details;
   const latest = input.now.getTime() + FUTURE_SLACK_MS;
-  const start = fromVnLocalInput(input.start);
+  const { start } = input;
   if (Number.isNaN(start.getTime()))
     return { ok: false, message: "Nhập giờ bắt đầu" };
   if (start.getTime() > latest)
     return { ok: false, message: "Giờ bắt đầu không được ở tương lai" };
   let end: Date | null = start;
   if (isTimerType(input.type)) {
-    if (input.end === "") {
+    if (input.end === null) {
       if (!input.allowOpenEnd)
         return { ok: false, message: "Nhập giờ kết thúc" };
       end = null;
     } else {
-      end = fromVnLocalInput(input.end);
+      end = input.end;
       if (Number.isNaN(end.getTime()))
         return { ok: false, message: "Nhập giờ kết thúc" };
       if (end.getTime() < start.getTime())
