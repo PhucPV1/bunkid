@@ -782,3 +782,27 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 43 — Quên dừng và sửa số phút (spec 2026-12-16)
+
+Bước này có ghi dữ liệu thật: làm xong thì xóa các bản ghi thử. Mục 7 và 8 cần hai máy, các mục khác một máy là đủ.
+
+1. Bấm giờ "Bú trái", chờ ít nhất 6 phút. Kỳ vọng: thẻ lớn có "Đổi bên", "Dừng" và bên dưới là nút dài "Quên dừng? Chọn số phút". Bấm nút đó. Kỳ vọng: bảng "Quên dừng?" trượt lên, dòng đầu "Bú trái, bắt đầu lúc …"; nếu bé đã có từ 3 cữ bú trong 7 ngày thì có dòng "{tên bé} thường bú … phút"; chip dài hơn thời gian đã chạy thì mờ; đồng hồ trên thẻ lớn vẫn chạy.
+2. Bấm "5p trước". Kỳ vọng: thẻ kết quả đổi số phút, giờ và "xong 5 phút trước". Bấm "Vừa xong" rồi giữ nút −. Kỳ vọng: số chạy liên tục, thả ra thì dừng, không xuống dưới 1 phút. Bấm nút Đóng. Kỳ vọng: hỏi "Bỏ thay đổi?"; bấm "Bỏ thay đổi", đồng hồ vẫn chạy.
+3. Mở lại bảng, bấm "5p", bấm "Lưu". Kỳ vọng: bảng đóng, thông báo "Đã ghi Bú trái · 5 phút lúc …" kèm "Hoàn tác", Gần đây có dòng "Bú trái · 5 phút". Bấm "Hoàn tác". Kỳ vọng: đồng hồ chạy tiếp từ giờ bắt đầu cũ. Mở lại bảng và lưu 5 phút lần nữa.
+4. Bấm dòng vừa ghi trong Gần đây. Kỳ vọng: sheet "Bản ghi" mở, giữa "Bắt đầu" và "Kết thúc" có "Bú bao lâu?" với chip "5p" sáng và "5 phút". Bấm + hai lần. Kỳ vọng: "7 phút", ô Kết thúc tăng 2 phút. Bấm "Lưu". Kỳ vọng: dòng đó ghi "Bú trái · 7 phút", ô "Bú gần nhất" đổi theo.
+5. Sang Nhật ký, mở lại bản ghi đó, sửa ô "Kết thúc" muộn hơn 1 phút. Kỳ vọng: số phút tự thành "8 phút". Bấm "Xóa bản ghi". Kỳ vọng: bản ghi mất ở cả Nhật ký và Gần đây.
+6. Bấm giờ "Ngủ", chờ ít nhất 2 phút, bấm "Quên dừng? Chọn số phút". Kỳ vọng: hỏi "Ngủ được bao lâu?" và "Hoặc dậy lúc nào?", chưa chip nào sáng, "Lưu" mờ, thẻ ghi "Chọn số phút". Bấm "Vừa dậy", "Lưu". Làm tương tự với "Hút sữa". Kỳ vọng: sau "Lưu", app hỏi số ml trước rồi mới hiện thông báo.
+7. Bấm giờ "Nằm sấp", mở bảng "Quên dừng?" trên máy thứ nhất, rồi bấm "Dừng" trên máy thứ hai. Kỳ vọng: trong vòng khoảng 30 giây, bảng ở máy thứ nhất hiện "Đồng hồ này đã dừng ở máy khác. Sửa ở Gần đây hoặc Nhật ký." và "Lưu" mờ.
+8. Bấm giờ "Nằm sấp", chờ 4 phút, bật chế độ máy bay, mở bảng, bấm "3p", "Lưu". Kỳ vọng: Gần đây có "Nằm sấp · 3 phút" kèm dấu chờ đồng bộ. Tắt chế độ máy bay. Kỳ vọng: dấu chờ mất, máy khác thấy đúng 3 phút. Làm lại, nhưng trong lúc máy thứ nhất đang ở chế độ máy bay thì bấm "Dừng" trên máy thứ hai trước. Kỳ vọng: sau khi tắt chế độ máy bay, cả hai máy hiện số phút của máy thứ hai (lần dừng tới máy chủ trước được giữ).
+9. Bấm một dòng triệu chứng trong Gần đây (nếu có). Kỳ vọng: mở bảng triệu chứng của ngày đó. Đóng, không lưu.
+10. Bật Ban đêm, mở bảng "Quên dừng?" và sheet "Bản ghi". Kỳ vọng: chip sáng, chip mờ và thẻ kết quả phân biệt được, chữ đọc được. Tắt Ban đêm.
+11. Xóa các bản ghi thử.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
