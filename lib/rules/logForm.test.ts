@@ -11,6 +11,7 @@ import {
 import { QUICK_FIELDS } from "./quickEntry";
 
 const now = new Date("2026-11-14T03:00:00Z"); // 10:00 on 14/11 in VN
+const vn = (text: string) => new Date(`${text}:00+07:00`);
 const base = {
   values: {},
   note: "",
@@ -61,8 +62,8 @@ describe("logForm", () => {
       ...base,
       type: "temperature",
       values: { celsius: "37,8", method: "nach" },
-      start: "2026-11-14T08:30",
-      end: "",
+      start: vn("2026-11-14T08:30"),
+      end: null,
       note: "  sau khi tắm  ",
     });
     expect(result).toEqual({
@@ -80,8 +81,8 @@ describe("logForm", () => {
     const input = {
       ...base,
       type: "sleep" as const,
-      start: "2026-11-14T07:00",
-      end: "",
+      start: vn("2026-11-14T07:00"),
+      end: null,
     };
     expect(buildLogPatch(input)).toEqual({
       ok: false,
@@ -96,28 +97,49 @@ describe("logForm", () => {
     expect(
       buildLogPatch({
         ...sleep,
-        start: "2026-11-14T07:00",
-        end: "2026-11-14T06:59",
+        start: vn("2026-11-14T07:00"),
+        end: vn("2026-11-14T06:59"),
       }),
     ).toEqual({ ok: false, message: "Giờ kết thúc phải sau giờ bắt đầu" });
     expect(
       buildLogPatch({
         ...sleep,
-        start: "2026-11-14T10:02",
-        end: "2026-11-14T10:03",
+        start: vn("2026-11-14T10:02"),
+        end: vn("2026-11-14T10:03"),
       }),
     ).toEqual({ ok: false, message: "Giờ bắt đầu không được ở tương lai" });
     expect(
       buildLogPatch({
         ...sleep,
-        start: "2026-11-14T09:00",
-        end: "2026-11-14T10:05",
+        start: vn("2026-11-14T09:00"),
+        end: vn("2026-11-14T10:05"),
       }),
     ).toEqual({ ok: false, message: "Giờ kết thúc không được ở tương lai" });
-    expect(buildLogPatch({ ...sleep, start: "", end: "" })).toEqual({
+    expect(buildLogPatch({ ...sleep, start: vn(""), end: null })).toEqual({
       ok: false,
       message: "Nhập giờ bắt đầu",
     });
+  });
+
+  it("spec 2026-12-16 R30, R32: saves the exact times, and checks those", () => {
+    const at = (time: string) => new Date(`2026-11-14T${time}Z`);
+    const sleep = { ...base, type: "sleep" as const };
+    const start = at("01:02:37.100");
+    const built = buildLogPatch({ ...sleep, start, end: at("01:17:05.500") });
+    expect(built.ok && [built.patch.started_at, built.patch.ended_at]).toEqual([
+      "2026-11-14T01:02:37.100Z",
+      "2026-11-14T01:17:05.500Z",
+    ]);
+    expect(buildLogPatch({ ...sleep, start, end: start }).ok).toBe(true);
+    expect(buildLogPatch({ ...sleep, start, end: at("01:02:37.099") })).toEqual(
+      { ok: false, message: "Giờ kết thúc phải sau giờ bắt đầu" },
+    );
+    expect(buildLogPatch({ ...sleep, start, end: at("03:01:00.000") }).ok).toBe(
+      true,
+    );
+    expect(buildLogPatch({ ...sleep, start, end: at("03:01:00.001") })).toEqual(
+      { ok: false, message: "Giờ kết thúc không được ở tương lai" },
+    );
   });
 
   it("buildLogPatch limits notes to 500 characters and validates details first", () => {
@@ -125,8 +147,8 @@ describe("logForm", () => {
       buildLogPatch({
         ...base,
         type: "sleep",
-        start: "2026-11-14T07:00",
-        end: "2026-11-14T08:00",
+        start: vn("2026-11-14T07:00"),
+        end: vn("2026-11-14T08:00"),
         note: "a".repeat(501),
       }),
     ).toEqual({ ok: false, message: "Ghi chú tối đa 500 ký tự" });
@@ -135,8 +157,8 @@ describe("logForm", () => {
         ...base,
         type: "bottle",
         values: { ml: "", milk: "formula" },
-        start: "2026-11-14T07:00",
-        end: "",
+        start: vn("2026-11-14T07:00"),
+        end: null,
       }),
     ).toEqual({ ok: false, message: "Nhập số ml từ 1 đến 400" });
   });
@@ -189,8 +211,8 @@ describe("logForm", () => {
         ...base,
         type: "symptom",
         values: { codes: "cough", note: " Ho về đêm " },
-        start: "2026-11-14T08:30",
-        end: "",
+        start: vn("2026-11-14T08:30"),
+        end: null,
         note: "gõ lúc còn chọn loại khác",
       }),
     ).toEqual({
@@ -213,8 +235,8 @@ describe("logForm", () => {
         ...base,
         type: "note",
         values: { text: " Bé cười nhiều " },
-        start: "2026-11-14T08:30",
-        end: "",
+        start: vn("2026-11-14T08:30"),
+        end: null,
         note: "gõ lúc còn chọn loại khác",
       }),
     ).toEqual({

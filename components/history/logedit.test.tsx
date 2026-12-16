@@ -55,6 +55,56 @@ describe("LogEditSheet", () => {
     expect(html).not.toContain("Hủy");
   });
 
+  // Spec 2026-12-16 R24, R25, R31, R33 (T13).
+  it("a timed log: the length between the two times, as Gần đây counts it", () => {
+    const timed = (type: string, ended: string | null) =>
+      render({
+        log: {
+          ...diaper,
+          type,
+          details: type === "breast" ? { side: "left" } : {},
+          started_at: "2026-11-14T04:02:37.100Z",
+          ended_at: ended,
+        } as LogRow,
+      });
+    const questions = {
+      breast: "Bú bao lâu?",
+      sleep: "Ngủ bao lâu?",
+      pump: "Hút bao lâu?",
+      tummy: "Nằm sấp bao lâu?",
+    };
+    for (const [type, question] of Object.entries(questions)) {
+      const html = timed(type, "2026-11-14T04:17:05.500Z");
+      const at = [
+        ">Bắt đầu</span>",
+        'value="2026-11-14T11:02"',
+        `>${question}</span>`,
+        ">14 phút</span>",
+        ">Kết thúc</span>",
+        'value="2026-11-14T11:17"',
+      ].map((text) => html.indexOf(text));
+      expect(at.every((index) => index >= 0)).toBe(true);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      expect(html).not.toContain("Để trống nếu vẫn đang chạy.");
+    }
+    const running = timed("sleep", null);
+    expect(running).toContain(">Vẫn đang chạy</span>");
+    expect(running).toContain("Để trống nếu vẫn đang chạy.");
+  });
+
+  it("no length for a log without a timer, or when only looking", () => {
+    expect(render({ log: diaper })).not.toContain("bao lâu?");
+    const breast = {
+      ...diaper,
+      type: "breast",
+      details: { side: "left" },
+    } as LogRow;
+    expect(render({ log: breast })).toContain("Bú bao lâu?");
+    expect(render({ log: breast, canModify: false })).not.toContain("bao lâu?");
+    // Ghi bù opens at this minute, 0 minutes long.
+    expect(render({})).toContain(">dưới 1 phút</span>");
+  });
+
   it("own log: description, switches for the diaper, Lưu and Xóa bản ghi", () => {
     const html = render({ log: diaper });
     expect(html).toContain(">Bản ghi</h2>");
