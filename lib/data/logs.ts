@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { historyPageRange, nextHistoryPage } from "@/lib/rules/history";
 import { timedRow, type LateType } from "@/lib/rules/lateEntry";
@@ -130,18 +131,27 @@ export function useTimerPress(babyId: string, userId: string) {
   });
 }
 
+// Spec 2026-12-16 R18: stops a timer at the time the user chose, or now. Op
+// "stop" calls the stop_timer function, so anyone in the family may do it.
+export async function stopTimerAt(
+  queryClient: QueryClient,
+  input: { id: string; babyId: string; userId: string; endedAt?: Date },
+): Promise<void> {
+  await enqueueLogChange(queryClient, {
+    op: "stop",
+    rowId: input.id,
+    babyId: input.babyId,
+    userId: input.userId,
+    row: { ended_at: (input.endedAt ?? new Date()).toISOString() },
+  });
+}
+
 export function useStopTimer(babyId: string, userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: (id: string) =>
-      enqueueLogChange(queryClient, {
-        op: "stop",
-        rowId: id,
-        babyId,
-        userId,
-        row: { ended_at: new Date().toISOString() },
-      }),
+    mutationFn: (input: { id: string; endedAt?: Date }) =>
+      stopTimerAt(queryClient, { ...input, babyId, userId }),
   });
 }
 

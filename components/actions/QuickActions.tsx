@@ -214,7 +214,7 @@ export function QuickActionsProvider({
       );
     },
     stopTimer: (log) =>
-      stop.mutate(log.id, { onSuccess: () => afterStop(log) }),
+      stop.mutate({ id: log.id }, { onSuccess: () => afterStop(log) }),
     openInstant: (type, initial) => setSheet({ type, initial }),
     actionSheetOpen: actionSheet.open,
     actionSheetGroups: actionSheet.groups,
