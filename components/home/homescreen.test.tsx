@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncBarProvider } from "@/components/sync/SyncSlot";
-import type { Baby, EpisodeRow, LogRow } from "@/lib/supabase/rows";
+import type {
+  Baby,
+  EpisodeRow,
+  FamilyMember,
+  LogRow,
+} from "@/lib/supabase/rows";
 import { HomeScreen } from "./HomeScreen";
 
 const NOW = vi.hoisted(() => new Date("2026-11-14T05:00:00Z")); // 12:00 giờ VN
@@ -149,12 +154,14 @@ const baby = {
   feed_interval_min: 180,
 } as Baby;
 
+const member = { role: "owner", user_id: "u1" } as FamilyMember;
+
 function render(logs: Record<string, unknown>) {
   state.logs = { refetch: () => {}, error: null, ...logs };
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <SyncBarProvider userId="u1">
-        <HomeScreen baby={baby} userId="u1" />
+        <HomeScreen baby={baby} member={member} userId="u1" />
       </SyncBarProvider>
     </QueryClientProvider>,
   );
@@ -353,6 +360,14 @@ describe("HomeScreen with logs", () => {
       ["hero", "s1"],
       ["row", "t1"],
     ]);
+  });
+
+  // Spec 2026-12-16 R34, R35: the rows of "Gần đây" are buttons; no sheet opens by itself.
+  it("draws the rows of Gần đây as buttons and no sheet", () => {
+    const html = loaded(DAY);
+    const recent = html.slice(html.indexOf(">Gần đây<"));
+    expect(recent.match(/<li [^>]*><button type="button"/g)).toHaveLength(4);
+    expect(html).not.toContain("<dialog");
   });
 
   it("shows the three status tiles and the Vitamin D time, not the Vitamin D button", () => {

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { hostElements } from "@/components/ui/testTree";
 import type { HomeStatTile } from "@/lib/rules/summaryText";
 import type { LogRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -112,6 +113,7 @@ describe("RecentCard", () => {
         now={NOW}
         nameOf={() => "Ba"}
         pending={new Set(["b1"])}
+        onOpen={() => {}}
       />,
     );
     expect(html).toContain(">Gần đây</h2>");
@@ -139,10 +141,34 @@ describe("RecentCard", () => {
         now={NOW}
         nameOf={() => "Ba"}
         pending={new Set()}
+        onOpen={() => {}}
       />,
     );
     expect(html).toContain(">Cả ngày</span>");
     expect(html).not.toContain(">11:00</span>");
+  });
+
+  // Spec 2026-12-16 R34 (T14).
+  it("every row is a button with a chevron that opens its log", () => {
+    const logs = [1, 2, 3, 4, 5, 6, 7].map(bottle);
+    const onOpen = vi.fn();
+    const tree = RecentCard({
+      logs,
+      now: NOW,
+      nameOf: () => "Ba",
+      pending: new Set(),
+      onOpen,
+    });
+    const html = renderToStaticMarkup(tree);
+    expect(html.match(/<li [^>]*><button type="button"/g)).toHaveLength(6);
+    expect(html.match(/min-h-\[60px\] w-full/g)).toHaveLength(6);
+    expect(html.split(`d="${ICON_PATHS.chevronRight}"`)).toHaveLength(7);
+    // Long text wraps to a second line instead of being cut on the first.
+    expect(html).not.toContain("truncate");
+    expect(html.match(/line-clamp-2/g)).toHaveLength(6);
+    const rows = hostElements(tree, "button");
+    (rows[2].props.onClick as () => void)();
+    expect(onOpen.mock.calls).toEqual([[logs[2]]]);
   });
 
   it("says so when nothing was logged", () => {
@@ -152,6 +178,7 @@ describe("RecentCard", () => {
         now={NOW}
         nameOf={() => "Ba"}
         pending={new Set()}
+        onOpen={() => {}}
       />,
     );
     expect(html).toContain("Chưa có ghi chép nào trong 24 giờ qua.");
