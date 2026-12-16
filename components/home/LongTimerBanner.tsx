@@ -3,16 +3,18 @@ import { longTimerText } from "@/lib/rules/hero";
 import type { LogRow } from "@/lib/supabase/rows";
 
 // Spec 2026-11-17 §5.1: one yellow row for each timer that ran past its limit.
+// Spec 2026-12-16 R22: such a timer was almost surely forgotten, so the button
+// asks for the real length; "Dừng" is on the timer's own card below.
 export function LongTimerBanner({
   log,
   now,
   busy,
-  onStop,
+  onForgot,
 }: {
   log: LogRow;
   now: Date;
   busy: boolean;
-  onStop: () => void;
+  onForgot: () => void;
 }) {
   return (
     <div
@@ -26,10 +28,10 @@ export function LongTimerBanner({
       <button
         type="button"
         disabled={busy}
-        onClick={onStop}
+        onClick={onForgot}
         className="min-h-11 shrink-0 rounded-full border border-warn px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50"
       >
-        Dừng
+        Quên dừng?
       </button>
     </div>
   );

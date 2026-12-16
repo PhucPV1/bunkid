@@ -73,6 +73,7 @@ export function HeroCardView({
   busy,
   onTimer,
   onStop,
+  onForgot,
   nextSide = null,
   onLate,
 }: {
@@ -83,6 +84,8 @@ export function HeroCardView({
   busy: boolean;
   onTimer: (button: TimerButton) => void;
   onStop: (log: LogRow) => void;
+  // Spec 2026-12-16 R20: opens "Quên dừng?" for the running timer.
+  onForgot: (log: LogRow) => void;
   // Spec 2026-11-17 §5.3: which side to offer first; null shows no hint.
   nextSide?: NextSide | null;
   // Spec 2026-12-13 R33: opens "Ghi sau"; shown under the two feed buttons.
@@ -159,19 +162,32 @@ export function HeroCardView({
       ),
       action: breast ? null : stop,
     });
-    if (breast)
-      buttons = (
-        <div className="grid grid-cols-2 gap-2.5">
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => onTimer(side === "left" ? RIGHT : LEFT)}
-          >
-            Đổi bên
-          </Button>
-          {stop}
-        </div>
-      );
+    buttons = (
+      <>
+        {breast && (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onTimer(side === "left" ? RIGHT : LEFT)}
+            >
+              Đổi bên
+            </Button>
+            {stop}
+          </div>
+        )}
+        <Button
+          variant="secondary"
+          size="md"
+          block
+          disabled={busy}
+          onClick={() => onForgot(log)}
+        >
+          <Icon name="clock" size={18} strokeWidth={2.2} />
+          Quên dừng? Chọn số phút
+        </Button>
+      </>
+    );
   } else if (state.kind === "overdue") {
     top = topRow({
       circle: "bg-warn-soft text-warn-ink",

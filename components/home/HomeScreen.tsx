@@ -101,7 +101,7 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
               log={log}
               now={now}
               busy={actions.busy}
-              onStop={() => actions.stopTimer(log)}
+              onForgot={() => actions.openStopAt(log)}
             />
           ))}
 
@@ -131,6 +131,7 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
               busy={actions.busy}
               onTimer={actions.pressTimer}
               onStop={actions.stopTimer}
+              onForgot={actions.openStopAt}
               nextSide={nextSide}
               onLate={actions.openLate}
             />
@@ -145,6 +146,7 @@ export function HomeScreen({ baby, userId }: { baby: Baby; userId: string }) {
               busy={actions.busy}
               pending={pending.has(log.id)}
               onStop={() => actions.stopTimer(log)}
+              onForgot={() => actions.openStopAt(log)}
             />
           ))}
 

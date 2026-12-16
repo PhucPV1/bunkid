@@ -12,6 +12,7 @@ import {
 import { LateEntrySheet } from "@/components/home/LateEntrySheet";
 import { PumpSheet } from "@/components/home/PumpSheet";
 import { QuickEntrySheet } from "@/components/home/QuickEntrySheet";
+import { StopAtSheet } from "@/components/home/StopAtSheet";
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { useToast } from "@/components/ui/Toast";
 import { toVietnameseError } from "@/lib/data/errors";
@@ -118,6 +119,9 @@ export type QuickActionsValue = {
   closeActionSheet: () => void;
   // Spec 2026-12-13 R35: opens the "Ghi sau" sheet, on Bú mẹ.
   openLate: () => void;
+  // Spec 2026-12-16 R10: opens "Quên dừng?" for a running timer, which keeps
+  // running until Lưu.
+  openStopAt: (log: LogRow) => void;
 };
 
 const QuickActionsContext = createContext<QuickActionsValue | null>(null);
@@ -152,6 +156,7 @@ export function QuickActionsProvider({
   // Spec §7.4: the Undo toast for that stop waits until the ml sheet closes.
   const [heldToast, setHeldToast] = useState<UndoToast | null>(null);
   const [late, setLate] = useState(false);
+  const [stopAt, setStopAt] = useState<LogRow | null>(null);
 
   const rows = logs.data ?? [];
   const running = toRunning(rows);
@@ -184,8 +189,8 @@ export function QuickActionsProvider({
     });
   }
 
-  function afterStop(log: LogRow) {
-    const item = stopToast(log, new Date());
+  function afterStop(log: LogRow, endedAt: Date) {
+    const item = stopToast(log, endedAt);
     if (shouldAskPumpAmounts(log, member, userId)) {
       setPumpStopped(log.id);
       setHeldToast(item);
@@ -208,13 +213,16 @@ export function QuickActionsProvider({
         { running, button },
         {
           onSuccess: () => {
-            if (stopped) afterStop(stopped);
+            if (stopped) afterStop(stopped, new Date());
           },
         },
       );
     },
     stopTimer: (log) =>
-      stop.mutate({ id: log.id }, { onSuccess: () => afterStop(log) }),
+      stop.mutate(
+        { id: log.id },
+        { onSuccess: () => afterStop(log, new Date()) },
+      ),
     openInstant: (type, initial) => setSheet({ type, initial }),
     actionSheetOpen: actionSheet.open,
     actionSheetGroups: actionSheet.groups,
@@ -222,6 +230,7 @@ export function QuickActionsProvider({
     toggleActionSheet: () => dispatchActionSheet({ type: "toggle" }),
     closeActionSheet: () => dispatchActionSheet({ type: "close" }),
     openLate: () => setLate(true),
+    openStopAt: setStopAt,
   };
 
   return (
@@ -246,6 +255,16 @@ export function QuickActionsProvider({
           running={running}
           onSaved={showUndo}
           onClose={() => setLate(false)}
+        />
+      )}
+      {stopAt && (
+        <StopAtSheet
+          log={stopAt}
+          baby={baby}
+          userId={userId}
+          rows={rows}
+          onStopped={afterStop}
+          onClose={() => setStopAt(null)}
         />
       )}
       {pumpStopped && (

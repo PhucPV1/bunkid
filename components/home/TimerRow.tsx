@@ -16,6 +16,7 @@ export function TimerRow({
   busy,
   pending,
   onStop,
+  onForgot,
 }: {
   log: LogRow;
   who: string;
@@ -23,26 +24,40 @@ export function TimerRow({
   busy: boolean;
   pending: boolean;
   onStop: () => void;
+  // Spec 2026-12-16 R21: opens "Quên dừng?" for this timer.
+  onForgot: () => void;
 }) {
   const category = categoryOf(log.type);
   return (
-    <Glass radius="tile" className="flex items-center gap-3 py-2 pr-2 pl-3">
-      <span
-        className={cx(
-          "flex size-8 shrink-0 items-center justify-center rounded-full",
-          CATEGORY_CHIP[category.token],
-        )}
-      >
-        <Icon name={category.icon} size={17} strokeWidth={2.2} />
-      </span>
-      <span className="min-w-0 flex-1 text-[15px] text-ink tabular-nums">
-        {timerLabel(log)} ·{" "}
-        {formatDuration(now.getTime() - Date.parse(log.started_at))} · {who}{" "}
-        <PendingMark pending={pending} />
-      </span>
-      <Button size="md" variant="secondary" disabled={busy} onClick={onStop}>
-        Dừng
-      </Button>
+    <Glass radius="tile" className="flex flex-col gap-2 p-2.5">
+      <div className="flex items-center gap-3 px-0.5">
+        <span
+          className={cx(
+            "flex size-8 shrink-0 items-center justify-center rounded-full",
+            CATEGORY_CHIP[category.token],
+          )}
+        >
+          <Icon name={category.icon} size={17} strokeWidth={2.2} />
+        </span>
+        <span className="min-w-0 flex-1 text-[15px] text-ink tabular-nums">
+          {timerLabel(log)} ·{" "}
+          {formatDuration(now.getTime() - Date.parse(log.started_at))} · {who}{" "}
+          <PendingMark pending={pending} />
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          size="md"
+          variant="secondary"
+          disabled={busy}
+          onClick={onForgot}
+        >
+          Quên dừng?
+        </Button>
+        <Button size="md" variant="secondary" disabled={busy} onClick={onStop}>
+          Dừng
+        </Button>
+      </div>
     </Glass>
   );
 }
