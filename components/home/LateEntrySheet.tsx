@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { GridChip } from "@/components/quick/GridChip";
 import { StepRow } from "@/components/quick/StepRow";
 import { FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
@@ -63,31 +64,6 @@ const TINT: Record<LateType, { card: string; icon: string }> = {
   sleep: { card: "bg-cat-sleep/15", icon: "text-cat-sleep" },
 };
 
-// Spec 2026-12-13 §3.3: the app's chip colours (ChipGroup) in an even grid.
-function Chip({
-  on,
-  label,
-  onClick,
-}: {
-  on: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cx(
-        "min-h-11 rounded-full px-1 text-center text-[15px] whitespace-nowrap",
-        on ? "bg-ink font-semibold text-bg" : "glass font-medium text-ink",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
 // The sheet's two-way choices (type, mode, side). Chips like every other
 // answer here, filled when chosen: the segmented control's chosen half hardly
 // stood out on the sheet (the user, 2026-12-13). `value` null lights neither.
@@ -105,7 +81,7 @@ export function Choices<T extends string>({
   return (
     <div role="group" aria-label={label} className="grid grid-cols-2 gap-1.5">
       {options.map((option) => (
-        <Chip
+        <GridChip
           key={option.value}
           on={option.value === value}
           label={option.label}
@@ -263,7 +239,7 @@ export function LateEntrySheetView({
               )}
             >
               {DURATION_CHIPS[type].map((chip) => (
-                <Chip
+                <GridChip
                   key={chip.minutes}
                   on={!duration.custom && minutes === chip.minutes}
                   label={chip.label}
@@ -272,7 +248,7 @@ export function LateEntrySheetView({
                   }
                 />
               ))}
-              <Chip
+              <GridChip
                 on={duration.custom}
                 label={OTHER_LABEL}
                 onClick={() =>
@@ -315,14 +291,14 @@ export function LateEntrySheetView({
             className="grid grid-cols-3 gap-1.5"
           >
             {AGO_CHIPS.map((chip) => (
-              <Chip
+              <GridChip
                 key={chip}
                 on={!ago.custom && ago.minutes === chip}
                 label={agoChipLabel(chip, type, mode)}
                 onClick={() => onEvent({ kind: "agoChip", minutes: chip })}
               />
             ))}
-            <Chip
+            <GridChip
               on={ago.custom}
               label={OTHER_LABEL}
               onClick={() => onEvent({ kind: "agoOther" })}

@@ -10,7 +10,8 @@ export type StepSide = {
   onStep: () => boolean;
 };
 
-function StepButton({ glyph, side }: { glyph: string; side: StepSide }) {
+// A − or + on glass; holding it repeats the step.
+export function StepButton({ glyph, side }: { glyph: string; side: StepSide }) {
   const hold = useHoldRepeat(side.onStep);
   return (
     <button
