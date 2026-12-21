@@ -127,13 +127,15 @@ export const QUICK_ACTIONS: QuickAction[] = [
     category: "medicine",
     instant: "medicine",
   },
+  // 2026-12-21: Tắm is logged every day, so it takes Nhiệt độ's place here
+  // and on the home page's quick row; Nhiệt độ moves to Khác.
   {
-    key: "temperature",
-    label: "Nhiệt độ",
+    key: "bath",
+    label: "Tắm",
     kind: "instant",
     group: "quick",
-    category: "temperature",
-    instant: "temperature",
+    category: "bath",
+    instant: "bath",
   },
   // Spec 2026-11-26 §3.3: first of Khác, so the home page's quick row is untouched.
   {
@@ -143,6 +145,14 @@ export const QUICK_ACTIONS: QuickAction[] = [
     group: "other",
     category: "symptom",
     instant: "symptom",
+  },
+  {
+    key: "temperature",
+    label: "Nhiệt độ",
+    kind: "instant",
+    group: "other",
+    category: "temperature",
+    instant: "temperature",
   },
   {
     key: "solids",
@@ -159,14 +169,6 @@ export const QUICK_ACTIONS: QuickAction[] = [
     group: "other",
     category: "water",
     instant: "water",
-  },
-  {
-    key: "bath",
-    label: "Tắm",
-    kind: "instant",
-    group: "other",
-    category: "bath",
-    instant: "bath",
   },
   {
     key: "note",

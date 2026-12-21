@@ -42,13 +42,13 @@ describe("QUICK_ACTIONS", () => {
       "Bú bình",
       "Thay tã",
       "Thuốc",
-      "Nhiệt độ",
+      "Tắm",
     ]);
     expect(labelsOf("other")).toEqual([
       "Triệu chứng",
+      "Nhiệt độ",
       "Ăn dặm",
       "Uống nước",
-      "Tắm",
       "Ghi chú",
     ]);
     expect(new Set(QUICK_ACTIONS.map((a) => a.key)).size).toBe(14);
@@ -65,7 +65,8 @@ describe("QUICK_ACTIONS", () => {
       instant: "symptom",
     });
     expect(QUICK_ACTIONS.indexOf(byKey("symptom"))).toBe(9);
-    expect(QUICK_ACTIONS[10].key).toBe("solids");
+    expect(QUICK_ACTIONS[10].key).toBe("temperature");
+    expect(QUICK_ACTIONS[11].key).toBe("solids");
   });
 
   // Spec 2026-11-19 §5.4: the "+" sheet lists Khác, Ghi nhanh, then Bấm giờ.
@@ -83,10 +84,16 @@ describe("QUICK_ACTIONS", () => {
     for (const type of ["solids", "water", "bath", "note"] as const)
       expect(byKey(type)).toMatchObject({
         kind: "instant",
-        group: "other",
+        group: type === "bath" ? "quick" : "other",
         category: type,
         instant: type,
       });
+  });
+
+  // 2026-12-21: Tắm is logged every day, Nhiệt độ only when the baby is ill.
+  it("Tắm is in Ghi nhanh and Nhiệt độ in Khác", () => {
+    expect(byKey("bath").group).toBe("quick");
+    expect(byKey("temperature").group).toBe("other");
   });
 
   it("marks timers and instant entries", () => {

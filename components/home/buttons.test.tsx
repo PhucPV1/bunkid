@@ -90,17 +90,19 @@ describe("QuickLogGrid", () => {
     const labels = [
       ...html.matchAll(/text-xs leading-4 font-medium text-ink">([^<]+)</g),
     ].map((m) => m[1]);
-    expect(labels).toEqual(["Thay tã", "Bú bình", "Thuốc", "Nhiệt độ", "Khác"]);
+    expect(labels).toEqual(["Thay tã", "Bú bình", "Thuốc", "Tắm", "Khác"]);
     expect(html).not.toContain("grid-cols-2");
     expect(html).not.toContain("min-h-14");
   });
 
   it("tints the four log circles with their category colour, without glass", () => {
-    for (const token of ["diaper", "bottle", "med", "temp"])
+    for (const token of ["diaper", "bottle", "med"])
       expect(html).toContain(
         `rounded-full bg-cat-${token}/15 text-cat-${token}`,
       );
-    for (const icon of ["drop", "bottle", "pill", "thermo"] as const)
+    expect(html.match(/bg-cat-diaper\/15 text-cat-diaper/g)).toHaveLength(2);
+    expect(html).not.toContain("cat-temp");
+    for (const icon of ["drop", "bottle", "pill", "bath"] as const)
       expect(html).toContain(`d="${ICON_PATHS[icon]}"`);
     expect(html.match(/stroke-width="2.2"/g)).toHaveLength(4);
     expect(html).not.toContain("glass");
@@ -126,7 +128,7 @@ describe("QuickLogGrid", () => {
       ["diaper"],
       ["bottle"],
       ["medicine"],
-      ["temperature"],
+      ["bath"],
     ]);
     expect(onMore).not.toHaveBeenCalled();
     (buttons[4].props.onClick as (event: unknown) => void)({ type: "click" });

@@ -160,7 +160,7 @@ describe("QuickActionGrid groups", () => {
     );
     expect(titlesOf(html)).toEqual(["Khác"]);
     expect(html.match(/<button/g)).toHaveLength(5);
-    for (const label of ["Triệu chứng", "Ăn dặm", "Uống nước", "Tắm", "Ghi chú"])
+    for (const label of ["Triệu chứng", "Nhiệt độ", "Ăn dặm", "Uống nước", "Ghi chú"])
       expect(html).toContain(`>${label}</span>`);
     expect(html).not.toContain("Thay tã");
     expect(html).not.toContain("Bú trái");
@@ -187,7 +187,7 @@ describe("QuickActionGrid groups", () => {
     expect(buttons).toHaveLength(5);
     (buttons[2].props.onClick as () => void)();
     expect(onPick).toHaveBeenCalledWith(QUICK_ACTIONS[11]);
-    expect(QUICK_ACTIONS[11].label).toBe("Uống nước");
+    expect(QUICK_ACTIONS[11].label).toBe("Ăn dặm");
   });
 });
 

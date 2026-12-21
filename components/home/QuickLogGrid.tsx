@@ -8,7 +8,7 @@ const INSTANTS: { type: InstantType; label: string }[] = [
   { type: "diaper", label: "Thay tã" },
   { type: "bottle", label: "Bú bình" },
   { type: "medicine", label: "Thuốc" },
-  { type: "temperature", label: "Nhiệt độ" },
+  { type: "bath", label: "Tắm" },
 ];
 
 const BUTTON =
