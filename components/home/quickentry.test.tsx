@@ -104,7 +104,7 @@ describe("QuickEntrySheet", () => {
     expect(water).toContain('aria-label="Thêm 10 ml"');
     const bath = render({ type: "bath" });
     expect(bath).toContain(">Tắm</h2>");
-    expect(bath).toContain("bg-cat-diaper/15 text-cat-diaper");
+    expect(bath).toContain("bg-cat-bath/15 text-cat-bath");
     expect(bath).toContain(`d="${ICON_PATHS.bath}"`);
     expect(bath).not.toContain("<input");
     expect(bath).not.toContain("<textarea");

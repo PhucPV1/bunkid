@@ -100,7 +100,9 @@ describe("QuickLogGrid", () => {
       expect(html).toContain(
         `rounded-full bg-cat-${token}/15 text-cat-${token}`,
       );
-    expect(html.match(/bg-cat-diaper\/15 text-cat-diaper/g)).toHaveLength(2);
+    // 2026-12-21: Tắm has its own blue, not Thay tã's colour.
+    expect(html.match(/bg-cat-diaper\/15 text-cat-diaper/g)).toHaveLength(1);
+    expect(html).toContain("rounded-full bg-cat-bath/15 text-cat-bath");
     expect(html).not.toContain("cat-temp");
     for (const icon of ["drop", "bottle", "pill", "bath"] as const)
       expect(html).toContain(`d="${ICON_PATHS[icon]}"`);

@@ -16,6 +16,7 @@ const CHIP_BG: Record<ListRowIconColor, string> = {
   "cat-tummy": "bg-cat-tummy",
   "cat-med": "bg-cat-med",
   "cat-temp": "bg-cat-temp",
+  "cat-bath": "bg-cat-bath",
   muted: "bg-muted",
   accent: "bg-accent",
 };

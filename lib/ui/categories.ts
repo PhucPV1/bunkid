@@ -18,7 +18,7 @@ export const CATEGORIES: Record<
   temperature: { token: "cat-temp", icon: "thermo", label: "Nhiệt độ" },
   solids: { token: "cat-bottle", icon: "bowl", label: "Ăn dặm" },
   water: { token: "cat-pump", icon: "glass", label: "Uống nước" },
-  bath: { token: "cat-diaper", icon: "bath", label: "Tắm" },
+  bath: { token: "cat-bath", icon: "bath", label: "Tắm" },
   note: { token: "cat-tummy", icon: "doc", label: "Ghi chú" },
   symptom: { token: "cat-med", icon: "pulse", label: "Triệu chứng" },
 };
@@ -47,6 +47,7 @@ export const CATEGORY_CHIP: Record<CategoryToken, string> = {
   "cat-tummy": "bg-cat-tummy/15 text-cat-tummy",
   "cat-med": "bg-cat-med/15 text-cat-med",
   "cat-temp": "bg-cat-temp/15 text-cat-temp",
+  "cat-bath": "bg-cat-bath/15 text-cat-bath",
 };
 
 // Circle of a running timer: the category colour, solid, inside a 30% halo.
@@ -59,6 +60,7 @@ export const CATEGORY_RUNNING: Record<CategoryToken, string> = {
   "cat-tummy": "bg-cat-tummy ring-4 ring-cat-tummy/30",
   "cat-med": "bg-cat-med ring-4 ring-cat-med/30",
   "cat-temp": "bg-cat-temp ring-4 ring-cat-temp/30",
+  "cat-bath": "bg-cat-bath ring-4 ring-cat-bath/30",
 };
 
 // The same solid circle without the halo, under an icon in the page colour.
@@ -71,6 +73,7 @@ export const CATEGORY_SOLID: Record<CategoryToken, string> = {
   "cat-tummy": "bg-cat-tummy text-bg",
   "cat-med": "bg-cat-med text-bg",
   "cat-temp": "bg-cat-temp text-bg",
+  "cat-bath": "bg-cat-bath text-bg",
 };
 
 // Only the icon takes the category colour, e.g. on a glass circle.
@@ -83,4 +86,5 @@ export const CATEGORY_TEXT: Record<CategoryToken, string> = {
   "cat-tummy": "text-cat-tummy",
   "cat-med": "text-cat-med",
   "cat-temp": "text-cat-temp",
+  "cat-bath": "text-cat-bath",
 };

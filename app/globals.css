@@ -42,6 +42,7 @@
   --color-cat-tummy: #2e7d46;
   --color-cat-med: #c0392b;
   --color-cat-temp: #1b6f87;
+  --color-cat-bath: #1f5fa8;
 }
 
 :root[data-theme="rose"] {
@@ -81,6 +82,7 @@
   --color-cat-tummy: #236938;
   --color-cat-med: #a8301f;
   --color-cat-temp: #165e73;
+  --color-cat-bath: #1d5699;
 }
 
 :root[data-theme="peach"] {
@@ -120,6 +122,7 @@
   --color-cat-tummy: #236938;
   --color-cat-med: #a8301f;
   --color-cat-temp: #165e73;
+  --color-cat-bath: #1d5699;
 }
 
 :root[data-theme="lavender"] {
@@ -159,6 +162,7 @@
   --color-cat-tummy: #236938;
   --color-cat-med: #a8301f;
   --color-cat-temp: #165e73;
+  --color-cat-bath: #1d5699;
 }
 
 :root[data-theme="sea"] {
@@ -198,6 +202,7 @@
   --color-cat-tummy: #236938;
   --color-cat-med: #a8301f;
   --color-cat-temp: #165e73;
+  --color-cat-bath: #1d5699;
 }
 
 :root[data-theme="dark"] {
@@ -238,6 +243,7 @@
   --color-cat-tummy: #8fdda0;
   --color-cat-med: #ff8a7a;
   --color-cat-temp: #7fd4ea;
+  --color-cat-bath: #8cb8ff;
 }
 
 :root[data-theme="night"] {
@@ -278,6 +284,7 @@
   --color-cat-tummy: #d9895c;
   --color-cat-med: #d9895c;
   --color-cat-temp: #d9895c;
+  --color-cat-bath: #d9895c;
 }
 
 @layer base {

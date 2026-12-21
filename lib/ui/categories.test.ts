@@ -28,7 +28,7 @@ describe("log categories", () => {
       temperature: { token: "cat-temp", icon: "thermo", label: "Nhiệt độ" },
       solids: { token: "cat-bottle", icon: "bowl", label: "Ăn dặm" },
       water: { token: "cat-pump", icon: "glass", label: "Uống nước" },
-      bath: { token: "cat-diaper", icon: "bath", label: "Tắm" },
+      bath: { token: "cat-bath", icon: "bath", label: "Tắm" },
       note: { token: "cat-tummy", icon: "doc", label: "Ghi chú" },
       symptom: { token: "cat-med", icon: "pulse", label: "Triệu chứng" },
     });
@@ -55,20 +55,20 @@ describe("log categories", () => {
 describe("category class maps", () => {
   it("CATEGORY_CHIP tints every category with its own colour", () => {
     expect(CATEGORY_CHIP["cat-feed"]).toBe("bg-cat-feed/15 text-cat-feed");
-    expect(Object.keys(CATEGORY_CHIP)).toHaveLength(8);
+    expect(Object.keys(CATEGORY_CHIP)).toHaveLength(9);
   });
 
   it("CATEGORY_RUNNING fills every category with its colour inside a halo", () => {
     expect(CATEGORY_RUNNING["cat-sleep"]).toBe(
       "bg-cat-sleep ring-4 ring-cat-sleep/30",
     );
-    expect(Object.keys(CATEGORY_RUNNING)).toHaveLength(8);
+    expect(Object.keys(CATEGORY_RUNNING)).toHaveLength(9);
   });
 
   // Spec 2026-11-19 §4: the 36 px circle of the tab bar's timer tile.
   it("CATEGORY_SOLID fills every category with its colour, without a halo", () => {
     expect(CATEGORY_SOLID["cat-sleep"]).toBe("bg-cat-sleep text-bg");
-    expect(Object.keys(CATEGORY_SOLID)).toHaveLength(8);
+    expect(Object.keys(CATEGORY_SOLID)).toHaveLength(9);
     for (const classes of Object.values(CATEGORY_SOLID))
       expect(classes).not.toContain("ring");
   });
@@ -76,7 +76,7 @@ describe("category class maps", () => {
   // The idle circle of a round timer button: only the icon takes the colour.
   it("CATEGORY_TEXT colours every category's icon", () => {
     expect(CATEGORY_TEXT["cat-pump"]).toBe("text-cat-pump");
-    expect(Object.keys(CATEGORY_TEXT)).toHaveLength(8);
+    expect(Object.keys(CATEGORY_TEXT)).toHaveLength(9);
   });
 });
 

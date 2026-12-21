@@ -46,6 +46,7 @@ export const TOKEN_NAMES = [
   "cat-tummy",
   "cat-med",
   "cat-temp",
+  "cat-bath",
 ] as const;
 export type TokenName = (typeof TOKEN_NAMES)[number];
 
@@ -87,6 +88,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#2E7D46",
     "cat-med": "#C0392B",
     "cat-temp": "#1B6F87",
+    "cat-bath": "#1F5FA8",
   },
   // Spec §3.3 Hồng dịu.
   rose: {
@@ -126,6 +128,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#236938",
     "cat-med": "#A8301F",
     "cat-temp": "#165E73",
+    "cat-bath": "#1D5699",
   },
   // Spec §3.3 Đào mơ.
   peach: {
@@ -165,6 +168,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#236938",
     "cat-med": "#A8301F",
     "cat-temp": "#165E73",
+    "cat-bath": "#1D5699",
   },
   // Spec §3.3 Oải hương.
   lavender: {
@@ -204,6 +208,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#236938",
     "cat-med": "#A8301F",
     "cat-temp": "#165E73",
+    "cat-bath": "#1D5699",
   },
   // Spec §3.3 Biển sương.
   sea: {
@@ -243,6 +248,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#236938",
     "cat-med": "#A8301F",
     "cat-temp": "#165E73",
+    "cat-bath": "#1D5699",
   },
   dark: {
     bg: "#0F0B12",
@@ -281,6 +287,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#8FDDA0",
     "cat-med": "#FF8A7A",
     "cat-temp": "#7FD4EA",
+    "cat-bath": "#8CB8FF",
   },
   night: {
     bg: "#0A0705",
@@ -319,6 +326,7 @@ export const THEMES: Record<ThemeName, Record<TokenName, string>> = {
     "cat-tummy": "#D9895C",
     "cat-med": "#D9895C",
     "cat-temp": "#D9895C",
+    "cat-bath": "#D9895C",
   },
 };
 

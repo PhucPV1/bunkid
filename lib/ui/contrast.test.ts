@@ -17,6 +17,7 @@ const TEXT: TokenName[] = [
   "cat-tummy",
   "cat-med",
   "cat-temp",
+  "cat-bath",
 ];
 const PAIRS: [TokenName, TokenName][] = [
   ["on-accent", "accent"],
