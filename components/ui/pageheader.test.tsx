@@ -42,6 +42,39 @@ describe("PageHeaderView", () => {
     expect(html).toContain("min-h-11");
     expect(html).toContain('<button type="button">Thêm</button>');
   });
+  // Spec 2026-12-24 R35.
+  it("a subtitle is a muted line under the large title, with the title's left margin", () => {
+    const html = renderToStaticMarkup(
+      <PageHeaderView
+        title="Lớn lên"
+        subtitle="Bun · 3 tháng"
+        compact={false}
+      />,
+    );
+    expect(html).toContain(
+      '</div><p class="px-1 text-[15px] leading-5 text-muted">Bun · 3 tháng</p></header>',
+    );
+    expect(html.indexOf(">Lớn lên</h1>")).toBeLessThan(
+      html.indexOf(">Bun · 3 tháng</p>"),
+    );
+  });
+
+  it("the compact bar shows the title only, never the subtitle", () => {
+    const html = renderToStaticMarkup(
+      <PageHeaderView title="Lớn lên" subtitle="Bun · 3 tháng" compact />,
+    );
+    const bar = html.slice(0, html.indexOf("<header"));
+    expect(bar).toContain(">Lớn lên</span>");
+    expect(bar).not.toContain("Bun · 3 tháng");
+    expect(html.match(/Bun · 3 tháng/g)).toHaveLength(1);
+  });
+
+  it("no subtitle, no line", () => {
+    expect(
+      renderToStaticMarkup(<PageHeaderView title="Lớn lên" compact={false} />),
+    ).not.toContain("<p");
+  });
+
   it("keeps the compact bar below the old z-20 sheets", () => {
     const html = renderToStaticMarkup(
       <PageHeaderView title="Sức khỏe" compact />,
