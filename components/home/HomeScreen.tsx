@@ -160,7 +160,6 @@ export function HomeScreen({
                       })
                     : null
                 }
-                vitaminD={vitaminD}
               />
               <MainActions
                 state={hero}
@@ -221,6 +220,7 @@ export function HomeScreen({
             <StatsSection
               tiles={homeStatTiles({ ratings, logs: rows, now })}
               totals={totalsLine(windowTotals(rows, now))}
+              vitaminD={vitaminD}
             />
           )}
 

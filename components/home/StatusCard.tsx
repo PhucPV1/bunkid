@@ -80,7 +80,6 @@ export function StatusCardView({
   pending,
   age,
   tiles,
-  vitaminD,
 }: {
   state: HeroState<LogRow>;
   now: Date;
@@ -91,8 +90,6 @@ export function StatusCardView({
   age: string;
   // null until the logs are known: the three columns are not drawn.
   tiles: StatusTile[] | null;
-  // The time of today's Vitamin D, once logged.
-  vitaminD: string | null;
 }) {
   let row: ReactNode = null;
   if (state.kind === "running") {
@@ -197,11 +194,6 @@ export function StatusCardView({
             </div>
           ))}
         </div>
-      )}
-      {tiles && vitaminD && (
-        <p className="text-[13px] leading-[18px] text-muted">
-          Vitamin D đã uống {vitaminD}
-        </p>
       )}
     </Glass>
   );

@@ -5,14 +5,20 @@ import type { HomeStatTile } from "@/lib/rules/summaryText";
 import { cx } from "@/lib/ui/cx";
 import { GROUP_LABEL } from "./sectionTitle";
 
+const LINE = "px-1 text-[13px] leading-[18px] text-muted tabular-nums";
+
 // Spec 2026-11-19 §3.5: the tiles, then one sentence per yellow or red rating
 // (in tile order), then the totals line when there is something to total.
+// Spec 2026-12-24 (lần 2) R23: the time of today's Vitamin D comes last.
 export function StatsSection({
   tiles,
   totals,
+  vitaminD,
 }: {
   tiles: HomeStatTile[];
   totals: string | null;
+  // The time of today's Vitamin D, once logged.
+  vitaminD: string | null;
 }) {
   return (
     <section className="flex flex-col gap-2.5">
@@ -51,11 +57,8 @@ export function StatsSection({
             </p>
           ),
       )}
-      {totals && (
-        <p className="px-1 text-[13px] leading-[18px] text-muted tabular-nums">
-          {totals}
-        </p>
-      )}
+      {totals && <p className={LINE}>{totals}</p>}
+      {vitaminD && <p className={LINE}>Vitamin D đã uống {vitaminD}</p>}
     </section>
   );
 }
