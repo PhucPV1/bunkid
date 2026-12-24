@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { ArtIconName } from "@/lib/art/iconMarkup";
 import type { CategoryToken } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 import type { IconName } from "@/lib/ui/icons";
 import { closeStep, dragOffset, shouldDismissDrag } from "@/lib/ui/sheet";
+import { ArtIcon } from "./ArtIcon";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
@@ -37,6 +39,7 @@ export function Sheet({
   title,
   icon,
   iconColor,
+  art,
   dirty = false,
   footer,
   variant = "bottom",
@@ -47,6 +50,9 @@ export function Sheet({
   title: string;
   icon?: IconName;
   iconColor?: CategoryToken;
+  // Spec 2026-12-24 R15: the art icon of a log type, drawn in the chip in
+  // place of `icon`.
+  art?: ArtIconName;
   dirty?: boolean;
   footer?: ReactNode;
   variant?: SheetVariant;
@@ -172,14 +178,18 @@ export function Sheet({
         )}
         <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            {icon && iconColor && (
+            {iconColor && (art || icon) && (
               <span
                 className={cx(
                   "flex size-9 shrink-0 items-center justify-center rounded-full",
                   CHIP[iconColor],
                 )}
               >
-                <Icon name={icon} size={18} strokeWidth={2.2} />
+                {art ? (
+                  <ArtIcon name={art} size={24} />
+                ) : (
+                  icon && <Icon name={icon} size={18} strokeWidth={2.2} />
+                )}
               </span>
             )}
             <h2 id={titleId} className="text-[22px] leading-7 font-bold">

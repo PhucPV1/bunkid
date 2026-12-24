@@ -130,7 +130,7 @@ export function StopAtSheetView({
       open
       onClose={onClose}
       title="Quên dừng?"
-      icon={category.icon}
+      art={category.art}
       iconColor={category.token}
       dirty={touched}
       footer={

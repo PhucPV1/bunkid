@@ -159,7 +159,7 @@ export function LogEditSheet({
       open
       onClose={onClose}
       title={log ? "Bản ghi" : "Thêm bản ghi"}
-      icon={category.icon}
+      art={category.art}
       iconColor={category.token}
       dirty={dirty}
       footer={

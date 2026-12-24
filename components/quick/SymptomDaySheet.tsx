@@ -181,7 +181,7 @@ export function SymptomDaySheetView({
       open
       onClose={onClose}
       title={title}
-      icon={CATEGORIES.symptom.icon}
+      art={CATEGORIES.symptom.art}
       iconColor={CATEGORIES.symptom.token}
       dirty={dirty}
       footer={

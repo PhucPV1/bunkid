@@ -163,7 +163,7 @@ export function QuickEntrySheet({
       open
       onClose={onClose}
       title={TITLES[type]}
-      icon={CATEGORIES[type].icon}
+      art={CATEGORIES[type].art}
       iconColor={CATEGORIES[type].token}
       dirty={dirty}
       footer={

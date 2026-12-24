@@ -62,7 +62,7 @@ export function PumpSheet({
       open
       onClose={onClose}
       title="Đã hút được bao nhiêu?"
-      icon="cup"
+      art="pump"
       iconColor="cat-pump"
       dirty={left !== "" || right !== ""}
       footer={

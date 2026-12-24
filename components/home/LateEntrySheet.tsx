@@ -166,7 +166,7 @@ export function LateEntrySheetView({
       open
       onClose={onClose}
       title="Ghi sau"
-      icon={category.icon}
+      art={category.art}
       iconColor={category.token}
       dirty={state.touched}
       footer={
