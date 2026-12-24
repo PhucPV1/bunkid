@@ -43,7 +43,11 @@ const bottle = (i: number): LogRow =>
 describe("StatsSection", () => {
   it("shows a group label, three tiles and the totals line", () => {
     const html = renderToStaticMarkup(
-      <StatsSection tiles={tiles} totals="Bình 180 ml · Tã bẩn 2" />,
+      <StatsSection
+        tiles={tiles}
+        totals="Bình 180 ml · Tã bẩn 2"
+        vitaminD={null}
+      />,
     );
     expect(html).toContain(`<h2 class="${GROUP_LABEL}">24 giờ qua</h2>`);
     expect(html).toContain("grid-cols-3");
@@ -60,7 +64,7 @@ describe("StatsSection", () => {
 
   it("links to Thống kê from the title row, with a 44 px tall touch target", () => {
     const html = renderToStaticMarkup(
-      <StatsSection tiles={tiles} totals={null} />,
+      <StatsSection tiles={tiles} totals={null} vitaminD={null} />,
     );
     const link = html.match(/<a [^>]*href="\/thong-ke"[^>]*>/)?.[0] ?? "";
     expect(link).toContain("min-h-11");
@@ -82,7 +86,7 @@ describe("StatsSection", () => {
       tile("Tã ướt", "2", "Báo bác sĩ", "danger", "Rất ít tã ướt"),
     ];
     const html = renderToStaticMarkup(
-      <StatsSection tiles={rated} totals="Tã bẩn 1" />,
+      <StatsSection tiles={rated} totals="Tã bẩn 1" vitaminD={null} />,
     );
     expect(lines(html)).toEqual([
       ["px-1 text-[13px] leading-[18px] text-warn", "Bé ngủ ít hơn chuẩn"],
@@ -97,10 +101,32 @@ describe("StatsSection", () => {
 
   it("draws no line at all when no rating needs a word and the totals are zero", () => {
     const html = renderToStaticMarkup(
-      <StatsSection tiles={tiles} totals={null} />,
+      <StatsSection tiles={tiles} totals={null} vitaminD={null} />,
     );
     expect(lines(html)).toEqual([]);
     expect(html).not.toContain("<p ");
+  });
+
+  // Spec 2026-12-24 (lần 2) R23: the time of today's Vitamin D closes the
+  // section, in the type of the totals line.
+  it("ends with the Vitamin D line, after the totals line when there is one", () => {
+    const muted = "px-1 text-[13px] leading-[18px] text-muted tabular-nums";
+    const both = renderToStaticMarkup(
+      <StatsSection
+        tiles={tiles}
+        totals="Bình 180 ml · Tã bẩn 2"
+        vitaminD="08:10"
+      />,
+    );
+    expect(lines(both)).toEqual([
+      [muted, "Bình 180 ml · Tã bẩn 2"],
+      [muted, "Vitamin D đã uống 08:10"],
+    ]);
+    const alone = renderToStaticMarkup(
+      <StatsSection tiles={tiles} totals={null} vitaminD="08:10" />,
+    );
+    expect(lines(alone)).toEqual([[muted, "Vitamin D đã uống 08:10"]]);
+    expect(alone.endsWith(">Vitamin D đã uống 08:10</p></section>")).toBe(true);
   });
 });
 

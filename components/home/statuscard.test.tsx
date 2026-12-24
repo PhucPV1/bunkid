@@ -40,7 +40,6 @@ const props = (state: HeroState<LogRow>, over: Partial<Props> = {}): Props => ({
   pending: false,
   age: AGE,
   tiles: TILES,
-  vitaminD: null,
   ...over,
 });
 const html = (p: Props) => renderToStaticMarkup(<StatusCardView {...p} />);
@@ -230,18 +229,20 @@ describe("StatusCardView", () => {
     const none = html(props({ kind: "none" }));
     expect(none).toContain(">Cữ bú tiếp</span>");
     expect(none).not.toContain("h-px bg-line");
-    const unknown = html(props(AWAKE, { tiles: null, vitaminD: "08:10" }));
+    const unknown = html(props(AWAKE, { tiles: null }));
     expect(unknown).toContain(">Đang thức</span>");
     expect(unknown).not.toContain("grid-cols-3");
     expect(unknown).not.toContain("h-px bg-line");
-    expect(unknown).not.toContain("Vitamin D");
   });
 
-  it("adds the Vitamin D line under the columns once today's dose is logged", () => {
-    expect(html(props(AWAKE, { vitaminD: "08:10" }))).toContain(
-      '</div><p class="text-[13px] leading-[18px] text-muted">Vitamin D đã uống 08:10</p></section>',
-    );
-    expect(html(props(AWAKE))).not.toContain("Vitamin D");
+  // Spec 2026-12-24 (lần 2) R23: the Vitamin D line moved to "24 giờ qua"
+  // (StatsSection). The card ends with its three columns, even for a caller
+  // that still hands it the time.
+  it("has no Vitamin D line: the three columns close the card", () => {
+    const out = html({ ...props(AWAKE), vitaminD: "08:10" } as Props);
+    expect(out).not.toContain("Vitamin D");
+    expect(out).not.toContain("<p ");
+    expect(out.endsWith("</span></div></div></section>")).toBe(true);
   });
 });
 

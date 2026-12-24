@@ -369,7 +369,6 @@ describe("HomeScreen with logs", () => {
       "Còn đang nằm sấp không?",
       ">Đang ngủ<",
       ">Cữ bú tiếp<",
-      "Vitamin D đã uống 08:10",
       "Bé dậy",
       "Quên dừng? Chọn số phút",
       "Nằm sấp · 1 giờ 00 phút · Ai đó",
@@ -377,6 +376,9 @@ describe("HomeScreen with logs", () => {
       ">Ghi nhanh<",
       "Có lỗi xảy ra: boom",
       ">24 giờ qua<",
+      ">Bình 90 ml</p>",
+      // Spec 2026-12-24 (lần 2) R23: the last line of "24 giờ qua".
+      ">Vitamin D đã uống 08:10</p></section>",
       ">Gần đây<",
     ]);
   });
@@ -412,7 +414,11 @@ describe("HomeScreen with logs", () => {
     expect(html).toContain(">bình · 90 ml</span>");
     expect(html).toContain(">Tã gần nhất</span>");
     expect(html).toContain(">ướt</span>");
-    expect(html).toContain(">Vitamin D đã uống 08:10</p>");
+    // Spec 2026-12-24 (lần 2) R23: once, under "24 giờ qua", not in the card.
+    expect(html.match(/Vitamin D đã uống/g)).toHaveLength(1);
+    expect(html).toContain(
+      '<p class="px-1 text-[13px] leading-[18px] text-muted tabular-nums">Vitamin D đã uống 08:10</p></section>',
+    );
     expect(html).not.toContain("Ghi Vitamin D hôm nay");
   });
 
