@@ -1,3 +1,4 @@
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Icon } from "@/components/ui/Icon";
 import type { InstantType } from "@/lib/rules/quickEntry";
 import { CATEGORIES, CATEGORY_CHIP } from "@/lib/ui/categories";
@@ -13,11 +14,12 @@ const INSTANTS: { type: InstantType; label: string }[] = [
 
 const BUTTON =
   "flex flex-col items-center gap-1.5 transition-transform duration-[120ms] active:scale-[0.97]";
-const CIRCLE = "flex size-[58px] items-center justify-center rounded-full";
+// Spec 2026-12-24 R10: 58 px tiles with 20 px corners.
+const TILE = "flex size-[58px] items-center justify-center rounded-[20px]";
 const LABEL = "text-xs leading-4 font-medium text-ink";
 
-// Spec 2026-11-19 §3.4: one row of five round buttons, sized like the timer
-// row. The circles are tinted, not glass, so the two rows look different.
+// Spec 2026-11-19 §3.4: one row of five buttons, sized like the timer row.
+// Spec 2026-12-24 R10: each log type shows its art icon on its tint.
 export function QuickLogGrid({
   onInstant,
   onMore,
@@ -37,14 +39,14 @@ export function QuickLogGrid({
             onClick={() => onInstant(type)}
             className={BUTTON}
           >
-            <span className={cx(CIRCLE, CATEGORY_CHIP[CATEGORIES[type].token])}>
-              <Icon name={CATEGORIES[type].icon} size={24} strokeWidth={2.2} />
+            <span className={cx(TILE, CATEGORY_CHIP[CATEGORIES[type].token])}>
+              <ArtIcon name={CATEGORIES[type].art} size={38} />
             </span>
             <span className={LABEL}>{label}</span>
           </button>
         ))}
         <button type="button" onClick={() => onMore()} className={BUTTON}>
-          <span className={cx(CIRCLE, "bg-muted/15 text-ink")}>
+          <span className={cx(TILE, "bg-muted/15 text-ink")}>
             <Icon name="more" size={24} strokeWidth={3} />
           </span>
           <span className={LABEL}>Khác</span>

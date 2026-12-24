@@ -1,5 +1,5 @@
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { HintBadge } from "@/components/ui/HintBadge";
-import { Icon } from "@/components/ui/Icon";
 import {
   actionLabel,
   isActionRunning,
@@ -9,11 +9,7 @@ import {
   type QuickAction,
 } from "@/lib/rules/quickActions";
 import type { BreastSide, RunningLog, TimerButton } from "@/lib/rules/timer";
-import {
-  CATEGORIES,
-  CATEGORY_RUNNING,
-  CATEGORY_TEXT,
-} from "@/lib/ui/categories";
+import { CATEGORIES, CATEGORY_CHIP, CATEGORY_RING } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 import { LateButton } from "./LateButton";
 import { GROUP_LABEL } from "./sectionTitle";
@@ -69,17 +65,14 @@ export function TimerButtons({
             >
               <span
                 className={cx(
-                  "relative flex size-[58px] items-center justify-center rounded-full",
-                  on
-                    ? `${CATEGORY_RUNNING[token]} text-bg`
-                    : `glass ${CATEGORY_TEXT[token]}`,
+                  // Spec 2026-12-24 R9 and R11: the art icon on its tint; a
+                  // ring marks the running timer.
+                  "relative flex size-[58px] items-center justify-center rounded-[20px]",
+                  CATEGORY_CHIP[token],
+                  on && CATEGORY_RING[token],
                 )}
               >
-                <Icon
-                  name={CATEGORIES[action.category].icon}
-                  size={24}
-                  strokeWidth={2.2}
-                />
+                <ArtIcon name={CATEGORIES[action.category].art} size={38} />
                 {suggested && (
                   <HintBadge className="-top-1.5 -right-2">
                     {NEXT_SIDE_LABEL}
