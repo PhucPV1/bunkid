@@ -82,6 +82,22 @@ export const CATEGORY_CHIP: Record<CategoryToken, string> = {
   "cat-bath": "bg-cat-bath/15 text-cat-bath",
 };
 
+// Spec 2026-12-24 D20: the fill of a tile of the Lớn lên page, the category
+// colour at 10% over the page colour. The page colour makes the tile opaque:
+// the blobs of the backdrop must not show through, or the muted text on the
+// tile would fall under 4.5:1 where a blob lies behind it.
+export const CATEGORY_TINT: Record<CategoryToken, string> = {
+  "cat-feed": "bg-bg bg-linear-to-b from-cat-feed/10 to-cat-feed/10",
+  "cat-bottle": "bg-bg bg-linear-to-b from-cat-bottle/10 to-cat-bottle/10",
+  "cat-sleep": "bg-bg bg-linear-to-b from-cat-sleep/10 to-cat-sleep/10",
+  "cat-diaper": "bg-bg bg-linear-to-b from-cat-diaper/10 to-cat-diaper/10",
+  "cat-pump": "bg-bg bg-linear-to-b from-cat-pump/10 to-cat-pump/10",
+  "cat-tummy": "bg-bg bg-linear-to-b from-cat-tummy/10 to-cat-tummy/10",
+  "cat-med": "bg-bg bg-linear-to-b from-cat-med/10 to-cat-med/10",
+  "cat-temp": "bg-bg bg-linear-to-b from-cat-temp/10 to-cat-temp/10",
+  "cat-bath": "bg-bg bg-linear-to-b from-cat-bath/10 to-cat-bath/10",
+};
+
 // Spec 2026-12-24 R9: a running art-icon tile keeps its tint and gains a ring
 // in the category colour.
 export const CATEGORY_RING: Record<CategoryToken, string> = {
