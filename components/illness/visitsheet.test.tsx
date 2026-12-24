@@ -175,7 +175,7 @@ describe("VisitSheetView", () => {
     const html = view({ full: true });
     expect(html).not.toContain(">Thêm<");
     expect(html).toContain(
-      "Kho ảnh đã đầy. Xóa bớt ảnh ở trang Ảnh để thêm ảnh mới.",
+      "Kho ảnh đã đầy. Xóa bớt ảnh ở Sổ kỷ niệm để thêm ảnh mới.",
     );
     expect(view({ full: true, room: false })).not.toContain("Kho ảnh");
   });
