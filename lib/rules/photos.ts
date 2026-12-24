@@ -1,4 +1,5 @@
-import { vnDateString } from "./time";
+import { formatDayFull } from "./days";
+import { formatAgeVi, vnDateString } from "./time";
 
 // Spec §6.14: longest side at most 1600 px, JPEG quality 0.8.
 export const MAX_SIDE = 1600;
@@ -91,6 +92,32 @@ export function groupByAgeMonth<
     }));
 }
 
+// Spec 2026-12-24 R65: the line under a memory's name, its day and the baby's
+// age on that day. The day becomes a moment the way GrowthScreen does it.
+export function memoryLine(dob: string, takenOn: string): string {
+  return `${formatDayFull(takenOn)} · ${formatAgeVi(dob, new Date(`${takenOn}T05:00:00Z`))}`;
+}
+
+// Spec 2026-12-24 R65: what a screen reader calls a memory.
+export function memoryLabel(photo: {
+  title: string | null;
+  caption: string | null;
+  taken_on: string;
+}): string {
+  return photo.title ?? photo.caption ?? `Ảnh ngày ${photo.taken_on}`;
+}
+
+// Spec 2026-12-24 R65: the photos are signed in runs of 24, in list order,
+// so adding one does not blank every card.
+export const PHOTO_BATCH = 24;
+
+export function photoBatches<T>(photos: T[], size = PHOTO_BATCH): T[][] {
+  const batches: T[][] = [];
+  for (let from = 0; from < photos.length; from += size)
+    batches.push(photos.slice(from, from + size));
+  return batches;
+}
+
 // Default "Ngày chụp": the EXIF capture day if the photo has one, otherwise the
 // file's last-modified day (VN time), kept within dob..today.
 export function defaultTakenOn(
@@ -105,11 +132,34 @@ export function defaultTakenOn(
   return day > today ? today : day;
 }
 
+// Spec 2026-12-24 R61, R67 (decision D24): the name and the note of a
+// memory. Both are optional; blank becomes null.
+export function parsePhotoText(raw: {
+  title: string;
+  caption: string;
+}):
+  | { ok: true; value: { title: string | null; caption: string | null } }
+  | { ok: false; message: string } {
+  const title = raw.title.trim();
+  if (title.length > 60) return { ok: false, message: "Tên tối đa 60 ký tự." };
+  const caption = raw.caption.trim();
+  if (caption.length > 200)
+    return { ok: false, message: "Ghi chú tối đa 200 ký tự." };
+  return {
+    ok: true,
+    value: { title: title || null, caption: caption || null },
+  };
+}
+
 export function parsePhotoForm(
-  raw: { takenOn: string; caption: string },
+  // `title` may be left out: a form with no name field has no name.
+  raw: { takenOn: string; title?: string; caption: string },
   ctx: { dob: string; today: string },
 ):
-  | { ok: true; value: { taken_on: string; caption: string | null } }
+  | {
+      ok: true;
+      value: { taken_on: string; title: string | null; caption: string | null };
+    }
   | {
       ok: false;
       message: string;
@@ -120,11 +170,10 @@ export function parsePhotoForm(
     raw.takenOn > ctx.today
   )
     return { ok: false, message: "Ngày chụp phải từ ngày sinh đến hôm nay." };
-  const caption = raw.caption.trim();
-  if (caption.length > 200)
-    return { ok: false, message: "Ghi chú tối đa 200 ký tự." };
-  return {
-    ok: true,
-    value: { taken_on: raw.takenOn, caption: caption || null },
-  };
+  const text = parsePhotoText({
+    title: raw.title ?? "",
+    caption: raw.caption,
+  });
+  if (!text.ok) return text;
+  return { ok: true, value: { taken_on: raw.takenOn, ...text.value } };
 }
