@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ART_ICON_NAMES } from "@/lib/art/iconMarkup";
 import { LOG_TYPES } from "@/lib/rules/logDetails";
 import {
+  ART_FOR_LOG,
   CATEGORIES,
   CATEGORY_CHIP,
   CATEGORY_RUNNING,
@@ -17,7 +19,13 @@ describe("log categories", () => {
   });
 
   it("uses the spec's token, icon and label for each type", () => {
-    expect(CATEGORIES).toEqual({
+    const withoutArt = Object.fromEntries(
+      Object.entries(CATEGORIES).map(([type, { art: _art, ...rest }]) => [
+        type,
+        rest,
+      ]),
+    );
+    expect(withoutArt).toEqual({
       breast: { token: "cat-feed", icon: "heart", label: "Bú mẹ" },
       bottle: { token: "cat-bottle", icon: "bottle", label: "Bú bình" },
       sleep: { token: "cat-sleep", icon: "moon", label: "Ngủ" },
@@ -34,13 +42,38 @@ describe("log categories", () => {
     });
   });
 
+  // Spec 2026-12-24 R8.
+  it("gives every log type its art icon", () => {
+    expect(ART_FOR_LOG).toEqual({
+      breast: "feed",
+      bottle: "bottle",
+      sleep: "sleep",
+      diaper: "diaper",
+      pump: "pump",
+      tummy: "tummy",
+      medicine: "med",
+      temperature: "temp",
+      solids: "solids",
+      water: "water",
+      bath: "bath",
+      note: "note",
+      symptom: "symptom",
+    });
+    for (const type of LOG_TYPES) {
+      expect(CATEGORIES[type].art, type).toBe(ART_FOR_LOG[type]);
+      expect(ART_ICON_NAMES).toContain(ART_FOR_LOG[type]);
+    }
+  });
+
   it("categoryOf falls back to a neutral category for an unknown type", () => {
     expect(categoryOf("sleep")).toBe(CATEGORIES.sleep);
     expect(categoryOf("vaccine")).toEqual({
       token: "cat-med",
       icon: "doc",
+      art: "note",
       label: "Bản ghi",
     });
+    expect(categoryOf("sleep").art).toBe("sleep");
     expect(categoryOf("toString").label).toBe("Bản ghi");
   });
 
