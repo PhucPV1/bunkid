@@ -166,9 +166,7 @@ export function HomeScreen({
                 busy={actions.busy}
                 onTimer={actions.pressTimer}
                 onStop={actions.stopTimer}
-                onForgot={actions.openStopAt}
                 nextSide={nextSide}
-                onLate={actions.openLate}
               />
             </>
           )}
@@ -191,7 +189,17 @@ export function HomeScreen({
             busy={actions.busy}
             onTimer={actions.pressTimer}
             suggestSide={nextSide?.suggest ?? null}
-            onLate={actions.openLate}
+            // Spec 2026-12-24 (lần 2) R25: about the timer on the status
+            // card while one runs there, else about one never started.
+            forgot={
+              heroLog
+                ? {
+                    label: "Quên dừng?",
+                    onClick: () => actions.openStopAt(heroLog),
+                    disabled: actions.busy,
+                  }
+                : { label: "Quên bấm?", onClick: actions.openLate }
+            }
           />
 
           <QuickLogGrid

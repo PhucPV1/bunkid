@@ -11,7 +11,7 @@ import {
 import type { BreastSide, RunningLog, TimerButton } from "@/lib/rules/timer";
 import { CATEGORIES, CATEGORY_CHIP, CATEGORY_RING } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
-import { LateButton } from "./LateButton";
+import { ForgotLink } from "./LateButton";
 import { GROUP_LABEL } from "./sectionTitle";
 
 type TimerAction = Extract<QuickAction, { kind: "timer" }>;
@@ -26,22 +26,27 @@ export function TimerButtons({
   busy,
   onTimer,
   suggestSide = null,
-  onLate,
+  forgot,
 }: {
   running: RunningLog[];
   busy: boolean;
   onTimer: (button: TimerButton) => void;
   // Spec 2026-11-17 §5.3: the breast side to label "Nên bú"; null shows no label.
   suggestSide?: BreastSide | null;
-  // Spec 2026-12-13 R32: opens "Ghi sau"; the button sits beside the title.
-  onLate?: () => void;
+  // Spec 2026-12-24 (lần 2) R25: the text button beside the title, "Quên
+  // dừng?" or "Quên bấm?"; without it the title stands alone.
+  forgot?: { label: string; onClick: () => void; disabled?: boolean };
 }) {
   return (
     <section className="flex flex-col gap-2">
-      {onLate ? (
+      {forgot ? (
         <div className="flex items-center justify-between gap-3">
           <h2 className={GROUP_LABEL}>Bấm giờ</h2>
-          <LateButton onClick={onLate} />
+          <ForgotLink
+            label={forgot.label}
+            onClick={forgot.onClick}
+            disabled={forgot.disabled}
+          />
         </div>
       ) : (
         <h2 className={GROUP_LABEL}>Bấm giờ</h2>
