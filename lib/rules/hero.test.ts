@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogLike } from "./describeLog";
 import {
+  clockParts,
   formatClock,
   formatMinutes,
   formatTabClock,
@@ -135,6 +136,37 @@ describe("hero text helpers", () => {
     expect(label("pump")).toBe("Đang hút sữa");
     expect(label("tummy")).toBe("Đang nằm sấp");
     expect(label("vaccine")).toBe("Đang chạy");
+  });
+
+  // Spec 2026-12-24 (lần 2) R10: the parts of a running clock.
+  it("clockParts: seconds alone, then minutes and seconds, then hours and minutes", () => {
+    expect(clockParts(7_000)).toEqual([{ value: "7", unit: "s" }]);
+    expect(clockParts(59_999)).toEqual([{ value: "59", unit: "s" }]);
+    expect(clockParts(60_000)).toEqual([
+      { value: "1", unit: "p" },
+      { value: "00", unit: "s" },
+    ]);
+    expect(clockParts(307_000)).toEqual([
+      { value: "5", unit: "p" },
+      { value: "07", unit: "s" },
+    ]);
+    expect(clockParts(3_599_999)).toEqual([
+      { value: "59", unit: "p" },
+      { value: "59", unit: "s" },
+    ]);
+    expect(clockParts(3_600_000)).toEqual([
+      { value: "1", unit: "g" },
+      { value: "00", unit: "p" },
+    ]);
+    expect(clockParts(3_959_999)).toEqual([
+      { value: "1", unit: "g" },
+      { value: "05", unit: "p" },
+    ]);
+    expect(clockParts(360_000_000)).toEqual([
+      { value: "100", unit: "g" },
+      { value: "00", unit: "p" },
+    ]);
+    expect(clockParts(-5_000)).toEqual([{ value: "0", unit: "s" }]);
   });
 
   it("formatClock shows M:SS, then H:MM:SS from one hour", () => {

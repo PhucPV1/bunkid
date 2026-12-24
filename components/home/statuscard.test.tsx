@@ -57,6 +57,11 @@ const AWAKE: HeroState<LogRow> = {
   kind: "awake",
   since: new Date("2026-11-14T03:01:00Z"),
 };
+// Spec 2026-12-24 (lần 2) R12: the running clock, and a unit letter in it.
+const CLOCK =
+  "text-[40px] leading-[44px] font-bold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums";
+const unit = (text: string) =>
+  `<span class="mr-0.5 ml-px text-[22px] leading-none font-semibold">${text}</span>`;
 // The class of the element whose whole content is `text`.
 const classOf = (out: string, text: string) =>
   out.match(new RegExp(`class="([^"]*)">${text}</`))?.[1] ?? "";
@@ -88,17 +93,40 @@ describe("StatusCardView", () => {
     expect(out).toContain('width="36" height="36"');
     expect(out).not.toContain(`d="${ICON_PATHS.moon}"`);
     expect(out).toContain(">Đang ngủ</span>");
-    expect(out).toContain(">30:00</span>");
-    expect(classOf(out, "30:00")).toContain("text-[40px] leading-[44px]");
+    // Spec 2026-12-24 (lần 2) R12: "30p 00s", the digits 40/44 bold and the
+    // unit letters 22 px; the space between the two parts is the letter's.
+    expect(out).toContain(
+      `<span class="${CLOCK}">30${unit("p ")}00${unit("s")}</span>`,
+    );
     expect(out).toContain(">Mẹ</span>");
-    expect(out).toContain("· từ 11:30");
+    // R13.
+    expect(out).toContain('<span class="shrink-0">bấm lúc 11:30</span>');
+    expect(out).not.toContain("· từ");
   });
 
-  it("the clock is 40/44 up to five characters, 32/38 beyond", () => {
-    const long = html(
-      props(running({ started_at: "2026-11-14T03:57:55.000Z" })),
+  // Spec 2026-12-24 (lần 2) R12: one size at every length. The rule that drew
+  // a clock of more than five characters at 32/38 is gone.
+  it("the clock keeps 40/44 under a minute, past one hour and past a hundred", () => {
+    const card = (started_at: string) => html(props(running({ started_at })));
+    expect(card("2026-11-14T04:59:15.000Z")).toContain(
+      `<span class="${CLOCK}">45${unit("s")}</span>`,
     );
-    expect(classOf(long, "1:02:05")).toContain("text-[32px] leading-[38px]");
+    const hour = card("2026-11-14T03:57:55.000Z");
+    expect(hour).toContain(
+      `<span class="${CLOCK}">1${unit("g ")}02${unit("p")}</span>`,
+    );
+    expect(hour).not.toContain("text-[32px]");
+    expect(card("2026-11-10T01:00:00.000Z")).toContain(
+      `<span class="${CLOCK}">100${unit("g ")}00${unit("p")}</span>`,
+    );
+  });
+
+  // Guard for R12: only the running clock changes.
+  it("overdue and awake keep their 32/38 semibold line", () => {
+    const BIG_32 =
+      "text-[32px] leading-[38px] font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums";
+    expect(classOf(html(props(OVERDUE)), "30 phút")).toBe(BIG_32);
+    expect(classOf(html(props(AWAKE)), "1 giờ 59 phút")).toBe(BIG_32);
   });
 
   it("names every timer, and marks one that still waits to sync", () => {
