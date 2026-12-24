@@ -1,8 +1,8 @@
 "use client";
 
 import { LateButton } from "@/components/home/LateButton";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { HintBadge } from "@/components/ui/HintBadge";
-import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import {
   actionLabel,
@@ -15,12 +15,7 @@ import {
   type QuickActionGroup,
 } from "@/lib/rules/quickActions";
 import type { BreastSide, RunningLog } from "@/lib/rules/timer";
-import {
-  CATEGORIES,
-  CATEGORY_CHIP,
-  CATEGORY_RUNNING,
-  CATEGORY_TEXT,
-} from "@/lib/ui/categories";
+import { CATEGORIES, CATEGORY_CHIP, CATEGORY_RING } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 import { useQuickActions } from "./QuickActions";
 
@@ -63,13 +58,13 @@ export function QuickActionGrid({
       >
         <span
           className={cx(
+            // Spec 2026-12-24 R9 and R12: round here, the art icon on its tint.
             "relative flex size-[58px] items-center justify-center rounded-full",
-            on
-              ? `${CATEGORY_RUNNING[category.token]} text-bg`
-              : `glass ${CATEGORY_TEXT[category.token]}`,
+            CATEGORY_CHIP[category.token],
+            on && CATEGORY_RING[category.token],
           )}
         >
-          <Icon name={category.icon} size={24} strokeWidth={2.2} />
+          <ArtIcon name={category.art} size={38} />
           {suggested && (
             <HintBadge className="-top-1.5 -right-2">
               {NEXT_SIDE_LABEL}
@@ -103,7 +98,7 @@ export function QuickActionGrid({
             CATEGORY_CHIP[category.token],
           )}
         >
-          <Icon name={category.icon} size={20} />
+          <ArtIcon name={category.art} size={24} />
         </span>
         <span className="text-center text-[11px] leading-4 font-semibold whitespace-nowrap">
           {action.label}
