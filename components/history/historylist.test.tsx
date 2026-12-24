@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { findElements } from "@/components/ui/testTree";
+import { artMark, findElements } from "@/components/ui/testTree";
 import type { OpenPeriodDay } from "@/lib/rules/dayPeriods";
 import type { LogRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -132,7 +132,11 @@ describe("HistoryList", () => {
     const html = render(new Set(["b1"]));
     expect(html).toContain("size-[34px]");
     expect(html).toContain("bg-cat-bottle/15 text-cat-bottle");
-    expect(html).toContain(`d="${ICON_PATHS.moon}"`);
+    // Spec 2026-12-24 R13: the art icon, 22 px in the 34 px chip.
+    expect(html).toContain(artMark("sleep"));
+    expect(html).toContain(artMark("bottle"));
+    expect(html).toContain('width="22" height="22"');
+    expect(html).not.toContain(`d="${ICON_PATHS.moon}"`);
     expect(html).toContain("Bình 90 ml sữa công thức");
     expect(html).toContain(">uống hết</span>");
     expect(html).toContain(">11:00</span>");
@@ -183,7 +187,8 @@ describe("HistoryList", () => {
     expect(html).toMatch(
       /<li class="[^"]*min-h-\[52px\][^"]*"><span class="[^"]*font-bold text-ink[^"]*">Tối · 18–24 giờ<\/span><span class="[^"]*text-muted[^"]*">ngủ 2g<\/span><\/li>/,
     );
-    expect(html).not.toContain("opacity");
+    // The art icons carry opacity attributes; no class fades a row.
+    expect(html).not.toMatch(/class="[^"]*opacity/);
   });
 
   // §4.2.

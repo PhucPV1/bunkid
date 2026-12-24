@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { hostElements } from "@/components/ui/testTree";
+import { artMark, hostElements } from "@/components/ui/testTree";
 import type { HomeStatTile } from "@/lib/rules/summaryText";
 import type { LogRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -119,9 +119,13 @@ describe("RecentCard", () => {
     expect(html).toContain(">Gần đây</h2>");
     expect(html).toContain('href="/nhat-ky"');
     expect(html).toContain(">Tất cả</a>");
-    expect(html.match(/<li/g)).toHaveLength(6);
+    // "<li " with the space: an art icon's <linearGradient> also starts with "<li".
+    expect(html.match(/<li /g)).toHaveLength(6);
     expect(html).toContain("bg-cat-bottle/15 text-cat-bottle");
-    expect(html).toContain(`d="${ICON_PATHS.bottle}"`);
+    // Spec 2026-12-24 R13: the art icon, 20 px in the 32 px chip.
+    expect(html.split(artMark("bottle"))).toHaveLength(7);
+    expect(html.match(/width="20" height="20"/g)).toHaveLength(6);
+    expect(html).not.toContain(`d="${ICON_PATHS.bottle}"`);
     expect(html).toContain(">Bình 90 ml sữa công thức</span>");
     expect(html).toContain(">11:00</span>");
     expect(html).toContain("Ba");
@@ -169,6 +173,23 @@ describe("RecentCard", () => {
     const rows = hostElements(tree, "button");
     (rows[2].props.onClick as () => void)();
     expect(onOpen.mock.calls).toEqual([[logs[2]]]);
+  });
+
+  // Spec 2026-12-24 R104: a type from a newer release keeps its row, without a chip.
+  it("draws a row without a chip for a type it does not know", () => {
+    const html = renderToStaticMarkup(
+      <RecentCard
+        logs={[{ ...bottle(1), type: "teeth", details: {} } as LogRow]}
+        now={NOW}
+        nameOf={() => "Ba"}
+        pending={new Set()}
+        onOpen={() => {}}
+      />,
+    );
+    expect(html.match(/<li /g)).toHaveLength(1);
+    expect(html).not.toContain("size-8");
+    // The row keeps its arrow; it has no art icon.
+    expect(html).not.toContain('viewBox="0 0 64 64"');
   });
 
   it("says so when nothing was logged", () => {

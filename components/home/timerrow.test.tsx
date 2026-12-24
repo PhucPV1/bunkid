@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { findElements } from "@/components/ui/testTree";
+import { artMark, findElements } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { TimerRow } from "./TimerRow";
@@ -35,9 +35,29 @@ describe("TimerRow", () => {
     );
     expect(html).toContain(">Ngủ · 1 giờ 30 phút · Ba");
     expect(html).toContain("bg-cat-sleep/15 text-cat-sleep");
-    expect(html).toContain(`d="${ICON_PATHS.moon}"`);
+    // Spec 2026-12-24 R13: the art icon, 20 px in the 32 px chip.
+    expect(html).toContain(artMark("sleep"));
+    expect(html).toContain('width="20" height="20"');
+    expect(html).not.toContain(`d="${ICON_PATHS.moon}"`);
     expect(html).toContain(">Dừng</button>");
     expect(html).toContain("glass");
+  });
+
+  // Spec 2026-12-24 R104: a type from a newer release of the app.
+  it("draws the note icon on the neutral colour for a type it does not know", () => {
+    const html = renderToStaticMarkup(
+      <TimerRow
+        log={{ ...sleep, type: "teeth" } as LogRow}
+        who="Ba"
+        now={NOW}
+        busy={false}
+        pending={false}
+        onStop={() => {}}
+        onForgot={() => {}}
+      />,
+    );
+    expect(html).toContain("bg-cat-med/15 text-cat-med");
+    expect(html).toContain(artMark("note"));
   });
 
   it("Dừng calls onStop, and is disabled while busy", () => {

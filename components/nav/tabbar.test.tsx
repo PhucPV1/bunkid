@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hostElements } from "@/components/ui/testTree";
+import { artMark, hostElements } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { TabBarView } from "./TabBar";
@@ -154,11 +154,14 @@ describe("TabBarView timer tile", () => {
     expect(home).toContain("rounded-full px-1 bg-cat-feed/15");
     expect(home).not.toContain("bg-accent-tint");
     expect(home).not.toContain("aria-current");
+    // Spec 2026-12-24 R14: the art icon on a plain circle.
     expect(home).toContain(
-      "size-9 shrink-0 items-center justify-center rounded-full bg-cat-feed text-bg",
+      "size-9 shrink-0 items-center justify-center rounded-full bg-glass-solid",
     );
-    expect(home).toContain('width="18" height="18"');
-    expect(home).toContain(`d="${ICON_PATHS.heart}"`);
+    expect(home).not.toContain("bg-cat-feed text-bg");
+    expect(home).toContain('width="24" height="24"');
+    expect(home).toContain(artMark("feed"));
+    expect(home).not.toContain(`d="${ICON_PATHS.heart}"`);
     expect(home).not.toContain(`d="${ICON_PATHS.home}"`);
     expect(home).toContain(
       '<span class="text-[17px] leading-5 font-bold whitespace-nowrap text-ink tabular-nums">12:34</span>',
@@ -184,6 +187,19 @@ describe("TabBarView timer tile", () => {
     expect(useNow.mock.calls).toEqual([[1000]]);
   });
 
+  // Spec 2026-12-24 R104: a type from a newer release of the app.
+  it("draws the note icon on the neutral tint for a timer type it does not know", () => {
+    const html = renderToStaticMarkup(
+      <TabBarView
+        current="history"
+        timer={{ log: row({ type: "teeth", details: {} }), more: 0 }}
+      />,
+    );
+    const [home] = anchorsOf(html);
+    expect(home).toContain("rounded-full px-1 bg-cat-med/15");
+    expect(home).toContain(artMark("note"));
+  });
+
   it("shows hours and minutes past one hour and counts the other timers", () => {
     const html = renderToStaticMarkup(
       <TabBarView
@@ -207,8 +223,8 @@ describe("TabBarView timer tile", () => {
     expect(home).toContain(">Hôm nay +2</span>");
     expect(home).not.toContain(" · ");
     expect(home).toContain("bg-cat-sleep/15");
-    expect(home).toContain("rounded-full bg-cat-sleep text-bg");
-    expect(home).toContain(`d="${ICON_PATHS.moon}"`);
+    expect(home).toContain("rounded-full bg-glass-solid");
+    expect(home).toContain(artMark("sleep"));
     // No separate round counter: the tile is too narrow for one.
     expect(home).not.toContain(">+2<");
   });
