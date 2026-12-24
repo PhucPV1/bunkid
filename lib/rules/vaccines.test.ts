@@ -3,6 +3,7 @@ import type { VaccineDose } from "@/lib/content/vaccineSchema";
 import {
   ageDate,
   buildSchedule,
+  doseProgress,
   dueDates,
   nextDose,
   nextDoseLabel,
@@ -242,6 +243,76 @@ describe("nextDose", () => {
       today: "2026-11-20",
     });
     expect(nextDose(items)?.dose.code).toBe("pcv");
+  });
+});
+
+// Spec 2026-12-24 R70, R109.
+describe("doseProgress", () => {
+  it("an empty schedule has nothing to count", () => {
+    expect(doseProgress([])).toEqual({ done: 0, total: 0 });
+  });
+
+  it("counts every dose of a chosen series, given or not", () => {
+    expect(
+      doseProgress([
+        item("bcg", "done", "2026-09-14"),
+        item("pcv", "overdue", "2026-11-14"),
+        item("mmr", "upcoming", "2026-12-01"),
+        item("je", "later", "2027-09-14"),
+      ]),
+    ).toEqual({ done: 1, total: 4 });
+  });
+
+  it("leaves out a skipped dose", () => {
+    expect(
+      doseProgress([
+        item("bcg", "done", "2026-09-14"),
+        item("left", "skipped", "2026-09-24"),
+      ]),
+    ).toEqual({ done: 1, total: 1 });
+  });
+
+  it("leaves out a group with no chosen series, whatever its state", () => {
+    expect(
+      doseProgress([
+        item("bcg", "done", "2026-09-14"),
+        item("combo", "overdue", "2026-10-14", { unchosen: true }),
+        item("combo", "done", "2026-10-14", { unchosen: true }),
+      ]),
+    ).toEqual({ done: 1, total: 1 });
+  });
+
+  it("leaves out a dose left open past the age limit, and keeps one that was given", () => {
+    expect(
+      doseProgress([
+        item("rota", "overdue", "2026-10-20", { pastMaxAge: true }),
+        item("rota", "done", "2026-10-20", { pastMaxAge: true }),
+        item("pcv", "later", "2027-01-14"),
+      ]),
+    ).toEqual({ done: 1, total: 2 });
+  });
+
+  it("is complete when every counted dose is given", () => {
+    expect(
+      doseProgress([
+        item("bcg", "done", "2026-09-14"),
+        item("pcv", "done", "2026-11-14"),
+        item("left", "skipped", "2026-09-24"),
+      ]),
+    ).toEqual({ done: 2, total: 2 });
+  });
+
+  it("reads a real schedule: only the doses outside the unchosen group", () => {
+    const items = buildSchedule({
+      doses: [...doses, dose("pcv", 1, 60)],
+      choices: {},
+      dob: "2026-09-14",
+      records: [record("bcg", 1, { given_on: "2026-09-14" })],
+      today: "2026-11-20",
+    });
+    const open = items.filter((i) => !i.unchosen);
+    expect(items.length).toBeGreaterThan(open.length);
+    expect(doseProgress(items)).toEqual({ done: 1, total: open.length });
   });
 });
 
