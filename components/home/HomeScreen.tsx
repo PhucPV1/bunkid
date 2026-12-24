@@ -14,6 +14,7 @@ import { entriesFor, pendingRowIds } from "@/lib/data/outboxCore";
 import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
 import { homeAlerts, vitaminDToday } from "@/lib/rules/alerts";
+import { dayPeriod, greeting, scenePose } from "@/lib/rules/art";
 import { heroState } from "@/lib/rules/hero";
 import { historySheet, type HistorySheet } from "@/lib/rules/history";
 import { medicinePrefill } from "@/lib/rules/quickEntry";
@@ -25,14 +26,16 @@ import { nextBreastSide, overdueTimers } from "@/lib/rules/timer";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { AlertBanners } from "./AlertBanners";
 import { CloseReminder, EpisodeCard } from "./EpisodeHomeCards";
-import { HeroCardView } from "./HeroCard";
+import { HomeFrame } from "./HomeFrame";
 import { HomeHeader } from "./HomeHeader";
+import { HomeScene } from "./HomeScene";
 import { HomeSkeleton } from "./HomeSkeleton";
 import { LongTimerBanner } from "./LongTimerBanner";
+import { MainActions } from "./MainActions";
 import { QuickLogGrid } from "./QuickLogGrid";
 import { RecentCard } from "./RecentCard";
 import { StatsSection } from "./StatsSection";
-import { StatusTiles } from "./StatusTiles";
+import { StatusCardView } from "./StatusCard";
 import { TimerButtons } from "./TimerButtons";
 import { TimerRow } from "./TimerRow";
 import { useHomeIllness } from "./useHomeIllness";
@@ -96,10 +99,15 @@ export function HomeScreen({
   );
   const nameOf = (userId: string) =>
     members.data?.find((m) => m.user_id === userId)?.display_name ?? "Ai đó";
+  const period = dayPeriod(now);
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-3.5 p-4">
-      <HomeHeader name={baby.name} age={formatAgeVi(baby.dob, now)} />
+    <HomeFrame
+      scene={
+        <HomeScene pose={scenePose(rows)} period={period} show={!loading} />
+      }
+      header={<HomeHeader name={baby.name} greeting={greeting(period)} />}
+    >
       <SyncBarSlot />
 
       {loading ? (
@@ -136,18 +144,34 @@ export function HomeScreen({
               onRetry={() => void logs.refetch()}
             />
           ) : (
-            <HeroCardView
-              state={hero}
-              now={now}
-              who={heroLog ? nameOf(heroLog.created_by) : ""}
-              pending={heroLog ? pending.has(heroLog.id) : false}
-              busy={actions.busy}
-              onTimer={actions.pressTimer}
-              onStop={actions.stopTimer}
-              onForgot={actions.openStopAt}
-              nextSide={nextSide}
-              onLate={actions.openLate}
-            />
+            <>
+              <StatusCardView
+                state={hero}
+                now={now}
+                who={heroLog ? nameOf(heroLog.created_by) : ""}
+                pending={heroLog ? pending.has(heroLog.id) : false}
+                age={formatAgeVi(baby.dob, now)}
+                tiles={
+                  logs.data
+                    ? statusTiles({
+                        logs: rows,
+                        feedIntervalMin: baby.feed_interval_min,
+                        now,
+                      })
+                    : null
+                }
+                vitaminD={vitaminD}
+              />
+              <MainActions
+                state={hero}
+                busy={actions.busy}
+                onTimer={actions.pressTimer}
+                onStop={actions.stopTimer}
+                onForgot={actions.openStopAt}
+                nextSide={nextSide}
+                onLate={actions.openLate}
+              />
+            </>
           )}
 
           {otherTimers.map((log) => (
@@ -162,17 +186,6 @@ export function HomeScreen({
               onForgot={() => actions.openStopAt(log)}
             />
           ))}
-
-          {logs.data && (
-            <StatusTiles
-              tiles={statusTiles({
-                logs: rows,
-                feedIntervalMin: baby.feed_interval_min,
-                now,
-              })}
-              vitaminD={vitaminD}
-            />
-          )}
 
           <TimerButtons
             running={actions.running}
@@ -233,6 +246,6 @@ export function HomeScreen({
         nameOf={nameOf}
         onClose={() => setSheet(null)}
       />
-    </main>
+    </HomeFrame>
   );
 }

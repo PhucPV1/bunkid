@@ -6,14 +6,16 @@ import { Icon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { useNightMode } from "@/lib/hooks/useTheme";
 
+// Spec 2026-12-24 R20: the greeting of the time of day over the baby's name.
+// The age moved into the status card.
 export function HomeHeaderView({
   name,
-  age,
+  greeting,
   night,
   onToggleNight,
 }: {
   name: string;
-  age: string;
+  greeting: string;
   night: boolean;
   onToggleNight: () => void;
 }) {
@@ -25,8 +27,10 @@ export function HomeHeaderView({
       >
         <AppIcon size={44} />
         <span className="flex min-w-0 flex-col">
+          <span className="text-[13px] leading-[18px] font-semibold whitespace-nowrap text-ink/80">
+            {greeting}
+          </span>
           <span className="truncate text-xl leading-6 font-bold">{name}</span>
-          <span className="text-[13px] text-muted">{age}</span>
         </span>
       </Link>
       <div className="flex shrink-0 gap-2">
@@ -57,12 +61,18 @@ export function HomeHeaderView({
   );
 }
 
-export function HomeHeader({ name, age }: { name: string; age: string }) {
+export function HomeHeader({
+  name,
+  greeting,
+}: {
+  name: string;
+  greeting: string;
+}) {
   const { night, toggle } = useNightMode();
   return (
     <HomeHeaderView
       name={name}
-      age={age}
+      greeting={greeting}
       night={night}
       onToggleNight={toggle}
     />
