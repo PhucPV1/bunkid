@@ -1,3 +1,4 @@
+import type { ArtIconName } from "@/lib/art/iconMarkup";
 import type { CategoryToken } from "@/lib/ui/categories";
 import type { IconName } from "@/lib/ui/icons";
 
@@ -18,6 +19,9 @@ export type NavItem = {
   icon: IconName;
   color: CategoryToken;
   detail?: string;
+  // Spec 2026-12-24 R34: a card with an art icon draws it in place of the
+  // tinted round line icon.
+  art?: ArtIconName;
 };
 
 // Spec 2026-11-25 §3.4 and 2026-12-24 §5.4: the Lớn lên page.
@@ -33,6 +37,7 @@ export const HEALTH_GROWTH: NavItem = {
   icon: "ruler",
   color: "cat-tummy",
   detail: "Cân nặng, chiều dài theo chuẩn WHO",
+  art: "growth",
 };
 
 export const HEALTH_CARDS: NavItem[] = [
@@ -59,6 +64,47 @@ export const HEALTH_STATS: NavItem = {
   color: "cat-sleep",
   detail: "Biểu đồ ngủ, bú, tã 7 và 14 ngày",
 };
+
+// Spec 2026-12-24 R44–R47: the four tiles under the growth card, in order.
+export type GrowTileKey = "vaccine" | "milestones" | "memories" | "stats";
+export type GrowTileItem = {
+  key: GrowTileKey;
+  label: string;
+  href: string;
+  color: CategoryToken;
+  art: ArtIconName;
+};
+
+export const HEALTH_TILES: GrowTileItem[] = [
+  {
+    key: "vaccine",
+    label: "Tiêm chủng",
+    href: "/tiem-chung",
+    color: "cat-temp",
+    art: "vaccine",
+  },
+  {
+    key: "milestones",
+    label: "Mốc phát triển",
+    href: "/phat-trien",
+    color: "cat-diaper",
+    art: "milestone",
+  },
+  {
+    key: "memories",
+    label: "Sổ kỷ niệm",
+    href: "/anh",
+    color: "cat-feed",
+    art: "memory",
+  },
+  {
+    key: "stats",
+    label: "Thống kê",
+    href: "/thong-ke",
+    color: "cat-sleep",
+    art: "stats",
+  },
+];
 
 export const HEALTH_SICK: NavItem[] = [
   // Spec 2026-11-26 §6.1: first of "Khi bé ốm". /dot-om/chi-tiet lights the
