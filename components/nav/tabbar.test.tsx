@@ -42,11 +42,13 @@ describe("TabBarView", () => {
     );
     expect(html).toContain("print:hidden");
     expect(html.match(/<a /g)).toHaveLength(4);
-    for (const name of ["home", "list", "pulse", "grid"] as const)
+    for (const name of ["home", "list", "sprout", "grid"] as const)
       expect(html).toContain(`d="${ICON_PATHS[name]}"`);
     expect(html).toContain(">Hôm nay</a>");
-    expect(html).toContain(">Sức khỏe</a>");
+    expect(html).toContain(">Lớn lên</a>");
     expect(html).toContain(">Tiện ích</a>");
+    expect(html).not.toContain("Sức khỏe");
+    expect(html).not.toContain(`d="${ICON_PATHS.pulse}"`);
     expect(html).not.toContain("Khám phá");
   });
 
@@ -173,7 +175,7 @@ describe("TabBarView timer tile", () => {
     expect(history).toContain('aria-current="page"');
     expect(history).toContain("bg-accent-tint text-accent-text");
     expect(history).toContain(">Nhật ký</a>");
-    expect(html).toContain(">Sức khỏe</a>");
+    expect(html).toContain(">Lớn lên</a>");
     expect(html).toContain(">Tiện ích</a>");
     // Nothing stops the timer from here: the only button is "+".
     expect(html).not.toContain("Dừng");

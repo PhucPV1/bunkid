@@ -86,12 +86,12 @@ beforeEach(() => {
 
 // Spec 2026-11-26 §6.2.
 describe("EpisodeListScreen", () => {
-  it("is titled Đợt ốm, goes back to Sức khỏe and follows realtime", () => {
+  it("is titled Đợt ốm, goes back to Lớn lên and follows realtime", () => {
     useLogsRealtime.mockClear();
     const html = render(loaded([open]));
     expect(useLogsRealtime).toHaveBeenCalledWith("b1");
     expect(html).toContain(">Đợt ốm</h1>");
-    expect(html).toMatch(/<a[^>]*href="\/suc-khoe"[^>]*>.*Sức khỏe<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/suc-khoe"[^>]*>.*Lớn lên<\/a>/);
   });
 
   it("an open episode: a card that leads to its page, with its state as a chip", () => {

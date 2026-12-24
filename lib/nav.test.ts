@@ -16,7 +16,8 @@ describe("nav", () => {
     expect(TABS).toEqual([
       { key: "home", href: "/", label: "Hôm nay", icon: "home" },
       { key: "history", href: "/nhat-ky", label: "Nhật ký", icon: "list" },
-      { key: "health", href: "/suc-khoe", label: "Sức khỏe", icon: "pulse" },
+      // Spec 2026-12-24 R31: a new name and icon, the same key and address.
+      { key: "health", href: "/suc-khoe", label: "Lớn lên", icon: "sprout" },
       { key: "tools", href: "/tien-ich", label: "Tiện ích", icon: "grid" },
     ]);
   });

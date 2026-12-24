@@ -209,7 +209,8 @@ afterAll(() => vi.useRealTimers());
 describe("HealthScreen", () => {
   it("has the large title, no back link, and the two sections in order", () => {
     const page = render();
-    expect(page).toContain(">Sức khỏe</h1>");
+    expect(page).toContain(">Lớn lên</h1>");
+    expect(page).not.toContain("Sức khỏe");
     expect(page).not.toContain(ICON_PATHS.chevronLeft);
     const order = [
       "Theo dõi",
