@@ -12,10 +12,11 @@ import {
 } from "@/lib/rules/art";
 
 // Spec 2026-12-24 R17: the bottom of the scene melts into the page, whatever
-// the theme's page colour.
-const FADE = "linear-gradient(to bottom, black 82%, transparent 100%)";
+// the theme's page colour. Spec 2026-12-24 (lần 2) R21: the fade takes the
+// bottom quarter, where the status card lies over the scene.
+const FADE = "linear-gradient(to bottom, black 75%, transparent 100%)";
 
-// The block always keeps the scene's 390:340 shape, so nothing under it moves
+// The block always keeps the scene's 390:244 shape, so nothing under it moves
 // when the picture arrives, fails or changes. `src` null draws no picture.
 export function HomeSceneView({
   src,
@@ -31,14 +32,14 @@ export function HomeSceneView({
       ref={frameRef}
       data-scene
       aria-hidden="true"
-      className="pointer-events-none -mx-4 -mt-[calc(env(safe-area-inset-top)+16px)] aspect-[390/340] print:hidden"
+      className="pointer-events-none -mx-4 -mt-[calc(env(safe-area-inset-top)+16px)] aspect-[390/244] print:hidden"
     >
       {src && (
         <img
           src={src}
           alt=""
           width={390}
-          height={340}
+          height={244}
           decoding="async"
           onError={() => onError(src)}
           className="block size-full animate-[kb-fade-in_200ms_ease-out]"
