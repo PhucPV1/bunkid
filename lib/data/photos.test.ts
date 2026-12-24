@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoRow } from "@/lib/supabase/rows";
-import { deletePhoto, uploadPhoto, usePhotos } from "./photos";
+import {
+  deletePhoto,
+  updatePhotoText,
+  uploadPhoto,
+  usePhotoActions,
+  usePhotos,
+} from "./photos";
 
 type Result = { data: unknown; error: unknown };
 
@@ -22,6 +28,7 @@ vi.mock("@/lib/supabase/client", () => ({
         "order",
         "range",
         "insert",
+        "update",
         "delete",
       ])
         chain[name] = (...args: unknown[]) => {
@@ -113,6 +120,35 @@ describe("uploadPhoto", () => {
     expect(db.calls[1][2]).toMatchObject({ caption: "Tắm", visit_id: null });
   });
 
+  // Spec 2026-12-24 R64, R112: the name goes with the row; a photo without
+  // one sends no title at all, as before the column existed.
+  it("stores the name of a memory with its row", async () => {
+    await uploadPhoto({
+      babyId: "b1",
+      familyId: "f1",
+      file: {} as File,
+      takenOn: "2026-11-25",
+      caption: null,
+      title: "Biết lẫy",
+    });
+    expect(db.calls[1][2]).toMatchObject({ title: "Biết lẫy", visit_id: null });
+  });
+
+  it.each([
+    ["no title given", {}],
+    ["a null title", { title: null }],
+  ])("%s: the row carries no title key", async (_, extra) => {
+    await uploadPhoto({
+      babyId: "b1",
+      familyId: "f1",
+      file: {} as File,
+      takenOn: "2026-11-25",
+      caption: null,
+      ...extra,
+    });
+    expect(Object.keys(db.calls[1][2] as object)).not.toContain("title");
+  });
+
   it("removes the object again when the row is refused", async () => {
     const error = { code: "42501", message: "denied" };
     db.results = [
@@ -157,5 +193,43 @@ describe("deletePhoto", () => {
       { data: [], error: null },
     ];
     await expect(deletePhoto(photo)).rejects.toThrow("permission_denied");
+  });
+});
+
+// Spec 2026-12-24 R67, R111, R113 (test T28).
+describe("updatePhotoText", () => {
+  const input = { id: "p1", title: "Biết lẫy", caption: null };
+
+  it("updates the name and the note of that row, and asks for the row back", async () => {
+    db.results = [{ data: [{ id: "p1" }], error: null }];
+    await expect(updatePhotoText(input)).resolves.toBeUndefined();
+    expect(db.calls).toEqual([
+      ["photos", "update", { title: "Biết lẫy", caption: null }],
+      ["photos", "eq", "id", "p1"],
+      ["photos", "select", "id"],
+    ]);
+  });
+
+  it("no row updated means not allowed: the policy refuses without an error", async () => {
+    db.results = [{ data: [], error: null }];
+    await expect(updatePhotoText(input)).rejects.toThrow("permission_denied");
+  });
+
+  it("an error of the server is thrown as it is", async () => {
+    const error = { code: "23514", message: "check" };
+    db.results = [{ data: null, error }];
+    await expect(updatePhotoText(input)).rejects.toBe(error);
+  });
+});
+
+describe("usePhotoActions", () => {
+  it("edit is updatePhotoText, and refreshes the list like the other two", () => {
+    const actions = usePhotoActions("b1", "f1") as unknown as Record<
+      "upload" | "edit" | "remove",
+      { mutationFn: unknown; onSettled: unknown }
+    >;
+    expect(actions.edit.mutationFn).toBe(updatePhotoText);
+    expect(actions.edit.onSettled).toBe(actions.remove.onSettled);
+    expect(actions.edit.onSettled).toBe(actions.upload.onSettled);
   });
 });
