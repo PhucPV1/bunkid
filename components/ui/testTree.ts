@@ -1,4 +1,5 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { ART_ICON_MARKUP, type ArtIconName } from "@/lib/art/iconMarkup";
 
 export type TreeProps = Record<string, unknown> & { children?: ReactNode };
 
@@ -40,4 +41,14 @@ export function findElements(
   };
   visit(node);
   return found;
+}
+
+// The longest stretch of an art icon's drawing that has no gradient reference
+// in it: the same in every instance (ids differ), and different for each of
+// the 21 icons.
+export function artMark(name: ArtIconName): string {
+  return ART_ICON_MARKUP[name].light
+    .split("</defs>")[1]
+    .split(/url\(#__ID__-[a-z]+\)/)
+    .reduce((longest, part) => (part.length > longest.length ? part : longest));
 }

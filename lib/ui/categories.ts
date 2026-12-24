@@ -95,6 +95,20 @@ export const CATEGORY_RUNNING: Record<CategoryToken, string> = {
   "cat-bath": "bg-cat-bath ring-4 ring-cat-bath/30",
 };
 
+// Spec 2026-12-24 R9: a running art-icon tile keeps its tint and gains a ring
+// in the category colour.
+export const CATEGORY_RING: Record<CategoryToken, string> = {
+  "cat-feed": "ring-[3px] ring-cat-feed/45",
+  "cat-bottle": "ring-[3px] ring-cat-bottle/45",
+  "cat-sleep": "ring-[3px] ring-cat-sleep/45",
+  "cat-diaper": "ring-[3px] ring-cat-diaper/45",
+  "cat-pump": "ring-[3px] ring-cat-pump/45",
+  "cat-tummy": "ring-[3px] ring-cat-tummy/45",
+  "cat-med": "ring-[3px] ring-cat-med/45",
+  "cat-temp": "ring-[3px] ring-cat-temp/45",
+  "cat-bath": "ring-[3px] ring-cat-bath/45",
+};
+
 // The same solid circle without the halo, under an icon in the page colour.
 export const CATEGORY_SOLID: Record<CategoryToken, string> = {
   "cat-feed": "bg-cat-feed text-bg",
