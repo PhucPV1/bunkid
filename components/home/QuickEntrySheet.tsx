@@ -15,10 +15,14 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useAddInstant } from "@/lib/data/logs";
 import { medicineWarnings } from "@/lib/rules/alerts";
 import {
+  changeMedicineForm,
+  pickMedicine,
+  type MedicineForm,
+} from "@/lib/rules/medicineForm";
+import {
   buildDetails,
   initialQuickValues,
   MEDICINE_PRESETS,
-  medicinePrefill,
   recentBottleAmounts,
   recentFoodNames,
   recentMedicineNames,
@@ -78,6 +82,8 @@ export function QuickEntrySheet({
     initialQuickValues(type, initial, recentLogs),
   );
   const [values, setValues] = useState<QuickValues>(start);
+  // Spec 2026-12-24 (lần 2) R3: the medicine's name turned the fever switch on.
+  const [auto, setAuto] = useState(false);
   const [chip, setChip] = useState<TimeChip>("now");
   const [custom, setCustom] = useState(() => toVnLocalInput(new Date()));
   const [message, setMessage] = useState<string | null>(null);
@@ -91,6 +97,11 @@ export function QuickEntrySheet({
           at: timeChipToDate(chip, new Date(), custom),
         })
       : [];
+
+  function showMedicine(form: MedicineForm) {
+    setValues(form.values);
+    setAuto(form.auto);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -131,14 +142,14 @@ export function QuickEntrySheet({
     medicine: (
       <MedicineFields
         values={values}
-        onChange={setValues}
+        onChange={(next) =>
+          showMedicine(changeMedicineForm({ values, auto }, next))
+        }
         names={recentMedicineNames(recentLogs, MEDICINE_PRESETS)}
         onPick={(name) =>
-          setValues((current) => ({
-            ...current,
-            ...medicinePrefill(name, recentLogs),
-          }))
+          showMedicine(pickMedicine({ values, auto }, name, recentLogs))
         }
+        auto={auto}
         warnings={warnings}
       />
     ),

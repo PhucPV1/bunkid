@@ -9,16 +9,19 @@ import { SymptomPicker } from "./SymptomPicker";
 // A textarea is three lines tall; text fields carry the field's maxLength.
 // Spec 2026-11-26 §3.5: a "symptoms" field is the chip picker; `ageDays` filters
 // its chips (null, the default, shows every symptom).
+// Spec 2026-12-24 (lần 2) R3: `hints`, by field key, are small lines under a field.
 export function FieldList({
   fields,
   values,
   onChange,
   ageDays = null,
+  hints = {},
 }: {
   fields: QuickField[];
   values: QuickValues;
   onChange: (next: QuickValues) => void;
   ageDays?: number | null;
+  hints?: Partial<Record<string, string>>;
 }) {
   return (
     <>
@@ -116,6 +119,17 @@ export function FieldList({
               />
             </label>
           );
+        })
+        .flatMap((row) => {
+          // Every row's key is its field's key.
+          const hint = hints[row.key ?? ""];
+          if (!hint) return [row];
+          return [
+            row,
+            <p key={`${row.key}-hint`} className="px-1 text-[13px] text-muted">
+              {hint}
+            </p>,
+          ];
         })}
     </>
   );

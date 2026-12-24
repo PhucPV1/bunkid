@@ -26,6 +26,7 @@ import {
   MANUAL_TYPES,
   valuesFromDetails,
 } from "@/lib/rules/logForm";
+import { changeMedicineForm } from "@/lib/rules/medicineForm";
 import type { QuickValues } from "@/lib/rules/quickEntry";
 import { formatVnTime } from "@/lib/rules/time";
 import type { TimerType } from "@/lib/rules/timerMinutes";
@@ -62,6 +63,8 @@ export function LogEditSheet({
   const [values, setValues] = useState<QuickValues>(() =>
     log ? valuesFromDetails(type, log.details) : defaultLogValues(type),
   );
+  // Spec 2026-12-24 (lần 2) R3: the medicine's name turned the fever switch on.
+  const [auto, setAuto] = useState(false);
   const [times, setTimes] = useState(() => openTimes(log, new Date()));
   // A held − or + steps faster than renders, so it reads the newest times.
   const latest = useRef(times);
@@ -88,6 +91,16 @@ export function LogEditSheet({
     (JSON.stringify({ type, values, note }) !== opened.fields ||
       !sameTimes(times, opened.times));
   const category = categoryOf(type);
+
+  function changeValues(next: QuickValues) {
+    if (type !== "medicine") {
+      setValues(next);
+      return;
+    }
+    const form = changeMedicineForm({ values, auto }, next);
+    setValues(form.values);
+    setAuto(form.auto);
+  }
 
   function edit(event: EditEvent) {
     latest.current = editTimes(latest.current, event);
@@ -223,6 +236,7 @@ export function LogEditSheet({
                     const next = event.target.value as LogType;
                     setType(next);
                     setValues(defaultLogValues(next));
+                    setAuto(false);
                   }}
                 >
                   {MANUAL_TYPES.map((option) => (
@@ -236,8 +250,11 @@ export function LogEditSheet({
             <FieldList
               fields={LOG_FIELDS[type]}
               values={values}
-              onChange={setValues}
+              onChange={changeValues}
               ageDays={ageDays}
+              hints={
+                auto ? { antipyretic: "Tự bật theo tên thuốc." } : undefined
+              }
             />
             {dateField(
               timer ? "Bắt đầu" : "Thời điểm",
