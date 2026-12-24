@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuickActions } from "@/components/actions/QuickActions";
 import { LogSheets } from "@/components/history/LogSheets";
-import { SyncBarSlot } from "@/components/sync/SyncSlot";
+import { SyncNoticeSlot, SyncPillSlot } from "@/components/sync/SyncSlot";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { useEmergencyContacts } from "@/lib/data/emergency";
 import { toVietnameseError } from "@/lib/data/errors";
@@ -107,8 +107,9 @@ export function HomeScreen({
         <HomeScene pose={scenePose(rows)} period={period} show={!loading} />
       }
       header={<HomeHeader name={baby.name} greeting={greeting(period)} />}
+      pill={<SyncPillSlot />}
     >
-      <SyncBarSlot />
+      <SyncNoticeSlot />
 
       {loading ? (
         <HomeSkeleton />

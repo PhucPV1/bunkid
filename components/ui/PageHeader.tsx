@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { useScrolledPast } from "@/lib/hooks/useScrolledPast";
 import { cx } from "@/lib/ui/cx";
-import { SyncBarSlot } from "@/components/sync/SyncSlot";
+import { SyncNoticeSlot, SyncPillSlot } from "@/components/sync/SyncSlot";
 import { Icon } from "./Icon";
 
 export const COMPACT_AFTER_PX = 40;
@@ -83,8 +83,8 @@ export function PageHeader(props: HeaderProps) {
   const compact = useScrolledPast(COMPACT_AFTER_PX);
   return (
     <>
-      <PageHeaderView {...props} compact={compact} />
-      <SyncBarSlot />
+      <PageHeaderView {...props} compact={compact} pill={SyncPillSlot} />
+      <SyncNoticeSlot />
     </>
   );
 }
