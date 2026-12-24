@@ -112,10 +112,14 @@ beforeEach(() => {
 
 // Spec 2026-11-25 §5.3.
 describe("GrowthScreen", () => {
-  it("goes back to Sức khỏe and keeps the add button", () => {
+  // Spec 2026-12-24 R32, R80.
+  it("goes back to Lớn lên, and adds a measurement with the Thêm pill", () => {
     const html = render([measure("2026-11-15", 5500)]);
-    expect(html).toContain('href="/suc-khoe"');
-    expect(html).toContain('aria-label="Thêm lần đo"');
+    expect(html).toMatch(/<a[^>]*href="\/suc-khoe"[^>]*>.*Lớn lên<\/a>/);
+    expect(html).toMatch(
+      /<h1[^>]*>Tăng trưởng<\/h1><button type="button" aria-label="Thêm lần đo" class="[^"]*bg-accent[^"]*">.*?Thêm<\/button><\/div>/,
+    );
+    expect(html.match(/aria-label="Thêm lần đo"/g)).toHaveLength(1);
   });
 
   it("reads the three WHO tables of the baby's sex", () => {
@@ -211,6 +215,11 @@ describe("GrowthScreen", () => {
     const html = render([measure("2026-11-15", 5500, 43)]);
     expect(pressed(html)).toEqual(["Chiều dài"]);
     expect(html).toContain('data-chart="cm:1"');
+    // Spec 2026-12-24 R81: the large value follows the indicator shown.
+    expect(html).toContain(
+      'tabular-nums">43<span class="ml-1 text-[15px] font-semibold text-muted">cm</span></p>',
+    );
+    expect(html).not.toContain('tabular-nums">5,5<span');
   });
 
   it("one card per alert, the red one first", () => {
@@ -236,6 +245,8 @@ describe("GrowthScreen", () => {
     const html = render([measure("2026-11-15", 4000)], {});
     expect(html).not.toContain("Đo gần nhất");
     expect(html).not.toContain(ICON_PATHS.alert);
+    // No summary yet, so the chart card has no value line (R81).
+    expect(html).not.toContain("text-[28px]");
   });
 
   it("no measurement: the header and the empty state; no verdict, picker or chart", () => {
@@ -260,6 +271,10 @@ describe("GrowthScreen", () => {
       measure("2026-10-14", 4400, 55),
     ]);
     expect(html).toContain(">Cân nặng theo tháng tuổi</h2>");
+    // Spec 2026-12-24 R81: the newest value of the indicator shown.
+    expect(html).toContain(
+      '<p class="text-[28px] leading-8 font-bold text-ink tabular-nums">5,5<span class="ml-1 text-[15px] font-semibold text-muted">kg</span></p>',
+    );
     expect(html).toContain('data-band="day,low,mid,high"');
     expect(html).toContain('data-last="5,5 kg|accent"');
     expect(html).toContain("95 trong 100 bé khỏe mạnh nằm trong vùng xanh.");

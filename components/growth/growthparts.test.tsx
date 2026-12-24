@@ -4,6 +4,7 @@ import { findElements } from "@/components/ui/testTree";
 import type { GrowthAlert } from "@/lib/rules/growthAlerts";
 import type { IndicatorSummary, VerdictHead } from "@/lib/rules/growthView";
 import { ICON_PATHS } from "@/lib/ui/icons";
+import { artMark } from "@/components/ui/testTree";
 import { GrowthAlertCard } from "./GrowthAlertCard";
 import { GrowthChart } from "./GrowthChart";
 import { GrowthChartCard } from "./GrowthChartCard";
@@ -394,10 +395,15 @@ describe("GrowthAlertCard", () => {
 
 // Spec 2026-11-25 §5.4: what surrounds the lazily loaded chart.
 describe("GrowthChartCard", () => {
-  const render = (alertTone: "warn" | "danger" | null, shifted = false) =>
+  const render = (
+    alertTone: "warn" | "danger" | null,
+    shifted = false,
+    value: string | null = "6,1 kg",
+  ) =>
     renderToStaticMarkup(
       <GrowthChartCard
         title="Cân nặng theo tháng tuổi"
+        value={value}
         babyName="Bun"
         alertTone={alertTone}
         shifted={shifted}
@@ -421,6 +427,32 @@ describe("GrowthChartCard", () => {
     expect(html).toContain("glass");
     expect(html).not.toContain("Lần đo có cảnh báo");
     expect(html).not.toContain("hướng đi");
+  });
+
+  // Spec 2026-12-24 R81.
+  it("the head: the growth art icon, the title in the muted colour, the newest value in large digits", () => {
+    const html = render(null);
+    expect(html).toContain(
+      '<div class="flex items-center gap-3 px-1"><svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" class="shrink-0">',
+    );
+    expect(html).toContain(artMark("growth"));
+    expect(html).toContain(
+      '<h2 class="text-[15px] font-semibold text-muted">Cân nặng theo tháng tuổi</h2>' +
+        '<p class="text-[28px] leading-8 font-bold text-ink tabular-nums">6,1<span class="ml-1 text-[15px] font-semibold text-muted">kg</span></p>',
+    );
+    expect(html.indexOf("</h2>")).toBeLessThan(html.indexOf("data-chart"));
+  });
+
+  it("an indicator with no summary has no value line", () => {
+    const html = render(null, false, null);
+    expect(html).toContain(">Cân nặng theo tháng tuổi</h2></div></div>");
+    expect(html).not.toContain("text-[28px]");
+  });
+
+  it("a value with no unit draws no unit", () => {
+    expect(render(null, false, "—")).toContain(
+      '<p class="text-[28px] leading-8 font-bold text-ink tabular-nums">—</p>',
+    );
   });
 
   it("with an alert the legend names the coloured dot", () => {

@@ -17,6 +17,7 @@ import {
   indicatorSummaries,
   listRows,
   verdictHead,
+  valueParts,
 } from "./growthView";
 
 const DOB = "2026-01-01";
@@ -855,5 +856,18 @@ describe("listRows", () => {
     const [row] = list([measure(40, 16)], {});
     expect(row.chip).toBeNull();
     expect(row.outside).toBe(false);
+  });
+});
+
+// Spec 2026-12-24 R81.
+describe("valueParts", () => {
+  it("parts the number from the unit at the last space", () => {
+    expect(valueParts("6,1 kg")).toEqual({ number: "6,1", unit: "kg" });
+    expect(valueParts("58,5 cm")).toEqual({ number: "58,5", unit: "cm" });
+    expect(valueParts("1 234 g")).toEqual({ number: "1 234", unit: "g" });
+  });
+
+  it("a text with no space is all number", () => {
+    expect(valueParts("—")).toEqual({ number: "—", unit: "" });
   });
 });
