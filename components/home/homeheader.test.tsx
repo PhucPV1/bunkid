@@ -27,21 +27,24 @@ function findByLabel(
 const day = renderToStaticMarkup(
   <HomeHeaderView
     name="bun"
-    age="2 tháng 4 ngày"
+    greeting="Chào buổi trưa"
     night={false}
     onToggleNight={() => {}}
   />,
 );
 
 describe("HomeHeaderView", () => {
-  it("links the app icon, name and age to Cài đặt", () => {
+  // Spec 2026-12-24 R20.
+  it("links the app icon, the greeting and the name to Cài đặt; the age is not here", () => {
     expect(day).toContain('href="/cai-dat"');
     expect(day).toMatch(
       /<img[^>]*src="\/icons\/icon.svg"[^>]*width="44"[^>]*height="44"/,
     );
     expect(day).not.toContain(">B</span>");
-    expect(day).toContain(">bun</span>");
-    expect(day).toContain(">2 tháng 4 ngày</span>");
+    expect(day).toContain(
+      '<span class="text-[13px] leading-[18px] font-semibold whitespace-nowrap text-ink/80">Chào buổi trưa</span><span class="truncate text-xl leading-6 font-bold">bun</span>',
+    );
+    expect(day).not.toContain("tháng");
     expect(day).not.toContain("Xin chào");
   });
 
@@ -56,7 +59,7 @@ describe("HomeHeaderView", () => {
   it("has a glass Cài đặt link between the moon and the emergency button", () => {
     const tree = HomeHeaderView({
       name: "Bun",
-      age: "x",
+      greeting: "x",
       night: false,
       onToggleNight: () => {},
     });
@@ -85,7 +88,7 @@ describe("HomeHeaderView", () => {
     expect(day).toContain('aria-pressed="false"');
     expect(day.match(/<button/g)).toHaveLength(1);
     const night = renderToStaticMarkup(
-      <HomeHeaderView name="Bun" age="x" night onToggleNight={() => {}} />,
+      <HomeHeaderView name="Bun" greeting="x" night onToggleNight={() => {}} />,
     );
     expect(night).toContain('aria-label="Tắt chế độ ban đêm"');
     expect(night).toContain('aria-pressed="true"');
@@ -97,7 +100,7 @@ describe("HomeHeaderView", () => {
     const onToggleNight = vi.fn();
     const tree = HomeHeaderView({
       name: "Bun",
-      age: "x",
+      greeting: "x",
       night: false,
       onToggleNight,
     });
@@ -109,7 +112,9 @@ describe("HomeHeaderView", () => {
 
 describe("HomeHeader", () => {
   it("renders the day state on the server", () => {
-    const html = renderToStaticMarkup(<HomeHeader name="Bun" age="2 tháng" />);
+    const html = renderToStaticMarkup(
+      <HomeHeader name="Bun" greeting="Chào buổi tối" />,
+    );
     expect(html).toContain('aria-label="Bật chế độ ban đêm"');
   });
 });

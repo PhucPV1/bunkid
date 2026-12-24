@@ -106,14 +106,14 @@ vi.mock("./LongTimerBanner", async (importOriginal) => {
     },
   };
 });
-vi.mock("./HeroCard", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./HeroCard")>();
-  type Props = Parameters<typeof actual.HeroCardView>[0];
+vi.mock("./MainActions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./MainActions")>();
+  type Props = Parameters<typeof actual.MainActions>[0];
   return {
-    HeroCardView: (props: Props) => {
+    MainActions: (props: Props) => {
       const log = props.state.kind === "running" ? props.state.log : null;
-      if (log) state.forgot.push(["hero", () => props.onForgot(log)]);
-      return actual.HeroCardView(props);
+      if (log) state.forgot.push(["main", () => props.onForgot(log)]);
+      return actual.MainActions(props);
     },
   };
 });
@@ -238,20 +238,20 @@ beforeEach(() => {
   useRangeLogs.mockImplementation(() => state.rangeLogs);
 });
 
-// The loading shapes follow the page of spec 2026-11-19 §3: hero 104, three
-// 80 px tiles, two rows of five 58 px circles under a label, then two sections
-// with a 44 px title row each: three 96 px stat tiles, and four list rows.
-// 25 pulsing blocks in all.
+// The loading shapes follow the page of spec 2026-12-24 R26: the status card
+// 180, the main button 56, two rows of five 58 px tiles under a label, then
+// two sections with a 44 px title row each: three 96 px stat tiles, and four
+// list rows. 23 pulsing blocks in all.
 function expectHomeShapes(html: string) {
   expect(html).toContain(
     '<div aria-busy="true" class="flex flex-col gap-3.5">',
   );
   expect(html).not.toContain("h-[300px]");
-  expect(html.match(/h-\[104px\] rounded-\[32px\]/g)).toHaveLength(1);
-  expect(html.match(/h-20 rounded-\[24px\]/g)).toHaveLength(3);
-  expect(html).toContain("grid grid-cols-3 gap-2");
+  expect(html.match(/h-\[180px\] rounded-\[32px\]/g)).toHaveLength(1);
+  expect(html.match(/h-14 rounded-full/g)).toHaveLength(1);
+  expect(html).not.toContain("h-20 rounded-[24px]");
   expect(html.match(/h-\[18px\]/g)).toHaveLength(2);
-  expect(html.match(/size-\[58px\] rounded-full/g)).toHaveLength(10);
+  expect(html.match(/size-\[58px\] rounded-\[20px\]/g)).toHaveLength(10);
   expect(html.match(/grid grid-cols-5 gap-1/g)).toHaveLength(2);
   expect(html).not.toContain("h-[92px]");
   expect(html.match(/h-24 rounded-\[24px\]/g)).toHaveLength(3);
@@ -264,10 +264,10 @@ function expectHomeShapes(html: string) {
     html.lastIndexOf("h-24 rounded-[24px]"),
   );
   expect(html.lastIndexOf(title)).toBeLessThan(html.indexOf("h-[60px]"));
-  expect(html.match(/kb-pulse/g)).toHaveLength(25);
+  expect(html.match(/kb-pulse/g)).toHaveLength(23);
   expectInOrder(html, [
-    "h-[104px]",
-    "h-20 rounded-[24px]",
+    "h-[180px]",
+    "h-14 rounded-full",
     "size-[58px]",
     "h-24 rounded-[24px]",
     "h-[60px]",
@@ -275,7 +275,7 @@ function expectHomeShapes(html: string) {
 }
 
 describe("HomeScreen", () => {
-  it("while logs load: header, sync line, then the home shapes and nothing else", () => {
+  it("while logs load: the scene's block without a picture, header, sync line, then the home shapes", () => {
     const html = render({
       data: undefined,
       isPending: true,
@@ -287,6 +287,9 @@ describe("HomeScreen", () => {
     );
     expect(html).toContain('aria-busy="true"');
     expect(html).not.toContain("Thay tã");
+    // Spec 2026-12-24 R18: the pose is not known yet.
+    expect(html).toContain('data-scene="true"');
+    expect(html).not.toContain("/art/scenes/");
     expectHomeShapes(html);
   });
 
@@ -304,6 +307,9 @@ describe("HomeScreen", () => {
     expect(html).not.toContain("Gần đây");
     expect(html).not.toContain('aria-busy="true"');
     expect(html).not.toContain("Cữ bú tiếp");
+    // Spec 2026-12-24 R23: no status card, so no main button either.
+    expect(html).not.toContain("min-h-14");
+    expect(html).not.toContain("Bé ngủ");
   });
 
   it("offline at start (paused fetch) keeps the full page so logs can go to the outbox", () => {
@@ -318,6 +324,9 @@ describe("HomeScreen", () => {
     expect(html).toContain("Gần đây");
     expect(html).not.toContain("Cữ bú tiếp");
     expect(html).not.toContain(">24 giờ qua<");
+    // With no logs known the card says so and the picture is the awake one.
+    expect(html).toContain(">Chưa có cữ bú nào gần đây</span>");
+    expect(html).toContain('src="/art/scenes/awake-trua-light.svg"');
   });
 });
 
@@ -326,19 +335,31 @@ describe("HomeScreen with logs", () => {
   it("stacks the blocks 14 px apart, in the spec's order", () => {
     state.actionError = new Error("boom");
     const html = loaded(DAY);
-    // React hoists a preload <link> for the header's app icon ahead of <main>.
-    expect(html).toMatch(
-      /^(?:<link rel="preload"[^>]*\/>)?<main class="[^"]*\bgap-3\.5\b[^"]*">/,
+    // Spec 2026-12-24 R19: the scene, the header over it, then the column,
+    // which carries the 14 px gap and starts over the bottom of the scene.
+    expect(html).toContain(
+      '<main class="relative mx-auto flex max-w-md flex-col p-4">',
+    );
+    // On paper the scene is hidden, so the column and the header drop the
+    // offsets that lay them over it (spec R108).
+    expect(html).toContain(
+      '<div class="relative -mt-[calc((100%+32px)*0.157)] flex flex-col gap-3.5 print:mt-0">',
+    );
+    expect(html).toContain(
+      '<div class="absolute inset-x-4 top-4 z-10 print:static">',
     );
     expect(html).not.toContain("gap-[18px]");
     expectInOrder(html, [
+      'data-scene="true"',
       "</header>",
       "cần đi khám ngay",
       "Còn đang nằm sấp không?",
       ">Đang ngủ<",
-      "Nằm sấp · 1 giờ 00 phút · Ai đó",
       ">Cữ bú tiếp<",
       "Vitamin D đã uống 08:10",
+      "Bé dậy",
+      "Quên dừng? Chọn số phút",
+      "Nằm sấp · 1 giờ 00 phút · Ai đó",
       ">Bấm giờ<",
       ">Ghi nhanh<",
       "Có lỗi xảy ra: boom",
@@ -348,7 +369,7 @@ describe("HomeScreen with logs", () => {
   });
 
   // Spec 2026-12-16 R10, R20–R22 (T10).
-  it("Quên dừng? on the banner, the hero card and the timer row opens the sheet for that timer", () => {
+  it("Quên dừng? on the banner, under the main button and on the timer row opens the sheet for that timer", () => {
     loaded(DAY);
     const opened = state.forgot.map(([place, press]) => {
       openStopAt.mockClear();
@@ -357,7 +378,7 @@ describe("HomeScreen with logs", () => {
     });
     expect(opened).toEqual([
       ["banner", "t1"],
-      ["hero", "s1"],
+      ["main", "s1"],
       ["row", "t1"],
     ]);
   });
@@ -394,12 +415,48 @@ describe("HomeScreen with logs", () => {
     ]);
   });
 
-  it("draws no hero card when there is nothing to say: the tiles follow the header", () => {
+  // Spec 2026-12-24 R21 and R24, hero state "none".
+  it("with nothing to say the card keeps the age and the three columns, and the main button is Bé ngủ", () => {
     const html = loaded([bottle("f1", "04:00")]);
-    expect(html).not.toContain("rounded-[32px]");
+    expect(html.match(/rounded-\[32px\]/g)).toHaveLength(1);
+    expect(html).not.toContain("h-px bg-line");
     expect(html).toContain(">14:00</span>");
     expect(html).toContain(">còn 2g</span>");
-    expectInOrder(html, ["</header>", ">Cữ bú tiếp<", ">Bấm giờ<"]);
+    expectInOrder(html, [
+      "</header>",
+      ">2 tháng 4 ngày</span>",
+      ">Cữ bú tiếp<",
+      "Bé ngủ</button>",
+      ">Bấm giờ<",
+    ]);
+  });
+
+  // Spec 2026-12-24 R17, R20 and R22. NOW is 12:00 in Vietnam.
+  it("draws the scene of the pose and the hour, greets by the hour, and shows the age in the card only", () => {
+    const asleep = loaded(DAY);
+    expect(asleep).toContain('src="/art/scenes/sleep-trua-light.svg"');
+    expect(asleep).toContain(">Chào buổi trưa</span>");
+    const header = asleep.slice(0, asleep.indexOf("</header>"));
+    expect(header).toContain(">Bun</span>");
+    expect(header).not.toContain("tháng");
+    expect(asleep.match(/>2 tháng 4 ngày<\/span>/g)).toHaveLength(1);
+    // A sleep that has ended: the awake scene.
+    const awake = loaded([
+      row("s0", "sleep", "02:00", "03:00"),
+      bottle("f1", "04:00"),
+    ]);
+    expect(awake).toContain('src="/art/scenes/awake-trua-light.svg"');
+    expect(awake).toContain(">Đang thức</span>");
+    expect(awake).toContain("Bé ngủ</button>");
+  });
+
+  // Spec 2026-12-24 R103: the scene follows the sleep, whatever else runs.
+  it("a feed running beside a sleep still shows the sleeping scene", () => {
+    const html = loaded([
+      row("s1", "sleep", "04:30", null),
+      row("b1", "breast", "04:40", null, { side: "left" }),
+    ]);
+    expect(html).toContain('src="/art/scenes/sleep-trua-light.svg"');
   });
 
   it("shows only the non-zero totals, and no totals line when both are zero", () => {

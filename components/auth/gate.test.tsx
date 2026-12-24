@@ -12,11 +12,12 @@ describe("AuthGate states", () => {
     // The header bar, then the shapes of the current home page.
     expect(html.indexOf("h-11 w-48 rounded-full")).toBeGreaterThan(-1);
     expect(html.indexOf("h-11 w-48 rounded-full")).toBeLessThan(
-      html.indexOf("h-[104px] rounded-[32px]"),
+      html.indexOf("h-[180px] rounded-[32px]"),
     );
+    expect(html.match(/h-14 rounded-full/g)).toHaveLength(1);
     expect(html).not.toContain("h-[300px]");
-    expect(html.match(/size-\[58px\] rounded-full/g)).toHaveLength(10);
-    expect(html.match(/kb-pulse/g)).toHaveLength(26);
+    expect(html.match(/size-\[58px\] rounded-\[20px\]/g)).toHaveLength(10);
+    expect(html.match(/kb-pulse/g)).toHaveLength(24);
     expect(html).not.toContain("Đang tải…");
   });
 
