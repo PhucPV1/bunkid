@@ -7,12 +7,14 @@ import { NotInvited } from "./NotInvited";
 describe("AuthGate states", () => {
   it("loading draws the home page's shapes, not text", () => {
     const html = renderToStaticMarkup(<GateLoading />);
-    expect(html).toMatch(/^<main aria-busy="true" class="[^"]*\bgap-3\.5\b/);
+    // Spec 2026-12-24 (lần 2) R33: the home page's 10 px gap.
+    expect(html).toMatch(/^<main aria-busy="true" class="[^"]*\bgap-2\.5\b/);
+    expect(html).not.toContain("gap-3.5");
     expect(html).not.toContain("gap-[18px]");
     // The header bar, then the shapes of the current home page.
     expect(html.indexOf("h-11 w-48 rounded-full")).toBeGreaterThan(-1);
     expect(html.indexOf("h-11 w-48 rounded-full")).toBeLessThan(
-      html.indexOf("h-[180px] rounded-[32px]"),
+      html.indexOf("h-[199px] rounded-[32px]"),
     );
     expect(html.match(/h-14 rounded-full/g)).toHaveLength(1);
     expect(html).not.toContain("h-[300px]");

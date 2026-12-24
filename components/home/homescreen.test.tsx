@@ -238,21 +238,32 @@ beforeEach(() => {
   useRangeLogs.mockImplementation(() => state.rangeLogs);
 });
 
-// The loading shapes follow the page of spec 2026-12-24 R26: the status card
-// 180, the main button 56, two rows of five 58 px tiles under a label, then
-// two sections with a 44 px title row each: three 96 px stat tiles, and four
-// list rows. 23 pulsing blocks in all.
+// The loading shapes follow the page of spec 2026-12-24 R26, at the sizes
+// of spec 2026-12-24 (lần 2) R27 and R33: the status card 199, the main
+// button 56, two rows of five 58 px tiles under a label (8 px under the
+// label, 78 px for a tile with its label), then two sections with a 44 px
+// title row each: three 96 px stat tiles, and four list rows. The blocks are
+// 10 px apart. 23 pulsing blocks in all.
 function expectHomeShapes(html: string) {
   expect(html).toContain(
-    '<div aria-busy="true" class="flex flex-col gap-3.5">',
+    '<div aria-busy="true" class="flex flex-col gap-2.5">',
   );
   expect(html).not.toContain("h-[300px]");
-  expect(html.match(/h-\[180px\] rounded-\[32px\]/g)).toHaveLength(1);
+  expect(html.match(/h-\[199px\] rounded-\[32px\]/g)).toHaveLength(1);
+  expect(html).not.toContain("h-[180px]");
   expect(html.match(/h-14 rounded-full/g)).toHaveLength(1);
   expect(html).not.toContain("h-20 rounded-[24px]");
   expect(html.match(/h-\[18px\]/g)).toHaveLength(2);
   expect(html.match(/size-\[58px\] rounded-\[20px\]/g)).toHaveLength(10);
   expect(html.match(/grid grid-cols-5 gap-1/g)).toHaveLength(2);
+  expect(
+    html.match(
+      /<div class="flex flex-col gap-2"><div[^>]*h-\[18px\][^>]*><\/div><div class="grid grid-cols-5 gap-1">/g,
+    ),
+  ).toHaveLength(2);
+  expect(
+    html.match(/<div class="flex h-\[78px\] justify-center">/g),
+  ).toHaveLength(10);
   expect(html).not.toContain("h-[92px]");
   expect(html.match(/h-24 rounded-\[24px\]/g)).toHaveLength(3);
   expect(html.match(/h-\[60px\]/g)).toHaveLength(4);
@@ -266,7 +277,7 @@ function expectHomeShapes(html: string) {
   expect(html.lastIndexOf(title)).toBeLessThan(html.indexOf("h-[60px]"));
   expect(html.match(/kb-pulse/g)).toHaveLength(23);
   expectInOrder(html, [
-    "h-[180px]",
+    "h-[199px]",
     "h-14 rounded-full",
     "size-[58px]",
     "h-24 rounded-[24px]",
@@ -332,11 +343,12 @@ describe("HomeScreen", () => {
 
 // Spec 2026-11-19 §3.6.
 describe("HomeScreen with logs", () => {
-  it("stacks the blocks 14 px apart, in the spec's order", () => {
+  it("stacks the blocks 10 px apart, in the spec's order", () => {
     state.actionError = new Error("boom");
     const html = loaded(DAY);
     // Spec 2026-12-24 R19: the scene, the header over it, then the column,
-    // which carries the 14 px gap and starts over the bottom of the scene.
+    // which carries the gap (10 px: spec lần 2 R33) and starts over the
+    // bottom of the scene.
     expect(html).toContain(
       '<main class="relative mx-auto flex max-w-md flex-col p-4">',
     );
@@ -344,7 +356,7 @@ describe("HomeScreen with logs", () => {
     // offsets that lay them over it (spec R108). Spec lần 2 R22: the column
     // starts at 75% of the scene's height, 0.25 × 244/390 of its width.
     expect(html).toContain(
-      '<div class="relative -mt-[calc((100%+32px)*0.156)] flex flex-col gap-3.5 print:mt-0">',
+      '<div class="relative -mt-[calc((100%+32px)*0.156)] flex flex-col gap-2.5 print:mt-0">',
     );
     expect(html).toContain(
       '<div class="absolute inset-x-4 top-4 z-10 print:static">',

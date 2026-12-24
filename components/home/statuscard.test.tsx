@@ -68,10 +68,10 @@ const classOf = (out: string, text: string) =>
 
 // Spec 2026-12-24 R21–R23.
 describe("StatusCardView", () => {
-  it("is a strong glass card with 32 px corners, 16 px padding and parts 12 px apart; no button in it", () => {
+  it("is a strong glass card with 32 px corners, 16 px padding and parts 10 px apart; no button in it", () => {
     const out = html(props(running({})));
     expect(out).toMatch(
-      /^<section class="glass-strong rounded-\[32px\] flex flex-col gap-3 p-4 /,
+      /^<section class="glass-strong rounded-\[32px\] flex flex-col gap-2\.5 p-4 /,
     );
     expect(out).not.toContain("border-warn!");
     for (const state of [

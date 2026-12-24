@@ -72,6 +72,29 @@ describe("TimerButtons", () => {
   });
 });
 
+// Spec 2026-12-24 (lần 2) R33: both button rows of the home page are tighter,
+// so that the "Ghi nhanh" labels clear the tab bar of an installed iPhone.
+describe("the spacing of the two button rows", () => {
+  it("8 px from the title to the tiles, 4 px from a tile to its label", () => {
+    const rows = [
+      renderToStaticMarkup(
+        <TimerButtons running={[]} busy={false} onTimer={() => {}} />,
+      ),
+      renderToStaticMarkup(
+        <QuickLogGrid onInstant={() => {}} onMore={() => {}} />,
+      ),
+    ];
+    for (const html of rows) {
+      expect(html).toMatch(/^<section class="flex flex-col gap-2">/);
+      expect(
+        html.match(/<button[^>]*class="flex flex-col items-center gap-1 /g),
+      ).toHaveLength(5);
+      expect(html).not.toContain("gap-1.5");
+      expect(html).not.toContain("gap-2.5");
+    }
+  });
+});
+
 describe("TimerButtons next-side hint (spec 2026-11-17 §5.3)", () => {
   it("puts Nên bú on the suggested side only", () => {
     const html = renderToStaticMarkup(
@@ -213,7 +236,7 @@ describe("TimerButtons 'Ghi sau' button", () => {
       <TimerButtons running={[]} busy={false} onTimer={() => {}} />,
     );
     expect(html).toMatch(
-      /^<section class="flex flex-col gap-2\.5"><h2 class="[^"]*">Bấm giờ<\/h2><div class="grid grid-cols-5 gap-1">/,
+      /^<section class="flex flex-col gap-2"><h2 class="[^"]*">Bấm giờ<\/h2><div class="grid grid-cols-5 gap-1">/,
     );
     expect(html).not.toContain("Ghi sau");
   });
