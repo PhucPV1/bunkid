@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { useScrolledPast } from "@/lib/hooks/useScrolledPast";
 import { cx } from "@/lib/ui/cx";
 import { SyncBarSlot } from "@/components/sync/SyncSlot";
@@ -18,13 +18,22 @@ type HeaderProps = {
   action?: ReactNode;
 };
 
+// Spec 2026-12-24 (lần 2) R29 and R30: `pill` draws "n mục chờ đồng bộ" in
+// the head of the page, where it takes no row of its own. With a back button
+// it is at the right end of that button's row. Without one it is at the right
+// end of the title row; beside a button of that row it is `short` (the clock
+// and the number), 8 px to the button's left.
 export function PageHeaderView({
   title,
   subtitle,
   back,
   action,
   compact,
-}: HeaderProps & { compact: boolean }) {
+  pill: Pill,
+}: HeaderProps & {
+  compact: boolean;
+  pill?: ComponentType<{ short?: boolean }>;
+}) {
   return (
     <>
       <div
@@ -38,19 +47,29 @@ export function PageHeaderView({
       </div>
       <header className="flex flex-col gap-1.5 pt-2">
         {back && (
-          <Link
-            href={back.href}
-            className="glass inline-flex min-h-11 items-center gap-0.5 self-start rounded-full pr-3.5 pl-2 text-base font-medium text-accent-text"
-          >
-            <Icon name="chevronLeft" size={18} strokeWidth={2.4} />
-            {back.label}
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href={back.href}
+              className="glass inline-flex min-h-11 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-base font-medium text-accent-text"
+            >
+              <Icon name="chevronLeft" size={18} strokeWidth={2.4} />
+              {back.label}
+            </Link>
+            {Pill && <Pill />}
+          </div>
         )}
         <div className="flex items-end justify-between gap-3 px-1">
           <h1 className="text-[34px] leading-[41px] font-bold text-ink">
             {title}
           </h1>
-          {action}
+          {Pill && !back ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <Pill short={Boolean(action)} />
+              {action}
+            </div>
+          ) : (
+            action
+          )}
         </div>
         {subtitle && (
           <p className="px-1 text-[15px] leading-5 text-muted">{subtitle}</p>
