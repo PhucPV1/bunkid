@@ -75,6 +75,74 @@ describe("PageHeaderView", () => {
     ).not.toContain("<p");
   });
 
+  // Spec 2026-12-24 (lần 2) R29 and R30: the pill "n mục chờ đồng bộ" sits in
+  // the head of the page. The stub shows where it lands and in which form.
+  describe("with a pending pill", () => {
+    const Pill = ({ short }: { short?: boolean }) => (
+      <p>pill:{short ? "short" : "full"}</p>
+    );
+    const BACK = { href: "/", label: "Hôm nay" };
+    const ACTION = <button type="button">Thêm</button>;
+    const view = (props: Partial<Parameters<typeof PageHeaderView>[0]>) =>
+      renderToStaticMarkup(
+        <PageHeaderView
+          title="Nhật ký"
+          compact={false}
+          pill={Pill}
+          {...props}
+        />,
+      );
+
+    // R29.
+    it("with a back button: on that button's row, at its right end, centred", () => {
+      for (const html of [
+        view({ back: BACK }),
+        view({ back: BACK, action: ACTION }),
+      ]) {
+        expect(html).toMatch(
+          /<header[^>]*><div class="flex items-center justify-between gap-3"><a [^>]*href="\/"[^>]*>.*?Hôm nay<\/a><p>pill:full<\/p><\/div><div class="flex items-end/,
+        );
+        expect(html.match(/pill:/g)).toHaveLength(1);
+      }
+      // The title row is as it was: its button alone after the title.
+      expect(view({ back: BACK, action: ACTION })).toContain(
+        '>Nhật ký</h1><button type="button">Thêm</button></div>',
+      );
+    });
+
+    // R30.
+    it("without a back button: at the right end of the title row, in full", () => {
+      const html = view({});
+      expect(html).toContain(
+        '>Nhật ký</h1><div class="flex shrink-0 items-center gap-2"><p>pill:full</p></div></div>',
+      );
+      expect(html.match(/pill:/g)).toHaveLength(1);
+    });
+
+    it("without a back button, beside the title row's button: short, 8 px to its left", () => {
+      const html = view({ action: ACTION });
+      expect(html).toContain(
+        '>Nhật ký</h1><div class="flex shrink-0 items-center gap-2"><p>pill:short</p><button type="button">Thêm</button></div></div>',
+      );
+      expect(html.match(/pill:/g)).toHaveLength(1);
+    });
+
+    it("takes no row of its own: the subtitle, or the end of the header, follows the title row", () => {
+      expect(view({ subtitle: "Bun · 3 tháng" })).toContain(
+        '<p>pill:full</p></div></div><p class="px-1 text-[15px] leading-5 text-muted">Bun · 3 tháng</p></header>',
+      );
+      for (const props of [{}, { action: ACTION }, { back: BACK }])
+        expect(view(props).endsWith("</div></header>")).toBe(true);
+    });
+
+    it("is not in the compact bar", () => {
+      const html = renderToStaticMarkup(
+        <PageHeaderView title="Nhật ký" compact pill={Pill} />,
+      );
+      expect(html.slice(0, html.indexOf("<header"))).not.toContain("pill:");
+    });
+  });
+
   it("keeps the compact bar below the old z-20 sheets", () => {
     const html = renderToStaticMarkup(
       <PageHeaderView title="Sức khỏe" compact />,
