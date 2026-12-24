@@ -1,22 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Icon } from "@/components/ui/Icon";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
-import { type LiveLine, NavCard } from "@/components/ui/NavCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusChip } from "@/components/ui/StatusChip";
+import { MILESTONES } from "@/lib/content/milestones";
 import { VACCINES } from "@/lib/content/vaccines";
 import { type LmsRow, whoSex } from "@/lib/content/who";
 import { useGrowth, useWhoTable } from "@/lib/data/growth";
 import { useStatsLogs } from "@/lib/data/logs";
+import { useMilestones } from "@/lib/data/milestones";
+import { usePhotos } from "@/lib/data/photos";
 import { useVaccineDoses } from "@/lib/data/vaccines";
 import {
-  HEALTH_CARDS,
+  type GrowTileKey,
   HEALTH_EMERGENCY,
   HEALTH_GROWTH,
   HEALTH_SICK,
-  HEALTH_STATS,
+  HEALTH_TILES,
 } from "@/lib/nav";
 import { type AttentionItem, attentionItems } from "@/lib/rules/attention";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
@@ -26,7 +29,12 @@ import {
   growthStatus,
   type GrowthTone,
 } from "@/lib/rules/growthAlerts";
-import { vaccineCardText } from "@/lib/rules/exploreCards";
+import {
+  memoryTile,
+  STATS_TILE,
+  type TileContent,
+  vaccineTile,
+} from "@/lib/rules/exploreCards";
 import {
   formatGrowthValue,
   type LatestGrowth,
@@ -36,12 +44,14 @@ import { indicatorSummaries } from "@/lib/rules/growthView";
 import { habitStats } from "@/lib/rules/habits";
 import { goalLine } from "@/lib/rules/heightView";
 import { latestDay, nextMeasureDue } from "@/lib/rules/measureSchedule";
-import { vnDateString } from "@/lib/rules/time";
+import { ageInMonths, milestoneTile } from "@/lib/rules/milestones";
+import { ageDays, formatAgeVi, vnDateString } from "@/lib/rules/time";
 import { parseChoices, toDoseRecords } from "@/lib/rules/vaccineForm";
 import { buildSchedule, nextDose } from "@/lib/rules/vaccines";
 import type { Baby } from "@/lib/supabase/rows";
-import { CATEGORY_CHIP } from "@/lib/ui/categories";
+import { CATEGORY_TINT } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
+import { GrowTile } from "./GrowTile";
 
 function SectionTitle({ children }: { children: string }) {
   return <h2 className="mx-1 text-xl font-bold text-ink">{children}</h2>;
@@ -70,7 +80,9 @@ function growthCells(latest: LatestGrowth): [title: string, value: string][] {
   ];
 }
 
-// Exported for the temporary fixture pages of the browser checks.
+// Spec 2026-12-24 R43: everything the card showed before, on the tint of its
+// category with the art icon. Exported for the temporary fixture pages of the
+// browser checks.
 export function GrowthCard({
   latest,
   status,
@@ -86,17 +98,13 @@ export function GrowthCard({
   return (
     <Link
       href={HEALTH_GROWTH.href}
-      className="glass flex flex-col gap-3.5 rounded-[26px] p-4 text-ink"
+      className={cx(
+        "flex flex-col gap-3.5 rounded-[26px] border border-edge p-4 text-ink",
+        CATEGORY_TINT[HEALTH_GROWTH.color],
+      )}
     >
       <span className="flex items-center gap-3">
-        <span
-          className={cx(
-            "flex size-9 shrink-0 items-center justify-center rounded-full",
-            CATEGORY_CHIP[HEALTH_GROWTH.color],
-          )}
-        >
-          <Icon name={HEALTH_GROWTH.icon} size={18} strokeWidth={2.2} />
-        </span>
+        <ArtIcon name="growth" size={44} className="shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-bold">{HEALTH_GROWTH.label}</span>
           <span className="text-[13px] leading-[18px] text-muted">
@@ -168,6 +176,8 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
 export function HealthScreen({ baby }: { baby: Baby }) {
   const growth = useGrowth(baby.id);
   const doses = useVaccineDoses(baby.id);
+  const marks = useMilestones(baby.id);
+  const photos = usePhotos(baby.id);
   const now = new Date();
   const today = vnDateString(now);
   // Spec §7.2: the 14-day query of the Thống kê page, shared through its
@@ -177,17 +187,16 @@ export function HealthScreen({ baby }: { baby: Baby }) {
     ? habitStats(logs.data, baby.dob, now).attention
     : null;
   // No data yet (loading, offline, error): no row and the static description.
-  const next = doses.data
-    ? nextDose(
-        buildSchedule({
-          doses: VACCINES.doses,
-          choices: parseChoices(baby.vaccine_choices),
-          dob: baby.dob,
-          records: toDoseRecords(doses.data),
-          today,
-        }),
-      )
+  const schedule = doses.data
+    ? buildSchedule({
+        doses: VACCINES.doses,
+        choices: parseChoices(baby.vaccine_choices),
+        dob: baby.dob,
+        records: toDoseRecords(doses.data),
+        today,
+      })
     : null;
+  const next = schedule ? nextDose(schedule) : null;
   const sex = whoSex(baby.sex);
   const wfa = useWhoTable("wfa", sex);
   const lhfa = useWhoTable("lhfa", sex);
@@ -251,41 +260,40 @@ export function HealthScreen({ baby }: { baby: Baby }) {
     habits,
     today,
   });
-  const live: Partial<Record<string, LiveLine>> = {
-    "/tiem-chung": {
-      text: vaccineCardText(next),
-      warn: next?.state === "overdue",
-    },
+  // Spec 2026-12-24 R44–R47: what each tile says.
+  const tiles: Record<GrowTileKey, TileContent> = {
+    vaccine: vaccineTile(schedule),
+    milestones: milestoneTile(
+      MILESTONES.groups,
+      ageInMonths(ageDays(baby.dob, now)),
+      new Set((marks.data ?? []).map((mark) => mark.milestone_code)),
+      marks.data !== undefined,
+    ),
+    memories: memoryTile(photos.data),
+    stats: STATS_TILE,
   };
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">
-      <PageHeader title="Lớn lên" />
+      <PageHeader
+        title="Lớn lên"
+        subtitle={`${baby.name} · ${formatAgeVi(baby.dob, now)}`}
+      />
 
       {attention.length > 0 && <AttentionList items={attention} />}
 
-      <section className="flex flex-col gap-2.5">
-        <SectionTitle>Theo dõi</SectionTitle>
+      <div className="flex flex-col gap-2.5">
         <GrowthCard
           latest={growth.data ? latestGrowth(growth.data) : null}
           status={status}
           goal={goal}
         />
         <div className="grid grid-cols-2 gap-2.5">
-          {HEALTH_CARDS.map((item) => (
-            <NavCard key={item.href} item={item} live={live[item.href]} short />
+          {HEALTH_TILES.map((item) => (
+            <GrowTile key={item.key} item={item} content={tiles[item.key]} />
           ))}
         </div>
-        <ListGroup>
-          <ListRow
-            label={HEALTH_STATS.label}
-            detail={HEALTH_STATS.detail}
-            icon={HEALTH_STATS.icon}
-            iconColor={HEALTH_STATS.color}
-            href={HEALTH_STATS.href}
-          />
-        </ListGroup>
-      </section>
+      </div>
 
       <section className="flex flex-col gap-2.5">
         <SectionTitle>Khi bé ốm</SectionTitle>
