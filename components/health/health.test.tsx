@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { artMark } from "@/components/ui/testTree";
+import { MILESTONES as MILESTONE_CONTENT } from "@/lib/content/milestones";
 import {
-  HEALTH_CARDS,
   HEALTH_EMERGENCY,
   HEALTH_GROWTH,
   HEALTH_SICK,
-  HEALTH_STATS,
-  TOOLS,
+  HEALTH_TILES,
 } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { addDays, vnDayRange } from "@/lib/rules/days";
@@ -20,11 +20,15 @@ const state = vi.hoisted(() => ({
   doses: {} as Record<string, unknown>,
   tables: {} as Record<string, unknown>,
   logs: {} as Record<string, unknown>,
+  marks: {} as Record<string, unknown>,
+  photos: {} as Record<string, unknown>,
 }));
 const useGrowth = vi.hoisted(() => vi.fn());
 const useWhoTable = vi.hoisted(() => vi.fn());
 const useVaccineDoses = vi.hoisted(() => vi.fn());
 const useStatsLogs = vi.hoisted(() => vi.fn());
+const useMilestones = vi.hoisted(() => vi.fn());
+const usePhotos = vi.hoisted(() => vi.fn());
 // Four doses: one at birth, two at two months (one of them in a group), one late.
 const content = vi.hoisted(() => {
   const base = {
@@ -93,6 +97,8 @@ vi.mock("@/lib/content/vaccines", () => ({ VACCINES: content }));
 vi.mock("@/lib/data/growth", () => ({ useGrowth, useWhoTable }));
 vi.mock("@/lib/data/vaccines", () => ({ useVaccineDoses }));
 vi.mock("@/lib/data/logs", () => ({ useStatsLogs }));
+vi.mock("@/lib/data/milestones", () => ({ useMilestones }));
+vi.mock("@/lib/data/photos", () => ({ usePhotos }));
 
 const LOADING = {
   data: undefined,
@@ -131,8 +137,11 @@ const flat = (median: number) => ({
 const TABLES = { wfa: flat(5.5), lhfa: flat(58.5), hcfa: flat(38) };
 
 const CHOSEN = { dtp_combo: "6in1" };
-const [VACCINE, MILESTONES] = HEALTH_CARDS;
+const [VACCINE, MILESTONES, MEMORIES, STATS] = HEALTH_TILES;
 const LINE = "line-clamp-2 text-[13px] leading-[18px]";
+// Where the growth card starts: everything before it is the header and
+// "Cần chú ý", whose rows link to the same pages as the card and the tiles.
+const TRACK = "from-cat-tummy/10";
 
 const measure = (
   measured_on: string,
@@ -165,6 +174,9 @@ function render(
     doses?: unknown;
     tables?: boolean;
     logs?: unknown;
+    marks?: unknown;
+    photos?: unknown;
+    choices?: Record<string, string>;
   } = {},
   dob = "2026-09-14",
   target: number | null = null,
@@ -173,12 +185,14 @@ function render(
   state.doses = (query.doses ?? LOADING) as Record<string, unknown>;
   state.tables = query.tables ? TABLES : {};
   state.logs = (query.logs ?? LOADING) as Record<string, unknown>;
+  state.marks = (query.marks ?? LOADING) as Record<string, unknown>;
+  state.photos = (query.photos ?? LOADING) as Record<string, unknown>;
   const baby = {
     id: "b1",
     family_id: "f1",
     name: "Bun",
     dob,
-    vaccine_choices: CHOSEN,
+    vaccine_choices: query.choices ?? CHOSEN,
     father_height_cm: null,
     mother_height_cm: null,
     target_height_cm: target,
@@ -200,23 +214,33 @@ beforeAll(() => {
   );
   useVaccineDoses.mockImplementation(() => state.doses);
   useStatsLogs.mockImplementation(() => state.logs);
+  useMilestones.mockImplementation(() => state.marks);
+  usePhotos.mockImplementation(() => state.photos);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T05:00:00Z")); // 12:00 giờ VN
 });
 afterAll(() => vi.useRealTimers());
 
-// Spec 2026-11-25 §3.4.
+// Spec 2026-11-25 §3.4 and 2026-12-24 §5.4.
 describe("HealthScreen", () => {
-  it("has the large title, no back link, and the two sections in order", () => {
+  it("is titled Lớn lên with the baby's name and age under it, and no back link", () => {
     const page = render();
     expect(page).toContain(">Lớn lên</h1>");
+    expect(page).toContain(
+      '<p class="px-1 text-[15px] leading-5 text-muted">Bun · 2 tháng 6 ngày</p>',
+    );
     expect(page).not.toContain("Sức khỏe");
     expect(page).not.toContain(ICON_PATHS.chevronLeft);
+  });
+
+  it("has no Theo dõi title: the growth card, the four tiles, then Khi bé ốm with its four rows", () => {
+    const page = render();
+    expect(page).not.toContain("Theo dõi");
     const order = [
-      "Theo dõi",
       "Tăng trưởng",
       "Tiêm chủng",
-      "Phát triển",
+      "Mốc phát triển",
+      "Sổ kỷ niệm",
       "Thống kê",
       "Khi bé ốm",
       "Khẩn cấp",
@@ -227,20 +251,41 @@ describe("HealthScreen", () => {
     ].map((t) => page.indexOf(`>${t}<`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The card and the grid of tiles are 10 px apart, as are the tiles.
+    expect(page).toContain(
+      '<div class="flex flex-col gap-2.5"><a class="flex flex-col gap-3.5 rounded-[26px] border border-edge p-4 text-ink bg-bg bg-linear-to-b from-cat-tummy/10 to-cat-tummy/10" href="/tang-truong">',
+    );
+    expect(page).toContain('</a><div class="grid grid-cols-2 gap-2.5"><a ');
+    expect(page.match(/grid grid-cols-2 gap-2\.5/g)).toHaveLength(1);
+    expect(page.match(/min-h-\[140px\]/g)).toHaveLength(4);
   });
 
-  it("links every item with its icon, and none of the Tiện ích pages", () => {
+  it("links every item, with art icons on the card and the tiles and line icons on the rows; none of the Tiện ích pages", () => {
     const page = render();
-    for (const item of [
-      HEALTH_GROWTH,
-      ...HEALTH_CARDS,
-      HEALTH_STATS,
-      ...HEALTH_SICK,
-    ]) {
+    for (const item of [HEALTH_GROWTH, ...HEALTH_TILES]) {
+      expect(page).toContain(`href="${item.href}"`);
+      expect(page).toContain(artMark(item.art!));
+    }
+    expect(
+      page.match(/viewBox="0 0 64 64" width="44" height="44"/g),
+    ).toHaveLength(5);
+    for (const item of HEALTH_SICK) {
       expect(page).toContain(`href="${item.href}"`);
       expect(page).toContain(`d="${ICON_PATHS[item.icon]}"`);
     }
-    for (const item of TOOLS) expect(page).not.toContain(`href="${item.href}"`);
+    for (const href of ["/tien-ich", "/on-trang", "/nhac", "/bong-be"])
+      expect(page).not.toContain(`href="${href}"`);
+  });
+
+  it("has neither the two old cards nor the Thống kê row", () => {
+    const page = render();
+    expect(page).not.toContain("min-h-28");
+    expect(page).not.toContain("min-h-32");
+    expect(page).not.toContain(">Phát triển<");
+    expect(page).not.toContain("Biểu đồ ngủ, bú, tã 7 và 14 ngày");
+    for (const name of ["ruler", "syringe", "star", "chart"] as const)
+      expect(page, name).not.toContain(`d="${ICON_PATHS[name]}"`);
+    expect(page.match(/href="\/thong-ke"/g)).toHaveLength(1);
   });
 
   it("keeps the red emergency card", () => {
@@ -252,12 +297,12 @@ describe("HealthScreen", () => {
     expect(page).toContain(`d="${ICON_PATHS.phone}"`);
   });
 
-  it("reads the growth and the vaccine doses of this baby", () => {
-    useGrowth.mockClear();
-    useVaccineDoses.mockClear();
+  it("reads the growth, the vaccine doses, the milestone marks and the photos of this baby", () => {
+    for (const hook of [useGrowth, useVaccineDoses, useMilestones, usePhotos])
+      hook.mockClear();
     render();
-    expect(useGrowth).toHaveBeenCalledExactlyOnceWith("b1");
-    expect(useVaccineDoses).toHaveBeenCalledExactlyOnceWith("b1");
+    for (const hook of [useGrowth, useVaccineDoses, useMilestones, usePhotos])
+      expect(hook).toHaveBeenCalledExactlyOnceWith("b1");
   });
 });
 
@@ -278,9 +323,7 @@ describe("HealthScreen: Cần chú ý", () => {
   it("an overdue dose is the first block of the page, in warn", () => {
     const page = render({ doses: loaded([]) });
     expect(page.indexOf(">Cần chú ý<")).toBeGreaterThan(-1);
-    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(
-      page.indexOf(">Theo dõi<"),
-    );
+    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(page.indexOf(TRACK));
     const row = link(page, "/tiem-chung");
     expect(row).toContain(">Quá hạn: Lao (BCG)</span>");
     expect(row).toContain(
@@ -345,9 +388,7 @@ describe("HealthScreen: habits in Cần chú ý", () => {
 
   it("sleep under the norm: a warn row that opens Thống kê", () => {
     const page = render({ logs: loaded(everyDay("sleep", 13 * 60 + 30)) });
-    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(
-      page.indexOf(">Theo dõi<"),
-    );
+    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(page.indexOf(TRACK));
     const row = link(page, "/thong-ke");
     expect(row).toContain(">Ngủ ít hơn chuẩn</span>");
     expect(row).toContain(
@@ -379,7 +420,7 @@ describe("HealthScreen: habits in Cần chú ý", () => {
       ">Quá hạn: Lao (BCG)<",
       ">Ngủ ít hơn chuẩn<",
       ">Nằm sấp còn ít<",
-      ">Theo dõi<",
+      TRACK,
     ].map((text) => page.indexOf(text));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -396,9 +437,7 @@ describe("HealthScreen: habits in Cần chú ý", () => {
 describe("HealthScreen: Đến kỳ đo in Cần chú ý", () => {
   it("the last measurement is 30 days old or more: a plain row that opens Tăng trưởng", () => {
     const page = render({ growth: loaded([measure("2026-10-21", 5500)]) });
-    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(
-      page.indexOf(">Theo dõi<"),
-    );
+    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(page.indexOf(TRACK));
     const row = link(page, "/tang-truong");
     expect(row).toContain(">Đến kỳ đo</span>");
     expect(row).toContain(
@@ -435,8 +474,8 @@ describe("HealthScreen: Đến kỳ đo in Cần chú ý", () => {
       doses: loaded([]),
       growth: loaded([measure("2026-10-21", 5500)]),
     });
-    const order = [">Quá hạn: Lao (BCG)<", ">Đến kỳ đo<", ">Theo dõi<"].map(
-      (text) => page.indexOf(text),
+    const order = [">Quá hạn: Lao (BCG)<", ">Đến kỳ đo<", TRACK].map((text) =>
+      page.indexOf(text),
     );
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -454,6 +493,27 @@ describe("HealthScreen: the Tăng trưởng card", () => {
     expect(card).toContain(`>${HEALTH_GROWTH.detail}</span>`);
     expect(card).not.toContain("Cân nặng</span>");
     expect(card).not.toContain("Đo gần nhất");
+  });
+
+  // Spec 2026-12-24 R43: the same card on its tint, with the art icon. The
+  // name stays in ink.
+  it("is a tinted card with an edge and the growth art icon, not glass with a line icon", () => {
+    const page = render({ growth: loaded([measure("2026-11-18", 5500)]) });
+    const from = page.indexOf(TRACK);
+    const card = link(page.slice(from), HEALTH_GROWTH.href);
+    expect(page.slice(page.lastIndexOf("<a ", from), from + TRACK.length)).toBe(
+      '<a class="flex flex-col gap-3.5 rounded-[26px] border border-edge p-4 text-ink bg-bg bg-linear-to-b from-cat-tummy/10',
+    );
+    expect(card).toContain(
+      '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" class="shrink-0">',
+    );
+    expect(card).toContain(artMark("growth"));
+    expect(card).not.toContain(`d="${ICON_PATHS.ruler}"`);
+    expect(card).not.toContain("size-9");
+    expect(card).toContain(
+      '<span class="text-base font-bold">Tăng trưởng</span>',
+    );
+    expect(card).not.toContain("text-cat-tummy");
   });
 
   it("shows the day of the newest measurement and the newest value of each indicator", () => {
@@ -482,7 +542,7 @@ describe("HealthScreen: the Tăng trưởng card", () => {
   const goalCard = (growth: unknown, target: number | null, tables = true) => {
     const page = render({ growth, tables }, "2026-09-14", target);
     // The card itself, not a row of "Cần chú ý" that also opens Tăng trưởng.
-    return link(page.slice(page.indexOf(">Theo dõi<")), HEALTH_GROWTH.href);
+    return link(page.slice(page.indexOf(TRACK)), HEALTH_GROWTH.href);
   };
 
   it("no target: no goal line", () => {
@@ -535,13 +595,13 @@ describe("HealthScreen: the Tăng trưởng card", () => {
 // Spec 2026-11-25 §3.4 and §4 row 1.
 describe("HealthScreen: growth alerts", () => {
   const CHIP = "font-semibold whitespace-nowrap";
-  // The card sits below "Theo dõi"; an alert row above it links to the same page.
+  // The card sits below "Cần chú ý"; an alert row above it links to the same page.
   const growthCard = (page: string) =>
-    link(page.slice(page.indexOf(">Theo dõi<")), HEALTH_GROWTH.href);
+    link(page.slice(page.indexOf(TRACK)), HEALTH_GROWTH.href);
   const growthRow = (page: string) => {
     const attention = page.slice(
       page.indexOf(">Cần chú ý<"),
-      page.indexOf(">Theo dõi<"),
+      page.indexOf(TRACK),
     );
     return attention.includes('href="/tang-truong"')
       ? link(attention, "/tang-truong")
@@ -689,40 +749,113 @@ describe("HealthScreen: growth alerts", () => {
   });
 });
 
-describe("HealthScreen: the Tiêm chủng and Phát triển cards", () => {
-  it("are short cards in a two-column grid", () => {
-    const page = render();
-    expect(page).toContain("grid grid-cols-2 gap-2.5");
-    expect(page.match(/min-h-28/g)).toHaveLength(2);
-    expect(page).not.toContain("min-h-32");
+// Spec 2026-12-24 R44–R47, R109.
+describe("HealthScreen: the four tiles", () => {
+  const VALUE = '<span class="text-[28px] leading-8 font-bold tabular-nums">';
+  const UNIT = '<span class="ml-1 text-[15px] font-semibold text-muted">';
+  // The tile itself, not a row of "Cần chú ý" that opens the same page.
+  const tile = (page: string, href: string) =>
+    link(page.slice(page.indexOf(TRACK)), href);
+  const note = (text: string, warn = false) =>
+    `<span class="${LINE} ${warn ? "font-semibold text-warn" : "text-muted"}">${text}</span>`;
+  const group2 = MILESTONE_CONTENT.groups.find((g) => g.months === 2)!;
+
+  it.each([
+    ["loading", LOADING],
+    ["offline", OFFLINE],
+    ["after an error", FAILED],
+  ])("%s: three tiles show a dash, no unit and their description", (_, q) => {
+    const page = render({ doses: q, marks: q, photos: q });
+    for (const [item, text] of [
+      [VACCINE, "Mũi tiếp theo và lịch đã tiêm"],
+      [MILESTONES, "Các mốc theo tháng tuổi"],
+      [MEMORIES, "Ảnh và kỷ niệm của bé"],
+    ] as const) {
+      const html = tile(page, item.href);
+      expect(html, item.label).toContain(`${VALUE}—</span>`);
+      expect(html, item.label).toContain(note(text));
+    }
   });
 
-  it("Tiêm chủng overdue: Quá hạn and the dose name in warn", () => {
-    const card = link(
-      render({ doses: loaded([]) }).split(">Theo dõi<")[1],
-      VACCINE.href,
-    );
-    expect(card).toContain(
-      `<span class="${LINE} font-semibold text-warn">Quá hạn: Lao (BCG)</span>`,
-    );
+  it("Tiêm chủng overdue: given over counted doses, Quá hạn and the dose name in warn", () => {
+    const html = tile(render({ doses: loaded([]) }), VACCINE.href);
+    expect(html).toContain(`${VALUE}0/4${UNIT}mũi</span></span>`);
+    expect(html).toContain(note("Quá hạn: Lao (BCG)", true));
   });
 
   it("Tiêm chủng not overdue: the due day first, then the dose name", () => {
-    const page = render({
-      doses: loaded([done("bcg"), done("hexa"), done("pcv")]),
-    });
-    expect(link(page, VACCINE.href)).toContain(
-      `<span class="${LINE} text-muted">14/06 · Sởi mũi 1</span>`,
+    const html = tile(
+      render({ doses: loaded([done("bcg"), done("hexa"), done("pcv")]) }),
+      VACCINE.href,
     );
+    expect(html).toContain(`${VALUE}3/4${UNIT}mũi</span></span>`);
+    expect(html).toContain(note("14/06 · Sởi mũi 1"));
   });
 
-  it("Phát triển and Thống kê keep their descriptions", () => {
-    const page = render({ doses: loaded([]) });
-    expect(link(page, MILESTONES.href)).toContain(
-      `>${MILESTONES.detail}</span>`,
+  it("Tiêm chủng with every dose given: the description again", () => {
+    const html = tile(
+      render({
+        doses: loaded([done("bcg"), done("hexa"), done("pcv"), done("mmr")]),
+      }),
+      VACCINE.href,
     );
-    expect(link(page, HEALTH_STATS.href)).toContain(
-      `>${HEALTH_STATS.detail}</span>`,
+    expect(html).toContain(`${VALUE}4/4${UNIT}mũi</span></span>`);
+    expect(html).toContain(note("Mũi tiếp theo và lịch đã tiêm"));
+  });
+
+  it("Tiêm chủng with no series chosen: the group's dose is not counted", () => {
+    const html = tile(
+      render({ doses: loaded([done("bcg")]), choices: {} }),
+      VACCINE.href,
     );
+    expect(html).toContain(`${VALUE}1/3${UNIT}mũi</span></span>`);
+  });
+
+  it("Mốc phát triển: the marks of the baby's month group", () => {
+    const total = group2.items.length;
+    const none = tile(render({ marks: loaded([]) }), MILESTONES.href);
+    expect(none).toContain(`${VALUE}0/${total}</span>`);
+    expect(none).toContain(note("Mốc 2 tháng"));
+    const one = tile(
+      render({
+        marks: loaded([{ milestone_code: group2.items[0].code }]),
+      }),
+      MILESTONES.href,
+    );
+    expect(one).toContain(`${VALUE}1/${total}</span>`);
+  });
+
+  it("Mốc phát triển for a baby younger than the first group: a dash", () => {
+    const html = tile(
+      render({ marks: loaded([]) }, "2026-10-26"),
+      MILESTONES.href,
+    );
+    expect(html).toContain(`${VALUE}—</span>`);
+    expect(html).toContain(note("Các mốc theo tháng tuổi"));
+  });
+
+  it("Sổ kỷ niệm: the number of photos and the newest day, or an invitation", () => {
+    const empty = tile(render({ photos: loaded([]) }), MEMORIES.href);
+    expect(empty).toContain(`${VALUE}0</span>`);
+    expect(empty).toContain(note("Chạm để thêm"));
+    const two = tile(
+      render({
+        photos: loaded([
+          { taken_on: "2026-11-18" },
+          { taken_on: "2026-11-02" },
+        ]),
+      }),
+      MEMORIES.href,
+    );
+    expect(two).toContain(`${VALUE}2</span>`);
+    expect(two).toContain(note("Mới nhất 18/11"));
+  });
+
+  it("Thống kê: fixed words, whatever has loaded", () => {
+    for (const page of [render(), render({ logs: loaded([]) })]) {
+      const html = tile(page, STATS.href);
+      expect(html).toContain(`${VALUE}14${UNIT}ngày</span></span>`);
+      expect(html).toContain(note("Ngủ, bú, tã"));
+    }
   });
 });
