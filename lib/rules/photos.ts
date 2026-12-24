@@ -56,42 +56,6 @@ export function usage(totalBytes: number): Usage {
   return { level: "ok", percent, text };
 }
 
-// Whole months of age on a given day (VN dates), never below 0.
-export function ageMonthsOn(dob: string, day: string): number {
-  const [y1, m1, d1] = dob.split("-").map(Number);
-  const [y2, m2, d2] = day.split("-").map(Number);
-  let months = (y2 - y1) * 12 + (m2 - m1);
-  if (d2 < d1) months -= 1;
-  return Math.max(0, months);
-}
-
-export function monthLabel(months: number): string {
-  if (months === 0) return "Dưới 1 tháng tuổi";
-  return `${months} tháng tuổi`;
-}
-
-// Spec §6.14: grid grouped by month of age, newest first.
-export function groupByAgeMonth<
-  T extends { taken_on: string; created_at: string },
->(photos: T[], dob: string): { months: number; label: string; photos: T[] }[] {
-  const groups = new Map<number, T[]>();
-  for (const photo of photos) {
-    const months = ageMonthsOn(dob, photo.taken_on);
-    groups.set(months, [...(groups.get(months) ?? []), photo]);
-  }
-  return [...groups.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([months, list]) => ({
-      months,
-      label: monthLabel(months),
-      photos: list.sort(
-        (a, b) =>
-          b.taken_on.localeCompare(a.taken_on) ||
-          b.created_at.localeCompare(a.created_at),
-      ),
-    }));
-}
-
 // Spec 2026-12-24 R65: the line under a memory's name, its day and the baby's
 // age on that day. The day becomes a moment the way GrowthScreen does it.
 export function memoryLine(dob: string, takenOn: string): string {
