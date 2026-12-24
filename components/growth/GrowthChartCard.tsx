@@ -1,17 +1,25 @@
 import type { ReactNode } from "react";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
+import { valueParts } from "@/lib/rules/growthView";
 import { cx } from "@/lib/ui/cx";
 
 // Spec 2026-11-25 §5.4: the title, legend and source line around the chart.
-// The chart itself is loaded lazily and passed in as children.
+// The chart itself is loaded lazily and passed in as children. Spec
+// 2026-12-24 R81: the head is the growth art icon, the title, and under it
+// the newest value of the indicator in large digits.
 export function GrowthChartCard({
   title,
+  value = null,
   babyName,
   alertTone,
   shifted,
   children,
 }: {
   title: string;
+  // The newest measurement of the indicator shown, e.g. "6,1 kg"; null when
+  // the indicator has no summary, and then there is no line for it.
+  value?: string | null;
   babyName: string;
   // The colour of the newest point when its indicator has an alert.
   alertTone: "warn" | "danger" | null;
@@ -19,9 +27,25 @@ export function GrowthChartCard({
   shifted: boolean;
   children: ReactNode;
 }) {
+  const parts = value === null ? null : valueParts(value);
   return (
     <Glass className="flex flex-col gap-2.5 p-3">
-      <h2 className="px-1 text-[15px] font-semibold text-ink">{title}</h2>
+      <div className="flex items-center gap-3 px-1">
+        <ArtIcon name="growth" size={44} className="shrink-0" />
+        <div className="flex min-w-0 flex-col">
+          <h2 className="text-[15px] font-semibold text-muted">{title}</h2>
+          {parts && (
+            <p className="text-[28px] leading-8 font-bold text-ink tabular-nums">
+              {parts.number}
+              {parts.unit && (
+                <span className="ml-1 text-[15px] font-semibold text-muted">
+                  {parts.unit}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
       {children}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">

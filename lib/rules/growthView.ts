@@ -25,6 +25,15 @@ import {
 import { formatGrowthValue, INDICATORS, indicatorValue } from "./growthForm";
 import { formatAgeVi } from "./time";
 
+// Spec 2026-12-24 R81: "6,1 kg" drawn as a large number and a small unit.
+// The two part at the last space of the text.
+export function valueParts(value: string): { number: string; unit: string } {
+  const at = value.lastIndexOf(" ");
+  return at < 0
+    ? { number: value, unit: "" }
+    : { number: value.slice(0, at), unit: value.slice(at + 1) };
+}
+
 // Spec 2026-11-25 §5.3: one block of the verdict card.
 export type IndicatorSummary = {
   indicator: WhoIndicator;

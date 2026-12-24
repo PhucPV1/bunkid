@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { IconButton } from "@/components/ui/IconButton";
+import { AddPill } from "@/components/ui/AddPill";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Popup } from "@/components/ui/Popup";
 import { Segmented } from "@/components/ui/Segmented";
@@ -110,9 +110,9 @@ export function GrowthScreen({
         title="Tăng trưởng"
         back={{ href: "/suc-khoe", label: "Lớn lên" }}
         action={
-          <IconButton
-            label="Thêm lần đo"
-            icon="plus"
+          <AddPill
+            label="Thêm"
+            aria-label="Thêm lần đo"
             onClick={() => setSheet({ row: null })}
           />
         }
@@ -160,6 +160,10 @@ export function GrowthScreen({
           />
           <GrowthChartCard
             title={chart.title}
+            value={
+              summaries.find((item) => item.indicator === indicator)?.value ??
+              null
+            }
             babyName={baby.name}
             alertTone={chart.alertTone}
             shifted={chart.shifted}
