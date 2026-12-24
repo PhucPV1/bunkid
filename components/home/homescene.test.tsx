@@ -4,7 +4,9 @@ import { findElements } from "@/components/ui/testTree";
 import { HomeScene, HomeSceneView } from "./HomeScene";
 
 const SRC = "/art/scenes/sleep-toi-light.svg";
-const FADE = "linear-gradient(to bottom, black 82%, transparent 100%)";
+// Spec 2026-12-24 (lần 2) R21: the scene is 390 by 244 and its bottom quarter
+// fades out; the status card starts where the fade starts.
+const FADE = "linear-gradient(to bottom, black 75%, transparent 100%)";
 
 // Spec 2026-12-24 R17, R18, R100, R107, R108.
 describe("HomeSceneView", () => {
@@ -16,7 +18,7 @@ describe("HomeSceneView", () => {
     expect(html).toContain('<div data-scene="true" aria-hidden="true" class="');
     const block =
       /<div data-scene="true"[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
-    expect(block).toContain("aspect-[390/340]");
+    expect(block).toContain("aspect-[390/244]");
     expect(block).toContain("-mx-4");
     expect(block).toContain("-mt-[calc(env(safe-area-inset-top)+16px)]");
     expect(block).toContain("print:hidden");
@@ -33,9 +35,11 @@ describe("HomeSceneView", () => {
     expect(html).toContain(`src="${SRC}"`);
     expect(html).toContain('alt=""');
     expect(html).toContain('width="390"');
-    expect(html).toContain('height="340"');
-    expect(html).toContain(`-webkit-mask-image:${FADE}`);
-    expect(html).toContain(`mask-image:${FADE}`);
+    expect(html).toContain('height="244"');
+    expect(html).not.toContain("340");
+    // Both spellings (spec §3.2): the prefixed one for iOS 16.3, then the
+    // plain one.
+    expect(html).toContain(`-webkit-mask-image:${FADE};mask-image:${FADE}`);
     expect(html).toContain("animate-[kb-fade-in_200ms_ease-out]");
   });
 
@@ -43,7 +47,7 @@ describe("HomeSceneView", () => {
     const html = renderToStaticMarkup(
       <HomeSceneView src={null} onError={() => {}} />,
     );
-    expect(html).toContain("aspect-[390/340]");
+    expect(html).toContain("aspect-[390/244]");
     expect(html).not.toContain("<img");
   });
 
@@ -73,7 +77,7 @@ describe("HomeScene", () => {
     const html = renderToStaticMarkup(
       <HomeScene pose="awake" period="trua" show={false} />,
     );
-    expect(html).toContain("aspect-[390/340]");
+    expect(html).toContain("aspect-[390/244]");
     expect(html).not.toContain("<img");
   });
 });

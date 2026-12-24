@@ -341,9 +341,10 @@ describe("HomeScreen with logs", () => {
       '<main class="relative mx-auto flex max-w-md flex-col p-4">',
     );
     // On paper the scene is hidden, so the column and the header drop the
-    // offsets that lay them over it (spec R108).
+    // offsets that lay them over it (spec R108). Spec lần 2 R22: the column
+    // starts at 75% of the scene's height, 0.25 × 244/390 of its width.
     expect(html).toContain(
-      '<div class="relative -mt-[calc((100%+32px)*0.157)] flex flex-col gap-3.5 print:mt-0">',
+      '<div class="relative -mt-[calc((100%+32px)*0.156)] flex flex-col gap-3.5 print:mt-0">',
     );
     expect(html).toContain(
       '<div class="absolute inset-x-4 top-4 z-10 print:static">',
