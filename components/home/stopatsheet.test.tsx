@@ -9,11 +9,10 @@ import {
 import type { StepSide } from "@/components/quick/StepRow";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { findElements } from "@/components/ui/testTree";
+import { artMark, findElements } from "@/components/ui/testTree";
 import { ToastProvider } from "@/components/ui/Toast";
 import type { StopAnswer } from "@/lib/rules/stopTime";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
-import { ICON_PATHS } from "@/lib/ui/icons";
 import { STOPPED_ELSEWHERE, StopAtSheet, StopAtSheetView } from "./StopAtSheet";
 
 const data = vi.hoisted(() => ({
@@ -110,7 +109,7 @@ describe("StopAtSheetView", () => {
     const markup = html();
     expect(markup).toContain(">Quên dừng?</h2>");
     expect(markup).toContain("bg-cat-feed/15 text-cat-feed");
-    expect(markup).toContain(`d="${ICON_PATHS.heart}"`);
+    expect(markup).toContain(artMark("feed"));
     const at = [
       ">Bú trái, bắt đầu lúc 14:02</p>",
       ">Bú được bao lâu?</span>",

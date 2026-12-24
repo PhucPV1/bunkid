@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { artMark } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
-import { ICON_PATHS } from "@/lib/ui/icons";
 import { LogEditSheet } from "./LogEditSheet";
 
 const diaper = {
@@ -109,7 +109,7 @@ describe("LogEditSheet", () => {
     const html = render({ log: diaper });
     expect(html).toContain(">Bản ghi</h2>");
     expect(html).toContain("bg-cat-diaper/15 text-cat-diaper");
-    expect(html).toContain(`d="${ICON_PATHS.drop}"`);
+    expect(html).toContain(artMark("diaper"));
     expect(html).toContain("11:00 · Tã ướt · Mẹ");
     expect(html.match(/role="switch"/g)).toHaveLength(2);
     expect(html).toContain(">Thời điểm</span>");
@@ -140,7 +140,7 @@ describe("LogEditSheet", () => {
     } as LogRow;
     const html = render({ log: symptom, ageDays: 76 });
     expect(html).toContain("bg-cat-med/15 text-cat-med");
-    expect(html).toContain(`d="${ICON_PATHS.pulse}"`);
+    expect(html).toContain(artMark("symptom"));
     expect(html).toContain("11:00 · Triệu chứng: Sổ mũi, Ho · Ho về đêm · Mẹ");
     expect(html).toMatch(/aria-pressed="true"[^>]*>✓ Sổ mũi<\/button>/);
     expect(html).toMatch(/aria-pressed="true"[^>]*>✓ Ho<\/button>/);
@@ -175,7 +175,7 @@ describe("LogEditSheet", () => {
       } as LogRow,
     });
     expect(html).toContain("11:00 · Ghi chú · Bé cười nhiều · Mẹ");
-    expect(html).toContain(`d="${ICON_PATHS.doc}"`);
+    expect(html).toContain(artMark("note"));
     expect(html).toContain(">Nội dung</span>");
     expect(html).toContain(">Bé cười nhiều</textarea>");
     expect(html.match(/<textarea/g)).toHaveLength(1);

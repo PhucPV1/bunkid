@@ -1,7 +1,7 @@
 import { type ComponentProps, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { findElements, hostElements } from "@/components/ui/testTree";
+import { artMark, findElements, hostElements } from "@/components/ui/testTree";
 import { symptomDay, type SymptomLog } from "@/lib/rules/symptomDay";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { DayStrip, SymptomDaySheetView } from "./SymptomDaySheet";
@@ -151,6 +151,7 @@ describe("SymptomDaySheetView", () => {
     const html = render();
     expect(html).toContain(">Triệu chứng</h2>");
     expect(html).toContain("bg-cat-med/15 text-cat-med");
+    expect(html).toContain(artMark("symptom"));
     expect(html).toContain(">Bấm những gì bé có trong ngày.</p>");
     expect(html).toContain(">Hay gặp</span>");
     expect(html).toContain(">Ghi chú (không bắt buộc)</span>");

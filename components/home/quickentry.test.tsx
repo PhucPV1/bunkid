@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { artMark } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
-import { ICON_PATHS } from "@/lib/ui/icons";
 import { QuickEntrySheet } from "./QuickEntrySheet";
 
 const bottle = {
@@ -36,7 +36,7 @@ describe("QuickEntrySheet", () => {
     expect(html).toContain("<dialog");
     expect(html).toContain(">Bú bình</h2>");
     expect(html).toContain("bg-cat-bottle/15 text-cat-bottle");
-    expect(html).toContain(`d="${ICON_PATHS.bottle}"`);
+    expect(html).toContain(artMark("bottle"));
     expect(html).toContain(">120 ml</button>");
     expect(html).toContain(">Lúc nào?</span>");
     expect(html).toMatch(/aria-pressed="true"[^>]*>Bây giờ<\/button>/);
@@ -81,7 +81,7 @@ describe("QuickEntrySheet", () => {
     const html = render({ type: "solids", recentLogs: [chao] });
     expect(html).toContain(">Ăn dặm</h2>");
     expect(html).toContain("bg-cat-bottle/15 text-cat-bottle");
-    expect(html).toContain(`d="${ICON_PATHS.bowl}"`);
+    expect(html).toContain(artMark("solids"));
     expect(html).toContain(">Cháo bí đỏ</button>");
     expect(html.indexOf(">Phản ứng (nếu có)</span>")).toBeLessThan(
       html.indexOf(">Lúc nào?</span>"),
@@ -100,19 +100,19 @@ describe("QuickEntrySheet", () => {
     const water = render({ type: "water" });
     expect(water).toContain(">Uống nước</h2>");
     expect(water).toContain("bg-cat-pump/15 text-cat-pump");
-    expect(water).toContain(`d="${ICON_PATHS.glass}"`);
+    expect(water).toContain(artMark("water"));
     expect(water).toContain('aria-label="Thêm 10 ml"');
     const bath = render({ type: "bath" });
     expect(bath).toContain(">Tắm</h2>");
     expect(bath).toContain("bg-cat-bath/15 text-cat-bath");
-    expect(bath).toContain(`d="${ICON_PATHS.bath}"`);
+    expect(bath).toContain(artMark("bath"));
     expect(bath).not.toContain("<input");
     expect(bath).not.toContain("<textarea");
     expect(bath).toContain(">Lúc nào?</span>");
     const note = render({ type: "note" });
     expect(note).toContain(">Ghi chú</h2>");
     expect(note).toContain("bg-cat-tummy/15 text-cat-tummy");
-    expect(note).toContain(`d="${ICON_PATHS.doc}"`);
+    expect(note).toContain(artMark("note"));
     expect(note).toMatch(/<textarea[^>]*maxLength="500"/);
   });
 

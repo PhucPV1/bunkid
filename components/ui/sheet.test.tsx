@@ -3,10 +3,59 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { DiscardConfirm, markAutofocus, Sheet } from "./Sheet";
+import { artMark } from "./testTree";
 
 const noop = () => {};
 
 describe("Sheet", () => {
+  // Spec 2026-12-24 R15.
+  it("draws an art icon in the chip when given one, in place of the line icon", () => {
+    const chipOf = (html: string) =>
+      /<span class="flex size-9 [^"]*">.*?<\/span>/.exec(html)?.[0] ?? "";
+    const withArt = chipOf(
+      renderToStaticMarkup(
+        <Sheet
+          open
+          title="Thay tã"
+          icon="drop"
+          art="diaper"
+          iconColor="cat-diaper"
+          onClose={noop}
+        >
+          <p>Thân</p>
+        </Sheet>,
+      ),
+    );
+    expect(withArt).toContain("rounded-full bg-cat-diaper/15 text-cat-diaper");
+    expect(withArt).toContain(artMark("diaper"));
+    expect(withArt).toContain('width="24" height="24"');
+    expect(withArt).not.toContain(`d="${ICON_PATHS.drop}"`);
+    const artOnly = chipOf(
+      renderToStaticMarkup(
+        <Sheet
+          open
+          title="Ngủ"
+          art="sleep"
+          iconColor="cat-sleep"
+          onClose={noop}
+        >
+          <p>Thân</p>
+        </Sheet>,
+      ),
+    );
+    expect(artOnly).toContain(artMark("sleep"));
+    // Without a colour there is no chip, as before.
+    expect(
+      chipOf(
+        renderToStaticMarkup(
+          <Sheet open title="Ngủ" art="sleep" onClose={noop}>
+            <p>Thân</p>
+          </Sheet>,
+        ),
+      ),
+    ).toBe("");
+  });
+
   it("is a dialog labelled by its title, with handle, close button, body and footer", () => {
     const html = renderToStaticMarkup(
       <Sheet

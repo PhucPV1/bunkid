@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { StepRow, type StepSide } from "@/components/quick/StepRow";
 import { Button } from "@/components/ui/Button";
-import { findElements } from "@/components/ui/testTree";
+import { artMark, findElements } from "@/components/ui/testTree";
 import {
   initialLateState,
   lateReducer,
@@ -69,7 +69,7 @@ describe("LateEntrySheetView: a finished breast feed", () => {
   it("opens with the suggested side, the usual length and 'just now'", () => {
     const markup = html();
     expect(markup).toContain(">Ghi sau</h2>");
-    expect(markup).toContain(`d="${ICON_PATHS.heart}"`);
+    expect(markup).toContain(artMark("feed"));
     expect(pressed(markup)).toEqual([
       "Bú mẹ",
       "Bú xong rồi",
@@ -353,7 +353,7 @@ describe("LateEntrySheetView: Khác", () => {
 describe("LateEntrySheetView: sleep", () => {
   it("has no side, its own chips, and waits for a duration", () => {
     const markup = html({ state: sleepState });
-    expect(markup).toContain(`d="${ICON_PATHS.moon}"`);
+    expect(markup).toContain(artMark("sleep"));
     expect(markup).toContain("bg-cat-sleep/15");
     expect(markup).not.toContain("Bên nào?");
     expect(markup).not.toContain("thường bú");

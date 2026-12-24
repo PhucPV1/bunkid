@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ICON_PATHS } from "@/lib/ui/icons";
+import { artMark } from "@/components/ui/testTree";
 import { PumpSheet } from "./PumpSheet";
 
 describe("PumpSheet", () => {
@@ -14,7 +14,7 @@ describe("PumpSheet", () => {
     expect(html).toContain("<dialog");
     expect(html).toContain(">Đã hút được bao nhiêu?</h2>");
     expect(html).toContain("bg-cat-pump/15 text-cat-pump");
-    expect(html).toContain(`d="${ICON_PATHS.cup}"`);
+    expect(html).toContain(artMark("pump"));
     expect(html).toContain(">Bên trái (ml)</span>");
     expect(html).toContain(">Bên phải (ml)</span>");
     expect(html.match(/inputMode="numeric"/g)).toHaveLength(2);
