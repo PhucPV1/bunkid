@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"photos": {
                   Row: {
-                    "baby_id": string,"caption": string | null,"created_at": string,"created_by": string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"visit_id": string | null
+                    "baby_id": string,"caption": string | null,"created_at": string,"created_by": string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"title": string | null,"visit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "baby_id": string,"caption"?: string | null,"created_at"?: string,"created_by"?: string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"visit_id"?: string | null
+                    "baby_id": string,"caption"?: string | null,"created_at"?: string,"created_by"?: string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"title"?: string | null,"visit_id"?: string | null
                   }
                   Update: {
-                    "baby_id"?: string,"caption"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"size_bytes"?: number,"storage_path"?: string,"taken_on"?: string,"visit_id"?: string | null
+                    "baby_id"?: string,"caption"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"size_bytes"?: number,"storage_path"?: string,"taken_on"?: string,"title"?: string | null,"visit_id"?: string | null
                   }
                   Relationships: [
                     {
