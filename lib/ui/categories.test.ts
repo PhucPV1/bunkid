@@ -5,6 +5,7 @@ import {
   ART_FOR_LOG,
   CATEGORIES,
   CATEGORY_CHIP,
+  CATEGORY_RING,
   CATEGORY_RUNNING,
   CATEGORY_SOLID,
   CATEGORY_TEXT,
@@ -89,6 +90,14 @@ describe("category class maps", () => {
   it("CATEGORY_CHIP tints every category with its own colour", () => {
     expect(CATEGORY_CHIP["cat-feed"]).toBe("bg-cat-feed/15 text-cat-feed");
     expect(Object.keys(CATEGORY_CHIP)).toHaveLength(9);
+  });
+
+  // Spec 2026-12-24 R9: the mark of a running timer on an art-icon tile.
+  it("CATEGORY_RING rings every category in its colour, without a fill", () => {
+    expect(CATEGORY_RING["cat-sleep"]).toBe("ring-[3px] ring-cat-sleep/45");
+    expect(Object.keys(CATEGORY_RING)).toHaveLength(9);
+    for (const classes of Object.values(CATEGORY_RING))
+      expect(classes).not.toContain("bg-");
   });
 
   it("CATEGORY_RUNNING fills every category with its colour inside a halo", () => {

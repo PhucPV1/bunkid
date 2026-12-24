@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ART_ICON_MARKUP } from "@/lib/art/iconMarkup";
+import { ART_ICON_MARKUP, ART_ICON_NAMES } from "@/lib/art/iconMarkup";
 import { ArtIcon, ArtIconView } from "./ArtIcon";
+import { artMark } from "./testTree";
 
 // Spec 2026-12-24 R5.
 describe("ArtIcon", () => {
@@ -39,6 +40,18 @@ describe("ArtIcon", () => {
           <ArtIconView name="sleep" size={36} family={family} id="x" />,
         ),
       ).toContain(light);
+  });
+
+  // The other component tests find an icon by this mark.
+  it("artMark tells the 21 icons apart and is in the drawn icon", () => {
+    const marks = ART_ICON_NAMES.map(artMark);
+    expect(new Set(marks).size).toBe(21);
+    for (const mark of marks) expect(mark.length).toBeGreaterThan(20);
+    for (const name of ART_ICON_NAMES)
+      expect(
+        renderToStaticMarkup(<ArtIcon name={name} size={24} />),
+        name,
+      ).toContain(artMark(name));
   });
 
   it("draws the night markup for Ban đêm", () => {
