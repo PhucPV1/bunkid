@@ -98,22 +98,29 @@ export function usePhotoActions(babyId: string, familyId: string) {
         file: File;
         takenOn: string;
         caption: string | null;
+        title?: string | null;
       }) => uploadPhoto({ babyId, familyId, ...input }),
       onSettled,
     }),
+    // Spec 2026-12-24 R67: the list is fresh before the caller hears of it.
+    edit: useMutation({ mutationFn: updatePhotoText, onSettled }),
     remove: useMutation({ mutationFn: deletePhoto, onSettled }),
   };
 }
 
 // Compress, store the object, then its row; a row that is refused takes the
 // object away again. `visitId` is the doctor's visit a prescription belongs
-// to (spec 2026-11-26 §8.2); a photo of the Photos page has none.
+// to (spec 2026-11-26 §8.2); a photo of the Photos page has none. `title` is
+// the name of a memory (spec 2026-12-24 R64); a visit's photo has none. The
+// column is only sent with a name, so a photo without one is stored the same
+// way as before the column existed.
 export async function uploadPhoto(input: {
   babyId: string;
   familyId: string;
   file: File;
   takenOn: string;
   caption: string | null;
+  title?: string | null;
   visitId?: string | null;
 }): Promise<void> {
   const blob = await compressPhoto(input.file);
@@ -135,12 +142,29 @@ export async function uploadPhoto(input: {
       caption: input.caption,
       size_bytes: blob.size,
       visit_id: input.visitId ?? null,
+      ...(input.title ? { title: input.title } : {}),
     });
   if (error) {
     // No row means nobody can see or delete the object: remove it again.
     await storage.remove([path]);
     throw error;
   }
+}
+
+// Spec 2026-12-24 R67: the name and the note of a photo. A refusal by the
+// row-level policy raises no error: it updates no row.
+export async function updatePhotoText(input: {
+  id: string;
+  title: string | null;
+  caption: string | null;
+}): Promise<void> {
+  const { data, error } = await supabase()
+    .from("photos")
+    .update({ title: input.title, caption: input.caption })
+    .eq("id", input.id)
+    .select("id");
+  if (error) throw error;
+  if (data.length === 0) throw new PermissionDeniedError();
 }
 
 // Spec §5.2: delete the Storage object first, then the row.
