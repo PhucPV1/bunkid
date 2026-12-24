@@ -20,6 +20,7 @@ import {
   suggestConditions,
   toggled,
   triageAnswerCount,
+  triageLocked,
   visibleSymptoms,
 } from "@/lib/rules/symptoms";
 import { ageDays, formatAgeVi } from "@/lib/rules/time";
@@ -33,7 +34,8 @@ import {
   type TriageResult as Result,
 } from "@/lib/rules/triage";
 import type { Baby } from "@/lib/supabase/rows";
-import { ResultBar } from "./ResultBar";
+import { cx } from "@/lib/ui/cx";
+import { RedCallBar, ResultBar } from "./ResultBar";
 import { SymptomChips } from "./SymptomChips";
 import { TriageResult } from "./TriageResult";
 
@@ -58,7 +60,9 @@ export function TriageScreen({ baby }: { baby: Baby }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Spec 2026-11-19 §6: the result bar takes the tab bar's place until there
   // is a result; leaving the page shows the tab bar again.
-  useHideChrome(outcome === null);
+  // Spec 2026-12-24 (lần 2) R8: a red result keeps 115 there instead.
+  const red = outcome?.result.level === "red";
+  useHideChrome(outcome === null || red);
   // Step 1 (spec gốc §6.6): prefilled from a temperature logged in the last 6 hours, editable.
   const temperature =
     celsius ?? (logged === null ? "" : String(logged).replace(".", ","));
@@ -73,6 +77,16 @@ export function TriageScreen({ baby }: { baby: Baby }) {
     questions,
     checked,
   });
+  // Spec 2026-12-24 (lần 2) R7: nothing answered, nothing to work out. A fever
+  // chip that a temperature locked on is not an answer the user gave.
+  const given = triageAnswerCount({
+    chips,
+    selected: symptoms,
+    feverLocked: false,
+    questions,
+    checked,
+  });
+  const locked = triageLocked({ answers: given, typed: celsius });
   const wet = wetDiapersInWindow(logs.data ?? [], now);
   const diapersLogged = (logs.data ?? []).some(
     (log) =>
@@ -137,15 +151,21 @@ export function TriageScreen({ baby }: { baby: Baby }) {
 
   // Bottom room for the result bar (Spec 2026-11-19 §6): AuthGate's 120 px
   // plus pb-4 clear its 70 px (56 px buttons, 6 px padding, 1 px border), also
-  // when it sits 44 px above the bottom on a notched phone.
+  // when it sits 44 px above the bottom on a notched phone. Locked, the bar is
+  // 122 px (a second row of 44 px and its 8 px gap) and gets pb-10.
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
+    <main
+      className={cx(
+        "mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2",
+        locked && !outcome ? "pb-10" : "pb-4",
+      )}
+    >
       <PageHeader
         title={TRIAGE.title}
         back={{ href: "/suc-khoe", label: "Lớn lên" }}
       />
       <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
-      {!outcome && <Call115Button label="Gọi cấp cứu 115" />}
+      {(!outcome || red) && <Call115Button label="Gọi cấp cứu 115" />}
       {outcome ? (
         <TriageResult
           result={outcome.result}
@@ -243,9 +263,15 @@ export function TriageScreen({ baby }: { baby: Baby }) {
               </ListGroup>
             );
           })}
-          <ResultBar count={answers} onSubmit={submit} />
+          <ResultBar
+            count={answers}
+            locked={locked}
+            onSubmit={submit}
+            onNone={submit}
+          />
         </>
       )}
+      {red && <RedCallBar />}
     </main>
   );
 }

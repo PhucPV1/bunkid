@@ -75,6 +75,17 @@ export function triageAnswerCount(input: {
   );
 }
 
+// Spec 2026-12-24 (lần 2) R7: nothing has been answered yet, so "Xem kết quả"
+// is locked. A temperature the app filled in from the diary is not an answer;
+// `typed` is what the user typed into the field, null while they have not.
+// `answers` counts what the user picked: not a fever chip a temperature locked on.
+export function triageLocked(input: {
+  answers: number;
+  typed: string | null;
+}): boolean {
+  return input.answers === 0 && (input.typed ?? "").trim() === "";
+}
+
 // A copy of the set with the item added, or removed if it was there.
 export function toggled<T>(set: ReadonlySet<T>, item: T): Set<T> {
   const next = new Set(set);
