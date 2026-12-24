@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Icon } from "@/components/ui/Icon";
 import { useNow } from "@/lib/hooks/useNow";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/lib/nav";
 import { formatClock, formatTabClock, timerLabel } from "@/lib/rules/hero";
 import type { LogRow } from "@/lib/supabase/rows";
-import { CATEGORY_CHIP, CATEGORY_SOLID, categoryOf } from "@/lib/ui/categories";
+import { CATEGORY_CHIP, categoryOf } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 
 // The running timer the Hôm nay tab shows, and how many others are running.
@@ -47,13 +48,10 @@ function TimerTab({
         CATEGORY_CHIP[category.token],
       )}
     >
-      <span
-        className={cx(
-          "flex size-9 shrink-0 items-center justify-center rounded-full",
-          CATEGORY_SOLID[category.token],
-        )}
-      >
-        <Icon name={category.icon} size={18} strokeWidth={2.2} />
+      {/* Spec 2026-12-24 R14: the art icon on a plain circle; the tile
+          around it already carries the category tint. */}
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-glass-solid">
+        <ArtIcon name={category.art} size={24} />
       </span>
       <span className="flex flex-col">
         <span className="text-[17px] leading-5 font-bold whitespace-nowrap text-ink tabular-nums">

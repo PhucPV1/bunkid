@@ -1,7 +1,7 @@
 import { PendingMark } from "@/components/sync/PendingMark";
 import { Button } from "@/components/ui/Button";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
-import { Icon } from "@/components/ui/Icon";
 import { timerLabel } from "@/lib/rules/hero";
 import { formatDuration } from "@/lib/rules/time";
 import type { LogRow } from "@/lib/supabase/rows";
@@ -37,7 +37,7 @@ export function TimerRow({
             CATEGORY_CHIP[category.token],
           )}
         >
-          <Icon name={category.icon} size={17} strokeWidth={2.2} />
+          <ArtIcon name={category.art} size={20} />
         </span>
         <span className="min-w-0 flex-1 text-[15px] text-ink tabular-nums">
           {timerLabel(log)} ·{" "}

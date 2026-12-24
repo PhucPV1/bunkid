@@ -1,4 +1,5 @@
 import { PendingMark } from "@/components/sync/PendingMark";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
 import {
@@ -39,7 +40,7 @@ function logRow(log: LogRow, { now, nameOf, pending, onOpen }: RowProps) {
             CATEGORY_CHIP[category.token],
           )}
         >
-          <Icon name={category.icon} size={18} strokeWidth={2.2} />
+          <ArtIcon name={category.art} size={22} />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">

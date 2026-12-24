@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PendingMark } from "@/components/sync/PendingMark";
+import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
 import { describeLog } from "@/lib/rules/describeLog";
@@ -60,7 +61,7 @@ export function RecentCard({
                         CATEGORY_CHIP[category.token],
                       )}
                     >
-                      <Icon name={category.icon} size={17} strokeWidth={2.2} />
+                      <ArtIcon name={category.art} size={20} />
                     </span>
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
