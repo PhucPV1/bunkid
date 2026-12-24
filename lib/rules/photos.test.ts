@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
+import * as photos from "./photos";
 import {
-  ageMonthsOn,
   defaultTakenOn,
   fitWithin,
-  groupByAgeMonth,
   memoryLabel,
   memoryLine,
   parsePhotoForm,
@@ -47,43 +46,13 @@ describe("usage (spec §6.14)", () => {
   });
 });
 
-describe("months of age", () => {
-  it("counts whole months between dob and the day", () => {
-    expect(ageMonthsOn("2026-09-14", "2026-10-13")).toBe(0);
-    expect(ageMonthsOn("2026-09-14", "2026-10-14")).toBe(1);
-    expect(ageMonthsOn("2026-01-31", "2026-03-01")).toBe(1);
-    expect(ageMonthsOn("2026-09-14", "2026-09-01")).toBe(0);
-  });
-
-  it("groups photos by month of age, newest group and photo first", () => {
-    const p = (
-      id: string,
-      taken_on: string,
-      created_at = "2026-11-14T00:00:00Z",
-    ) => ({
-      id,
-      taken_on,
-      created_at,
-    });
-    const groups = groupByAgeMonth(
-      [
-        p("a", "2026-09-20"),
-        p("b", "2026-11-14"),
-        p("c", "2026-10-20"),
-        p("d", "2026-11-14", "2026-11-14T05:00:00Z"),
-      ],
-      "2026-09-14",
-    );
-    expect(groups.map((g) => [g.label, g.photos.map((x) => x.id)])).toEqual([
-      ["2 tháng tuổi", ["d", "b"]],
-      ["1 tháng tuổi", ["c"]],
-      ["Dưới 1 tháng tuổi", ["a"]],
-    ]);
-  });
-});
-
-// Spec 2026-12-24 R65.
+// Spec 2026-12-24 R65, R69.
 describe("the list of memories", () => {
+  it("is no longer grouped by month of age", () => {
+    for (const name of ["groupByAgeMonth", "monthLabel", "ageMonthsOn"])
+      expect(Object.keys(photos), name).not.toContain(name);
+  });
+
   it("memoryLine is the day in full and the age on that day", () => {
     expect(memoryLine("2026-09-14", "2026-11-14")).toBe("14/11/2026 · 2 tháng");
     expect(memoryLine("2026-09-14", "2026-09-20")).toBe("20/09/2026 · 6 ngày");
