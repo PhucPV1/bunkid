@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cx } from "@/lib/ui/cx";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "md" | "lg";
+export type ButtonSize = "md" | "lg" | "xl";
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent",
@@ -14,6 +14,8 @@ const VARIANT: Record<ButtonVariant, string> = {
 const SIZE: Record<ButtonSize, string> = {
   md: "min-h-11 px-4 text-[15px]",
   lg: "min-h-[50px] px-5 text-base",
+  // Spec 2026-12-24 R24: the main buttons of the home page.
+  xl: "min-h-14 px-5 text-[17px]",
 };
 
 // Also used to style <Link> as a button.
