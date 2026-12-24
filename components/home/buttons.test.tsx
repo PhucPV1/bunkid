@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { findElements } from "@/components/ui/testTree";
+import { artMark, findElements } from "@/components/ui/testTree";
 import type { RunningLog } from "@/lib/rules/timer";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { LateButton } from "./LateButton";
@@ -14,7 +14,7 @@ const leftFeed: RunningLog = {
 };
 
 describe("TimerButtons", () => {
-  it("shows five 58 px round buttons with labels, in spec order", () => {
+  it("shows five 58 px tiles with labels, in spec order", () => {
     const html = renderToStaticMarkup(
       <TimerButtons running={[]} busy={false} onTimer={() => {}} />,
     );
@@ -25,17 +25,37 @@ describe("TimerButtons", () => {
       ...html.matchAll(/text-xs leading-4 font-medium text-ink">([^<]+)</g),
     ].map((m) => m[1]);
     expect(labels).toEqual(["Bú trái", "Bú phải", "Ngủ", "Hút sữa", "Nằm sấp"]);
-    expect(html).toContain(`d="${ICON_PATHS.moon}"`);
     expect(html).not.toContain("Dừng");
   });
 
-  it("fills a running timer with its colour and a halo, and offers to stop it", () => {
+  // Spec 2026-12-24 R9 and R11.
+  it("draws each timer's art icon on its tint, in a tile with 20 px corners", () => {
+    const html = renderToStaticMarkup(
+      <TimerButtons running={[]} busy={false} onTimer={() => {}} />,
+    );
+    expect(html.match(/size-\[58px\][^"]*rounded-\[20px\]/g)).toHaveLength(5);
+    expect(html.match(/width="38" height="38"/g)).toHaveLength(5);
+    expect(html.split(artMark("feed"))).toHaveLength(3);
+    for (const name of ["sleep", "pump", "tummy"] as const)
+      expect(html.split(artMark(name)), name).toHaveLength(2);
+    expect(html).toContain("rounded-[20px] bg-cat-sleep/15 text-cat-sleep");
+    expect(html).toContain("rounded-[20px] bg-cat-pump/15 text-cat-pump");
+    expect(html).not.toContain("glass");
+    expect(html).not.toContain("ring-");
+    expect(html).not.toContain(`d="${ICON_PATHS.moon}"`);
+  });
+
+  it("rings a running timer on its tint, and offers to stop it", () => {
     const html = renderToStaticMarkup(
       <TimerButtons running={[leftFeed]} busy={false} onTimer={() => {}} />,
     );
     expect(html.match(/aria-label="Dừng /g)).toHaveLength(1);
     expect(html).toContain('aria-label="Dừng bú trái"');
-    expect(html).toContain("bg-cat-feed ring-4 ring-cat-feed/30 text-bg");
+    expect(html).toContain(
+      "rounded-[20px] bg-cat-feed/15 text-cat-feed ring-[3px] ring-cat-feed/45",
+    );
+    expect(html.match(/ring-\[3px\]/g)).toHaveLength(1);
+    expect(html).not.toContain("text-bg");
     expect(html).toContain('aria-label="Bú phải"');
   });
 
@@ -82,11 +102,11 @@ describe("QuickLogGrid", () => {
     <QuickLogGrid onInstant={() => {}} onMore={() => {}} />,
   );
 
-  it("is one row of five 58 px round buttons with labels, in spec order", () => {
+  it("is one row of five 58 px tiles with labels, in spec order", () => {
     expect(html).toContain(">Ghi nhanh</h2>");
     expect(html).toContain('<div class="grid grid-cols-5 gap-1">');
     expect(html.match(/<button/g)).toHaveLength(5);
-    expect(html.match(/size-\[58px\]/g)).toHaveLength(5);
+    expect(html.match(/size-\[58px\][^"]*rounded-\[20px\]/g)).toHaveLength(5);
     const labels = [
       ...html.matchAll(/text-xs leading-4 font-medium text-ink">([^<]+)</g),
     ].map((m) => m[1]);
@@ -95,23 +115,27 @@ describe("QuickLogGrid", () => {
     expect(html).not.toContain("min-h-14");
   });
 
-  it("tints the four log circles with their category colour, without glass", () => {
+  // Spec 2026-12-24 R10.
+  it("tints the four log tiles with their category colour and draws their art icons", () => {
     for (const token of ["diaper", "bottle", "med"])
       expect(html).toContain(
-        `rounded-full bg-cat-${token}/15 text-cat-${token}`,
+        `rounded-[20px] bg-cat-${token}/15 text-cat-${token}`,
       );
     // 2026-12-21: Tắm has its own blue, not Thay tã's colour.
     expect(html.match(/bg-cat-diaper\/15 text-cat-diaper/g)).toHaveLength(1);
-    expect(html).toContain("rounded-full bg-cat-bath/15 text-cat-bath");
+    expect(html).toContain("rounded-[20px] bg-cat-bath/15 text-cat-bath");
     expect(html).not.toContain("cat-temp");
+    for (const name of ["diaper", "bottle", "med", "bath"] as const)
+      expect(html.split(artMark(name)), name).toHaveLength(2);
+    expect(html.match(/width="38" height="38"/g)).toHaveLength(4);
     for (const icon of ["drop", "bottle", "pill", "bath"] as const)
-      expect(html).toContain(`d="${ICON_PATHS[icon]}"`);
-    expect(html.match(/stroke-width="2.2"/g)).toHaveLength(4);
+      expect(html).not.toContain(`d="${ICON_PATHS[icon]}"`);
     expect(html).not.toContain("glass");
+    expect(html).not.toContain("rounded-full");
   });
 
-  it("draws Khác as three bold dots on a muted circle", () => {
-    expect(html).toContain("rounded-full bg-muted/15 text-ink");
+  it("draws Khác as three bold dots on a muted tile", () => {
+    expect(html).toContain("rounded-[20px] bg-muted/15 text-ink");
     expect(html).toContain(`d="${ICON_PATHS.more}"`);
     expect(html.match(/stroke-width="3"/g)).toHaveLength(1);
   });
