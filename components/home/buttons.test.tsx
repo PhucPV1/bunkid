@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { artMark, findElements } from "@/components/ui/testTree";
 import type { RunningLog } from "@/lib/rules/timer";
 import { ICON_PATHS } from "@/lib/ui/icons";
-import { LateButton } from "./LateButton";
+import { ForgotLink } from "./LateButton";
 import { QuickLogGrid } from "./QuickLogGrid";
 import { TimerButtons } from "./TimerButtons";
 
@@ -185,59 +185,104 @@ describe("QuickLogGrid", () => {
   });
 });
 
-// Spec 2026-12-13 R31, R32.
-describe("TimerButtons 'Ghi sau' button", () => {
-  it("puts 'Quên bấm? Ghi sau' on the title row when given onLate", () => {
+// Spec 2026-12-24 (lần 2) R25: one text button beside the "Bấm giờ" title.
+// Its words and what it opens are the caller's.
+describe("TimerButtons 'Quên…' text button", () => {
+  const forgot = { label: "Quên dừng?", onClick: () => {} };
+
+  it("puts a 13 px accent text button with a 15 px clock on the title row", () => {
     const html = renderToStaticMarkup(
       <TimerButtons
         running={[]}
         busy={false}
         onTimer={() => {}}
-        onLate={() => {}}
+        forgot={forgot}
       />,
     );
     const row = html.match(
-      /<div class="flex items-center justify-between gap-3"><h2[^>]*>Bấm giờ<\/h2><button type="button" class="([^"]*)"><svg width="16" height="16"[^>]*><path d="([^"]*)"><\/path><\/svg>Quên bấm\? Ghi sau<\/button><\/div>/,
+      /<div class="flex items-center justify-between gap-3"><h2[^>]*>Bấm giờ<\/h2><button type="button" class="([^"]*)"><svg width="15" height="15"[^>]*><path d="([^"]*)"><\/path><\/svg>Quên dừng\?<\/button><\/div>/,
     );
     expect(row).not.toBeNull();
     for (const part of [
-      "min-h-11",
-      "rounded-full",
-      "glass",
-      "px-3.5",
-      "text-sm font-semibold",
+      "text-[13px] leading-[18px] font-semibold",
+      "whitespace-nowrap",
       "text-accent-text",
+      // 18 px in the row, 44 px to press: the hit area reaches 10 px up, as
+      // far as the gap above goes, and 16 px down, where it lies over the
+      // top 8 px of two tiles and wins there (z-10).
+      "relative z-10",
+      "after:absolute after:inset-x-0 after:-top-2.5 after:-bottom-4",
     ])
       expect(row?.[1]).toContain(part);
-    // Measured 2026-12-13: accent text on the accent tint is 4.22:1 on the rose
-    // page and 4.27:1 on peach; on glass it is at least 5.5:1 in every theme.
-    expect(row?.[1]).not.toContain("bg-accent-tint");
+    // No height or margin of its own: the row stays as tall as its title.
+    for (const part of ["min-h-", "-my-", "py-"])
+      expect(row?.[1]).not.toContain(part);
+    // A text button, not the glass pill of the "+" sheet.
+    for (const part of ["glass", "rounded-full", "bg-"])
+      expect(row?.[1]).not.toContain(part);
     expect(row?.[2]).toBe(ICON_PATHS.clock);
     expect(html.match(/<button/g)).toHaveLength(6);
+    expect(html).not.toContain("Ghi sau");
   });
 
-  it("hands onLate to the button, which calls it with no argument", () => {
-    const onLate = vi.fn();
-    const [late] = findElements(
-      TimerButtons({ running: [], busy: false, onTimer: () => {}, onLate }),
-      (el) => el.type === LateButton,
+  it("shows the caller's words: Quên bấm? when no timer is on the card", () => {
+    const html = renderToStaticMarkup(
+      <TimerButtons
+        running={[]}
+        busy={false}
+        onTimer={() => {}}
+        forgot={{ label: "Quên bấm?", onClick: () => {} }}
+      />,
     );
-    expect(late.props.onClick).toBe(onLate);
+    expect(html).toContain("</svg>Quên bấm?</button></div>");
+    expect(html).not.toContain("Quên dừng?");
+  });
+
+  it("hands the button its handler, which is called with no argument", () => {
+    const onClick = vi.fn();
+    const [link] = findElements(
+      TimerButtons({
+        running: [],
+        busy: false,
+        onTimer: () => {},
+        forgot: { label: "Quên dừng?", onClick, disabled: true },
+      }),
+      (el) => el.type === ForgotLink,
+    );
+    expect(link.props.label).toBe("Quên dừng?");
+    expect(link.props.onClick).toBe(onClick);
+    expect(link.props.disabled).toBe(true);
     const [button] = findElements(
-      LateButton({ onClick: onLate }),
+      ForgotLink({ label: "Quên dừng?", onClick }),
       (el) => el.type === "button",
     );
     (button.props.onClick as (event: unknown) => void)({ type: "click" });
-    expect(onLate).toHaveBeenCalledExactlyOnceWith();
+    expect(onClick).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("keeps the plain title without onLate", () => {
+  it("can be disabled, and is then drawn at half strength", () => {
+    const tag = (disabled: boolean) =>
+      /<button[^>]*>(?=<svg width="15")/.exec(
+        renderToStaticMarkup(
+          <ForgotLink
+            label="Quên dừng?"
+            onClick={() => {}}
+            disabled={disabled}
+          />,
+        ),
+      )?.[0] ?? "";
+    expect(tag(true)).toContain('disabled=""');
+    expect(tag(true)).toContain("disabled:opacity-50");
+    expect(tag(false)).not.toContain('disabled=""');
+  });
+
+  it("keeps the plain title without it", () => {
     const html = renderToStaticMarkup(
       <TimerButtons running={[]} busy={false} onTimer={() => {}} />,
     );
     expect(html).toMatch(
       /^<section class="flex flex-col gap-2"><h2 class="[^"]*">Bấm giờ<\/h2><div class="grid grid-cols-5 gap-1">/,
     );
-    expect(html).not.toContain("Ghi sau");
+    expect(html).not.toContain("Quên");
   });
 });

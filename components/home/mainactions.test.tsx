@@ -41,7 +41,6 @@ const props = (state: HeroState<LogRow>, over: Partial<Props> = {}): Props => ({
   busy: false,
   onTimer: () => {},
   onStop: () => {},
-  onForgot: () => {},
   ...over,
 });
 const html = (p: Props) => renderToStaticMarkup(<MainActions {...p} />);
@@ -53,36 +52,35 @@ const labels = (out: string) =>
     (m) => m[1],
   );
 
-// Spec 2026-12-24 R24.
+// Spec 2026-12-24 R24. Spec 2026-12-24 (lần 2) R24: the row is the main
+// buttons alone; "Quên dừng?" and "Quên bấm?" are one text button beside the
+// "Bấm giờ" title (TimerButtons).
 describe("MainActions", () => {
-  it("asleep: one 56 px primary Bé dậy with a sun, then Quên dừng?", () => {
+  it("asleep: one 56 px primary Bé dậy with a sun, and nothing under it", () => {
     const out = html(props(running(sleep)));
-    expect(labels(out)).toEqual(["Bé dậy", "Quên dừng? Chọn số phút"]);
-    const [wake, forgot] = out.match(/<button[^>]*>/g) ?? [];
+    expect(labels(out)).toEqual(["Bé dậy"]);
+    expect(out.startsWith("<button")).toBe(true);
+    const [wake] = out.match(/<button[^>]*>/g) ?? [];
     expect(wake).toContain("min-h-14");
     expect(wake).toContain("text-[17px]");
     expect(wake).toContain("w-full");
     expect(wake).toContain("bg-accent text-on-accent");
-    expect(forgot).toContain("glass");
-    expect(forgot).toContain("min-h-11");
     expect(out).toContain(`d="${ICON_PATHS.sun}"`);
-    expect(out).toContain(`d="${ICON_PATHS.clock}"`);
+    expect(out).not.toContain(`d="${ICON_PATHS.clock}"`);
+    expect(out).not.toContain("Quên dừng");
   });
 
-  it("Bé dậy stops the sleep; Quên dừng? opens the sheet for it", () => {
+  it("Bé dậy stops the sleep", () => {
     const onStop = vi.fn();
-    const onForgot = vi.fn();
-    const [wake, forgot] = buttons(props(running(sleep), { onStop, onForgot }));
+    const [wake] = buttons(props(running(sleep), { onStop }));
     (wake.props.onClick as () => void)();
-    (forgot.props.onClick as () => void)();
     expect(onStop).toHaveBeenCalledWith(sleep);
-    expect(onForgot).toHaveBeenCalledWith(sleep);
   });
 
   it("breast: Đổi bên secondary and Dừng primary, half a row each, both 56 px", () => {
     const out = html(props(running(breast)));
-    expect(labels(out)).toEqual(["Đổi bên", "Dừng", "Quên dừng? Chọn số phút"]);
-    expect(out).toContain('<div class="grid grid-cols-2 gap-2.5">');
+    expect(labels(out)).toEqual(["Đổi bên", "Dừng"]);
+    expect(out.startsWith('<div class="grid grid-cols-2 gap-2.5">')).toBe(true);
     const [swap, stop] = out.match(/<button[^>]*>/g) ?? [];
     expect(swap).toContain("glass");
     expect(stop).toContain("bg-accent text-on-accent");
@@ -102,14 +100,14 @@ describe("MainActions", () => {
   it("another timer: one primary button that names it", () => {
     expect(
       labels(html(props(running(row({ type: "pump", details: {} }))))),
-    ).toEqual(["Dừng hút sữa", "Quên dừng? Chọn số phút"]);
+    ).toEqual(["Dừng hút sữa"]);
     expect(
       labels(html(props(running(row({ type: "tummy", details: {} }))))),
-    ).toEqual(["Dừng nằm sấp", "Quên dừng? Chọn số phút"]);
+    ).toEqual(["Dừng nằm sấp"]);
     // Spec R104: a type from a newer release of the app.
     expect(
       labels(html(props(running(row({ type: "teeth", details: {} }))))),
-    ).toEqual(["Dừng bản ghi", "Quên dừng? Chọn số phút"]);
+    ).toEqual(["Dừng bản ghi"]);
   });
 
   it("awake, or nothing to say: one 56 px primary Bé ngủ with a moon, which starts the sleep timer", () => {
@@ -146,40 +144,24 @@ describe("MainActions", () => {
     }
   });
 
-  // Spec 2026-11-17 §5.3 and 2026-12-13 R33, as on the old hero card.
-  it("labels the suggested side, offers Ghi sau, and says which side was last", () => {
+  // Spec 2026-11-17 §5.3, as on the old hero card. Spec 2026-12-24 (lần 2)
+  // R24: the "Bé bú xong rồi, ghi sau" button is gone; the line stays.
+  it("labels the suggested side and says which side was last, with no Ghi sau button", () => {
     const nextSide: NextSide = {
       suggest: "right",
       last: "left",
       lastAt: "2026-11-14T02:00:00.000Z",
     };
-    const onLate = vi.fn();
-    const out = html(props(OVERDUE, { nextSide, onLate }));
+    const out = html(props(OVERDUE, { nextSide }));
+    expect(labels(out)).toEqual(["Bú trái", "Bú phải"]);
     expect(out.match(/Nên bú/g)).toHaveLength(1);
     expect(out).toMatch(/Bú phải<span[^>]*>Nên bú<\/span>/);
-    expect(out).toContain("Bé bú xong rồi, ghi sau</button>");
-    expect(out).toContain(">Lần trước: trái lúc 09:00</span>");
-    expect(out.indexOf("Bú phải")).toBeLessThan(out.indexOf("ghi sau"));
-    expect(out.indexOf("ghi sau")).toBeLessThan(out.indexOf("Lần trước"));
-    const lateTag =
-      /<button[^>]*>(?:<svg.*?<\/svg>)?Bé bú xong rồi, ghi sau/.exec(
-        out,
-      )?.[0] ?? "";
-    expect(lateTag).toContain("glass");
-    expect(lateTag).toContain("min-h-11");
-    expect(lateTag).toContain("w-full");
-    const late = buttons(props(OVERDUE, { nextSide, onLate }))[2];
-    // The click event is not passed on.
-    (late.props.onClick as (event: unknown) => void)({ type: "click" });
-    expect(onLate).toHaveBeenCalledWith();
-    // It only opens a sheet, so it stays pressable while a timer call runs.
-    expect(html(props(OVERDUE, { nextSide, onLate, busy: true }))).toMatch(
-      /<button(?![^>]*disabled="")[^>]*>(?:<svg.*?<\/svg>)?Bé bú xong rồi/,
+    expect(out).not.toContain("ghi sau");
+    expect(out).toContain(
+      '</div><span class="text-center text-[13px] leading-[18px] text-muted tabular-nums">Lần trước: trái lúc 09:00</span></div>',
     );
-    // Not on the other rows, nor without onLate.
-    expect(html(props(OVERDUE))).not.toContain("ghi sau");
-    expect(html(props(AWAKE, { nextSide, onLate }))).not.toContain("ghi sau");
-    expect(html(props(AWAKE, { nextSide, onLate }))).not.toContain("Nên bú");
+    expect(html(props(AWAKE, { nextSide }))).not.toContain("Nên bú");
+    expect(html(props(AWAKE, { nextSide }))).not.toContain("Lần trước");
   });
 
   it("busy disables every timer button", () => {

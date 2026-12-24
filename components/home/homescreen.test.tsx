@@ -14,6 +14,8 @@ const NOW = vi.hoisted(() => new Date("2026-11-14T05:00:00Z")); // 12:00 giờ V
 const state = vi.hoisted(() => ({
   logs: {} as Record<string, unknown>,
   actionError: null as Error | null,
+  // A timer call is on its way (useQuickActions().busy).
+  busy: false,
   // The handler HomeScreen gave to the "Khác" button.
   onMore: null as ((event?: unknown) => void) | null,
   // The baby's illness episodes (useEpisodes) and the open one's logs.
@@ -27,6 +29,12 @@ const state = vi.hoisted(() => ({
   reminder: null as Record<string, unknown> | null,
   // The "Quên dừng?" handlers it gave to the yellow banners and the timer rows.
   forgot: [] as [string, () => void][],
+  // The text button it put beside the "Bấm giờ" title.
+  link: null as {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+  } | null,
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
@@ -66,7 +74,7 @@ vi.mock("@/lib/hooks/useOutboxEntries", () => ({ useOutboxEntries: () => [] }));
 vi.mock("@/components/actions/QuickActions", () => ({
   useQuickActions: () => ({
     running: [],
-    busy: false,
+    busy: state.busy,
     error: state.actionError,
     pressTimer: () => {},
     stopTimer: () => {},
@@ -106,14 +114,13 @@ vi.mock("./LongTimerBanner", async (importOriginal) => {
     },
   };
 });
-vi.mock("./MainActions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./MainActions")>();
-  type Props = Parameters<typeof actual.MainActions>[0];
+vi.mock("./TimerButtons", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./TimerButtons")>();
+  type Props = Parameters<typeof actual.TimerButtons>[0];
   return {
-    MainActions: (props: Props) => {
-      const log = props.state.kind === "running" ? props.state.log : null;
-      if (log) state.forgot.push(["main", () => props.onForgot(log)]);
-      return actual.MainActions(props);
+    TimerButtons: (props: Props) => {
+      state.link = props.forgot ?? null;
+      return actual.TimerButtons(props);
     },
   };
 });
@@ -216,6 +223,7 @@ function expectInOrder(html: string, marks: string[]) {
 
 beforeEach(() => {
   state.actionError = null;
+  state.busy = false;
   state.onMore = null;
   state.episodes = { data: undefined };
   state.rangeLogs = { data: undefined };
@@ -224,9 +232,11 @@ beforeEach(() => {
   state.card = null;
   state.reminder = null;
   state.forgot = [];
+  state.link = null;
   for (const mock of [
     openActionSheet,
     openInstant,
+    openLate,
     openStopAt,
     startEpisode,
     updateEpisode,
@@ -370,9 +380,10 @@ describe("HomeScreen with logs", () => {
       ">Đang ngủ<",
       ">Cữ bú tiếp<",
       "Bé dậy",
-      "Quên dừng? Chọn số phút",
       "Nằm sấp · 1 giờ 00 phút · Ai đó",
       ">Bấm giờ<",
+      // Spec 2026-12-24 (lần 2) R25: the text button, with its 15 px clock.
+      '<svg width="15" height="15"',
       ">Ghi nhanh<",
       "Có lỗi xảy ra: boom",
       ">24 giờ qua<",
@@ -383,9 +394,11 @@ describe("HomeScreen with logs", () => {
     ]);
   });
 
-  // Spec 2026-12-16 R10, R20–R22 (T10).
-  it("Quên dừng? on the banner, under the main button and on the timer row opens the sheet for that timer", () => {
-    loaded(DAY);
+  // Spec 2026-12-16 R10, R21, R22 (T10). Spec 2026-12-24 (lần 2) R25, R87:
+  // the text button beside "Bấm giờ" is about the timer on the status card;
+  // the other running timer keeps the button on its own row.
+  it("Quên dừng? on the banner, on the timer row and beside Bấm giờ opens the sheet for that timer", () => {
+    const html = loaded(DAY);
     const opened = state.forgot.map(([place, press]) => {
       openStopAt.mockClear();
       press();
@@ -393,9 +406,43 @@ describe("HomeScreen with logs", () => {
     });
     expect(opened).toEqual([
       ["banner", "t1"],
-      ["main", "s1"],
       ["row", "t1"],
     ]);
+    expect(html).toMatch(
+      />Bấm giờ<\/h2><button[^>]*><svg width="15"[^>]*>.*?<\/svg>Quên dừng\?<\/button>/,
+    );
+    expect(state.link?.label).toBe("Quên dừng?");
+    expect(state.link?.disabled).toBe(false);
+    openStopAt.mockClear();
+    state.link?.onClick();
+    expect(openStopAt.mock.calls.map(([log]) => (log as LogRow).id)).toEqual([
+      "s1",
+    ]);
+    expect(openLate).not.toHaveBeenCalled();
+    // MainActions has no "Quên dừng? Chọn số phút" button any more (R24).
+    expect(html).not.toContain("Chọn số phút");
+    // Like the button it replaces, it is locked while a timer call runs.
+    state.busy = true;
+    loaded(DAY);
+    expect(state.link?.disabled).toBe(true);
+  });
+
+  // Spec 2026-12-24 (lần 2) R25: no timer on the card, so it is about a feed
+  // or a sleep that was never timed.
+  it("with no timer on the card the text button reads Quên bấm? and opens Ghi sau", () => {
+    const html = loaded([bottle("f1", "04:00")]);
+    expect(html).toMatch(
+      />Bấm giờ<\/h2><button[^>]*><svg width="15"[^>]*>.*?<\/svg>Quên bấm\?<\/button>/,
+    );
+    expect(html).not.toContain("Quên dừng?");
+    expect(state.link?.label).toBe("Quên bấm?");
+    // It only opens a sheet, so it is never locked.
+    state.busy = true;
+    loaded([bottle("f1", "04:00")]);
+    expect(state.link?.disabled).toBeFalsy();
+    state.link?.onClick();
+    expect(openLate).toHaveBeenCalledExactlyOnceWith();
+    expect(openStopAt).not.toHaveBeenCalled();
   });
 
   // Spec 2026-12-16 R34, R35: the rows of "Gần đây" are buttons; no sheet opens by itself.
@@ -648,17 +695,19 @@ describe("HomeScreen with an open illness episode", () => {
   });
 });
 
-// Spec 2026-12-13 R36.
+// Spec 2026-12-13 R36, as changed by spec 2026-12-24 (lần 2) R24 and R25: one
+// way to "Ghi sau" on the home page, the text button beside "Bấm giờ".
 describe("HomeScreen 'Ghi sau' entries", () => {
-  it("offers it beside Bấm giờ always, and under the feed buttons of an overdue card", () => {
+  it("offers it beside Bấm giờ only, and only while no timer is on the card", () => {
     // Fed four hours ago with a three-hour interval: the card is overdue.
     const overdue = loaded([bottle("f1", "01:00")]);
     expect(overdue).toContain(">Trễ cữ bú<");
-    expect(overdue).toContain("Quên bấm? Ghi sau</button>");
-    expect(overdue).toContain("Bé bú xong rồi, ghi sau</button>");
-    // A sleep timer is running: the card has no feed buttons.
+    expect(overdue).toContain("</svg>Quên bấm?</button>");
+    expect(overdue).not.toContain("Ghi sau");
+    expect(overdue).not.toContain("ghi sau");
+    // A sleep timer is running: the text button is about that timer.
     const running = loaded(DAY);
-    expect(running).toContain("Quên bấm? Ghi sau</button>");
-    expect(running).not.toContain("Bé bú xong rồi, ghi sau");
+    expect(running).not.toContain("Quên bấm?");
+    expect(running).not.toContain("ghi sau");
   });
 });
