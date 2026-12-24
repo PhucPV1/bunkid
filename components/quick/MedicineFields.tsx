@@ -61,7 +61,6 @@ export function MedicineFields({
   names,
   onPick,
   auto,
-  warnings,
 }: {
   values: QuickValues;
   onChange: (next: QuickValues) => void;
@@ -69,7 +68,6 @@ export function MedicineFields({
   onPick: (name: string) => void;
   // Spec 2026-12-24 (lần 2) R3: the name turned the switch on.
   auto: boolean;
-  warnings: string[];
 }) {
   const set = (key: string, next: string | boolean) =>
     onChange({ ...values, [key]: next });
@@ -125,15 +123,6 @@ export function MedicineFields({
       {auto && (
         <p className="px-1 text-[13px] text-muted">Tự bật theo tên thuốc.</p>
       )}
-      {warnings.map((warning) => (
-        <p
-          key={warning}
-          role="status"
-          className="rounded-[16px] bg-warn-soft p-3 text-[15px] text-warn-ink"
-        >
-          {warning}
-        </p>
-      ))}
     </div>
   );
 }

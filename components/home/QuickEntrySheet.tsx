@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { BottleFields } from "@/components/quick/BottleFields";
 import { DiaperFields } from "@/components/quick/DiaperFields";
 import { MedicineFields } from "@/components/quick/MedicineFields";
+import { MedicineWarnings } from "@/components/quick/MedicineWarnings";
 import { NoteFields } from "@/components/quick/NoteFields";
 import { SolidsFields } from "@/components/quick/SolidsFields";
 import { TemperatureFields } from "@/components/quick/TemperatureFields";
@@ -150,7 +151,6 @@ export function QuickEntrySheet({
           showMedicine(pickMedicine({ values, auto }, name, recentLogs))
         }
         auto={auto}
-        warnings={warnings}
       />
     ),
     temperature: <TemperatureFields values={values} onChange={setValues} />,
@@ -179,6 +179,7 @@ export function QuickEntrySheet({
       dirty={dirty}
       footer={
         <div className="flex flex-col gap-2">
+          <MedicineWarnings warnings={warnings} />
           {message && (
             <p role="alert" className="text-[15px] text-danger">
               {message}

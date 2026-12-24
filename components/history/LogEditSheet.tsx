@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { FieldList } from "@/components/quick/FieldList";
+import { MedicineWarnings } from "@/components/quick/MedicineWarnings";
 import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -178,6 +179,7 @@ export function LogEditSheet({
       footer={
         readOnly ? undefined : (
           <div className="flex flex-col gap-2">
+            <MedicineWarnings warnings={warnings} />
             {message && (
               <p role="alert" className="text-[15px] text-danger">
                 {message}
@@ -288,15 +290,6 @@ export function LogEditSheet({
                 />
               </label>
             )}
-            {warnings.map((warning) => (
-              <p
-                key={warning}
-                role="status"
-                className="rounded-[16px] bg-warn-soft p-3 text-[15px] text-warn-ink"
-              >
-                {warning}
-              </p>
-            ))}
           </>
         )}
       </form>
