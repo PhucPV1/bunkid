@@ -87,7 +87,8 @@ describe("ActionChrome", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain(">Ghi lại cho Bun</h2>");
     expect(html).toContain(">Hôm nay</a>");
-    expect(html).not.toContain("đã chạy");
+    // The timer tile's name starts with the tab's name and a comma.
+    expect(html).not.toContain('aria-label="Hôm nay,');
   });
 });
 
@@ -99,7 +100,7 @@ describe("ActionChrome while a page hides the chrome", () => {
     expect(html).not.toContain('aria-label="Điều hướng chính"');
     expect(html).not.toContain('href="/nhat-ky"');
     expect(html).not.toContain('aria-label="Ghi lại"');
-    expect(html).not.toContain("đã chạy");
+    expect(html).not.toContain('aria-label="Hôm nay,');
     expect(html).toContain(">Ghi lại cho Bun</h2>");
   });
 
@@ -116,11 +117,12 @@ describe("ActionChrome with a running timer", () => {
     const html = render(TIMERS);
     const home = homeTab(html);
     expect(home).toContain('href="/"');
+    // Spec 2026-12-24 (lần 2) R14, R15.
     expect(home).toContain(
-      'aria-label="Hôm nay, Ngủ đã chạy 12:34, còn 1 timer khác đang chạy"',
+      'aria-label="Hôm nay, Đang ngủ được 12 phút 34 giây, còn 1 đồng hồ khác đang chạy"',
     );
-    expect(home).toContain(">12:34</span>");
-    expect(home).toContain(">Hôm nay +1</span>");
+    expect(home).toContain(">12p 34s</span>");
+    expect(home).toContain(">Ngủ +1</span>");
     expect(home).not.toContain("aria-current");
   });
 
@@ -136,7 +138,7 @@ describe("ActionChrome with a running timer", () => {
     nav.pathname = "/";
     const html = render(TIMERS);
     expect(html).toContain(">Hôm nay</a>");
-    expect(html).not.toContain("đã chạy");
+    expect(html).not.toContain('aria-label="Hôm nay,');
     expect(html).not.toContain("flex-[2.2]");
     expect(homeTab(html)).toContain("bg-accent-tint text-accent-text");
   });

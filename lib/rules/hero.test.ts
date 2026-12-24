@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { LogLike } from "./describeLog";
 import {
   clockParts,
+  clockSpoken,
   formatClock,
   formatMinutes,
-  formatTabClock,
   heroState,
   longTimerText,
   runningLabel,
@@ -169,24 +169,39 @@ describe("hero text helpers", () => {
     expect(clockParts(-5_000)).toEqual([{ value: "0", unit: "s" }]);
   });
 
-  it("formatClock shows M:SS, then H:MM:SS from one hour", () => {
-    expect(formatClock(0)).toBe("0:00");
-    expect(formatClock(65_000)).toBe("1:05");
-    expect(formatClock(59 * 60_000 + 59_999)).toBe("59:59");
-    expect(formatClock(3_725_000)).toBe("1:02:05");
-    expect(formatClock(-5_000)).toBe("0:00");
+  // Spec 2026-12-24 (lần 2) R10 (T5): unit letters, never a colon.
+  it("formatClock writes seconds, then minutes and seconds, then hours and minutes", () => {
+    // The examples of R10.
+    expect(formatClock(7_000)).toBe("7s");
+    expect(formatClock(307_000)).toBe("5p 07s");
+    expect(formatClock(1_290_000)).toBe("21p 30s");
+    expect(formatClock(3_900_000)).toBe("1g 05p");
+    expect(formatClock(360_000_000)).toBe("100g 00p");
+    expect(formatClock(-5_000)).toBe("0s");
+    // The edges of the three ranges.
+    expect(formatClock(0)).toBe("0s");
+    expect(formatClock(59_999)).toBe("59s");
+    expect(formatClock(60_000)).toBe("1p 00s");
+    expect(formatClock(59 * 60_000 + 59_999)).toBe("59p 59s");
+    expect(formatClock(3_600_000)).toBe("1g 00p");
+    expect(formatClock(3_959_999)).toBe("1g 05p");
+    expect(formatClock(14 * 3_600_000 + 30 * 60_000)).toBe("14g 30p");
   });
 
-  // Spec 2026-11-19 §4: the clock on the tab bar's timer tile.
-  it("formatTabClock shows M:SS, then hours and minutes from one hour", () => {
-    expect(formatTabClock(0)).toBe("0:00");
-    expect(formatTabClock(54 * 60_000 + 38_000)).toBe("54:38");
-    expect(formatTabClock(59 * 60_000 + 59_999)).toBe("59:59");
-    expect(formatTabClock(3_600_000)).toBe("1g 00p");
-    expect(formatTabClock(3_900_000)).toBe("1g 05p");
-    expect(formatTabClock(3_959_999)).toBe("1g 05p");
-    expect(formatTabClock(14 * 3_600_000 + 30 * 60_000)).toBe("14g 30p");
-    expect(formatTabClock(-5_000)).toBe("0:00");
+  // R11 (T5): the tab bar's tile uses formatClock.
+  it("formatTabClock is gone", async () => {
+    expect(Object.keys(await import("./hero"))).not.toContain("formatTabClock");
+  });
+
+  // R15: what a screen reader says for the same three ranges.
+  it("clockSpoken says the clock in whole words, without leading zeros", () => {
+    expect(clockSpoken(7_000)).toBe("7 giây");
+    expect(clockSpoken(307_000)).toBe("5 phút 7 giây");
+    expect(clockSpoken(1_290_000)).toBe("21 phút 30 giây");
+    expect(clockSpoken(3_600_000)).toBe("1 giờ 0 phút");
+    expect(clockSpoken(3_900_000)).toBe("1 giờ 5 phút");
+    expect(clockSpoken(360_000_000)).toBe("100 giờ 0 phút");
+    expect(clockSpoken(-5_000)).toBe("0 giây");
   });
 
   it("formatMinutes switches to hours from 60 minutes", () => {

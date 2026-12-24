@@ -152,7 +152,10 @@ describe("TabBarView timer tile", () => {
     const [home, history] = anchors;
     // Still a link to Hôm nay, where the timer can be stopped.
     expect(home).toContain('href="/"');
-    expect(home).toContain('aria-label="Hôm nay, Bú trái đã chạy 12:34"');
+    // Spec 2026-12-24 (lần 2) R15.
+    expect(home).toContain(
+      'aria-label="Hôm nay, Đang bú trái được 12 phút 34 giây"',
+    );
     expect(home).toContain("rounded-full px-1 bg-cat-feed/15");
     expect(home).not.toContain("bg-accent-tint");
     expect(home).not.toContain("aria-current");
@@ -165,12 +168,15 @@ describe("TabBarView timer tile", () => {
     expect(home).toContain(artMark("feed"));
     expect(home).not.toContain(`d="${ICON_PATHS.heart}"`);
     expect(home).not.toContain(`d="${ICON_PATHS.home}"`);
+    // Spec 2026-12-24 (lần 2) R14: the clock with unit letters, then the name
+    // of the timer where "Hôm nay" used to be.
     expect(home).toContain(
-      '<span class="text-[17px] leading-5 font-bold whitespace-nowrap text-ink tabular-nums">12:34</span>',
+      '<span class="text-[17px] leading-5 font-bold whitespace-nowrap text-ink tabular-nums">12p 34s</span>',
     );
     expect(home).toContain(
-      '<span class="text-[10px] leading-3 font-semibold whitespace-nowrap text-ink">Hôm nay</span>',
+      '<span class="text-[10px] leading-3 font-semibold whitespace-nowrap text-ink">Bú trái</span>',
     );
+    expect(home).not.toContain(">Hôm nay");
     // The other three tabs are drawn as before.
     expect(history).toContain('aria-current="page"');
     expect(history).toContain("bg-accent-tint text-accent-text");
@@ -219,10 +225,11 @@ describe("TabBarView timer tile", () => {
     const [home] = anchorsOf(html);
     // A screen reader hears the count that sighted users read as "+2".
     expect(home).toContain(
-      'aria-label="Hôm nay, Ngủ đã chạy 1:30:05, còn 2 timer khác đang chạy"',
+      'aria-label="Hôm nay, Đang ngủ được 1 giờ 30 phút, còn 2 đồng hồ khác đang chạy"',
     );
     expect(home).toContain(">1g 30p</span>");
-    expect(home).toContain(">Hôm nay +2</span>");
+    expect(home).toContain(">Ngủ +2</span>");
+    expect(home).not.toContain(">Hôm nay");
     expect(home).not.toContain(" · ");
     expect(home).toContain("bg-cat-sleep/15");
     expect(home).toContain("rounded-full bg-glass-solid");
@@ -240,10 +247,53 @@ describe("TabBarView timer tile", () => {
           ),
         )[0],
       )?.[1];
-    expect(label(0)).toBe("Hôm nay, Bú trái đã chạy 12:34");
+    expect(label(0)).toBe("Hôm nay, Đang bú trái được 12 phút 34 giây");
     expect(label(1)).toBe(
-      "Hôm nay, Bú trái đã chạy 12:34, còn 1 timer khác đang chạy",
+      "Hôm nay, Đang bú trái được 12 phút 34 giây, còn 1 đồng hồ khác đang chạy",
     );
+  });
+
+  // Spec 2026-12-24 (lần 2) R14, R15: the three ranges of the clock.
+  it("under a minute the tile shows seconds alone; from one hour, hours and minutes", () => {
+    const tile = (started_at: string) =>
+      anchorsOf(
+        renderToStaticMarkup(
+          <TabBarView
+            current="history"
+            timer={{
+              log: row({ type: "sleep", details: {}, started_at }),
+              more: 0,
+            }}
+          />,
+        ),
+      )[0];
+    const seconds = tile("2026-11-17T04:59:15.000Z");
+    expect(seconds).toContain(">45s</span>");
+    expect(seconds).toContain('aria-label="Hôm nay, Đang ngủ được 45 giây"');
+    const minutes = tile("2026-11-17T04:54:53.000Z");
+    expect(minutes).toContain(">5p 07s</span>");
+    expect(minutes).toContain(
+      'aria-label="Hôm nay, Đang ngủ được 5 phút 7 giây"',
+    );
+    const hours = tile("2026-11-17T03:55:00.000Z");
+    expect(hours).toContain(">1g 05p</span>");
+    expect(hours).toContain('aria-label="Hôm nay, Đang ngủ được 1 giờ 5 phút"');
+  });
+
+  // R14: the small line is timerLabel, with "+n" for the other timers.
+  it("the small line names each timer", () => {
+    const small = (over: Partial<LogRow>, more: number) =>
+      /<span class="text-\[10px\][^"]*">([^<]*)<\/span>/.exec(
+        anchorsOf(
+          renderToStaticMarkup(
+            <TabBarView current="history" timer={{ log: row(over), more }} />,
+          ),
+        )[0],
+      )?.[1];
+    expect(small({ details: { side: "right" } }, 0)).toBe("Bú phải");
+    expect(small({ type: "pump", details: {} }, 2)).toBe("Hút sữa +2");
+    expect(small({ type: "tummy", details: {} }, 1)).toBe("Nằm sấp +1");
+    expect(small({ type: "teeth", details: {} }, 0)).toBe("Đang chạy");
   });
 
   it("on Cài đặt the tile stays the current tab but keeps the category tint", () => {
