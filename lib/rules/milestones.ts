@@ -1,4 +1,5 @@
 import type { MilestoneGroup, MotorMilestone } from "@/lib/content/milestones";
+import type { TileContent } from "./exploreCards";
 
 const DAYS_PER_MONTH = 30.4375;
 
@@ -140,6 +141,24 @@ export function timelineSteps(
       );
     return step("later", done === 0 ? "Sau này" : `Đạt ${done}/${total}`);
   });
+}
+
+// Spec 2026-12-24 R45: the tile on the Lớn lên page counts the milestones
+// of the group the baby is in, the same group timelineSteps calls "current".
+export function milestoneTile(
+  groups: MilestoneGroup[],
+  ageMonths: number,
+  achieved: ReadonlySet<string>,
+  loaded: boolean,
+): TileContent {
+  const group = groups[currentIndex(groups, ageMonths)];
+  if (!loaded || group === undefined)
+    return { value: "—", note: "Các mốc theo tháng tuổi" };
+  const done = group.items.filter((item) => achieved.has(item.code)).length;
+  return {
+    value: `${done}/${group.items.length}`,
+    note: `Mốc ${group.months} tháng`,
+  };
 }
 
 // Spec 2026-11-27 §3.3: the group open when the screen opens.
