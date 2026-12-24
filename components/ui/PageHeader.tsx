@@ -11,12 +11,16 @@ export const COMPACT_AFTER_PX = 40;
 
 type HeaderProps = {
   title: string;
+  // Spec 2026-12-24 R35: a line under the large title. The compact bar never
+  // shows it.
+  subtitle?: string;
   back?: { href: string; label: string };
   action?: ReactNode;
 };
 
 export function PageHeaderView({
   title,
+  subtitle,
   back,
   action,
   compact,
@@ -48,6 +52,9 @@ export function PageHeaderView({
           </h1>
           {action}
         </div>
+        {subtitle && (
+          <p className="px-1 text-[15px] leading-5 text-muted">{subtitle}</p>
+        )}
       </header>
     </>
   );
