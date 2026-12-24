@@ -45,6 +45,33 @@ const GUIDES = [
   "/bong-be",
   "/phat-trien",
 ];
+// Spec 2026-12-24 R6: the 24 scenes of the home page (lib/rules/art.ts, SCENE_PATHS).
+const ART = [
+  "/art/scenes/awake-sang-light.svg",
+  "/art/scenes/awake-sang-dark.svg",
+  "/art/scenes/awake-sang-night.svg",
+  "/art/scenes/awake-trua-light.svg",
+  "/art/scenes/awake-trua-dark.svg",
+  "/art/scenes/awake-trua-night.svg",
+  "/art/scenes/awake-chieu-light.svg",
+  "/art/scenes/awake-chieu-dark.svg",
+  "/art/scenes/awake-chieu-night.svg",
+  "/art/scenes/awake-toi-light.svg",
+  "/art/scenes/awake-toi-dark.svg",
+  "/art/scenes/awake-toi-night.svg",
+  "/art/scenes/sleep-sang-light.svg",
+  "/art/scenes/sleep-sang-dark.svg",
+  "/art/scenes/sleep-sang-night.svg",
+  "/art/scenes/sleep-trua-light.svg",
+  "/art/scenes/sleep-trua-dark.svg",
+  "/art/scenes/sleep-trua-night.svg",
+  "/art/scenes/sleep-chieu-light.svg",
+  "/art/scenes/sleep-chieu-dark.svg",
+  "/art/scenes/sleep-chieu-night.svg",
+  "/art/scenes/sleep-toi-light.svg",
+  "/art/scenes/sleep-toi-dark.svg",
+  "/art/scenes/sleep-toi-night.svg",
+];
 const FALLBACK_TITLE = "Kim Bun có thông báo mới";
 
 function staticAssets(html) {
@@ -57,7 +84,10 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(CACHE);
       await cache.addAll(SHELL);
       const optional = [...PAGES, ...GUIDES];
-      await Promise.allSettled(optional.map((url) => cache.add(url)));
+      // The scenes are kept too, but they are not pages: nothing is read out of them below.
+      await Promise.allSettled(
+        [...optional, ...ART].map((url) => cache.add(url)),
+      );
       const assets = [];
       for (const url of ["/", "/offline", ...optional]) {
         const page = await cache.match(url);
@@ -117,7 +147,10 @@ self.addEventListener("fetch", (event) => {
   // Supabase and every other host go straight to the network.
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") event.respondWith(networkFirst(request));
-  else if (url.pathname.startsWith("/_next/static/"))
+  else if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/art/")
+  )
     event.respondWith(cacheFirst(request));
 });
 
