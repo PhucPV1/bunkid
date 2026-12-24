@@ -12,6 +12,7 @@ import {
   suggestConditions,
   toggled,
   triageAnswerCount,
+  triageLocked,
   visibleSymptoms,
 } from "./symptoms";
 
@@ -231,5 +232,21 @@ describe("triageAnswerCount (spec 2026-11-19 §6)", () => {
 
   it("ignores codes that are not among the chips or questions shown", () => {
     expect(count(["rash"], false, ["infant_hot"])).toBe(0);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R7 (T4). `typed` is what the user typed into the
+// temperature field; null while the field still shows what the app filled in.
+describe("triageLocked", () => {
+  it("is locked with no answer and no temperature typed by hand", () => {
+    expect(triageLocked({ answers: 0, typed: null })).toBe(true);
+    expect(triageLocked({ answers: 0, typed: "" })).toBe(true);
+    expect(triageLocked({ answers: 0, typed: "  " })).toBe(true);
+  });
+
+  it("a typed temperature or one answer opens it", () => {
+    expect(triageLocked({ answers: 0, typed: "36,8" })).toBe(false);
+    expect(triageLocked({ answers: 1, typed: null })).toBe(false);
+    expect(triageLocked({ answers: 2, typed: "" })).toBe(false);
   });
 });

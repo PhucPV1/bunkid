@@ -1,12 +1,19 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TabBarView } from "@/components/nav/TabBar";
-import { findElements } from "@/components/ui/testTree";
+import { Icon } from "@/components/ui/Icon";
+import type { Glass } from "@/components/ui/Glass";
+import type { Switch } from "@/components/ui/Switch";
+import { keptState } from "@/components/ui/testState";
+import { findElements, hostElements } from "@/components/ui/testTree";
 import { CONDITIONS } from "@/lib/content/conditions";
 import { TRIAGE } from "@/lib/content/triage";
 import { logsKey } from "@/lib/data/logs";
 import {
+  questionText,
+  RESULT_TITLE,
   visibleQuestions,
   type TriageResult as Result,
 } from "@/lib/rules/triage";
@@ -20,12 +27,53 @@ import { TriageScreen } from "./TriageScreen";
 // Spec 2026-11-19 §6: what TriageScreen asks of the chrome and gives the bar.
 const state = vi.hoisted(() => ({
   hideChrome: undefined as boolean | undefined,
-  bar: null as { count: number; onSubmit: () => void } | null,
+  bar: null as {
+    count: number;
+    locked: boolean;
+    onSubmit: () => void;
+    onNone: () => void;
+  } | null,
+  chips: null as { onToggle: (code: string) => void } | null,
+  // The question switches, and the cards (the first holds the temperature).
+  switches: [] as ComponentProps<typeof Switch>[],
+  cards: [] as ComponentProps<typeof Glass>[],
   // Makes the temperature field read as invalid.
   badTemperature: false,
   // How many times a result was worked out.
   evaluated: 0,
 }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/components/ui/Glass", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/Glass")>();
+  return {
+    Glass: (props: ComponentProps<typeof Glass>) => {
+      state.cards.push(props);
+      return actual.Glass(props);
+    },
+  };
+});
+vi.mock("@/components/ui/Switch", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/ui/Switch")>();
+  return {
+    Switch: (props: ComponentProps<typeof Switch>) => {
+      state.switches.push(props);
+      return actual.Switch(props);
+    },
+  };
+});
+vi.mock("./SymptomChips", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./SymptomChips")>();
+  return {
+    SymptomChips: (props: Parameters<typeof actual.SymptomChips>[0]) => {
+      state.chips = props;
+      return actual.SymptomChips(props);
+    },
+  };
+});
 vi.mock("@/components/actions/ChromeVisibility", () => ({
   useHideChrome: (hide: boolean) => {
     state.hideChrome = hide;
@@ -35,6 +83,7 @@ vi.mock("./ResultBar", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./ResultBar")>();
   type Props = Parameters<typeof actual.ResultBar>[0];
   return {
+    ...actual,
     ResultBar: (props: Props) => {
       state.bar = props;
       return actual.ResultBar(props);
@@ -55,8 +104,10 @@ vi.mock("@/lib/rules/triage", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  keptState.reset();
   state.hideChrome = undefined;
   state.bar = null;
+  state.chips = null;
   state.badTemperature = false;
   state.evaluated = 0;
 });
@@ -72,6 +123,10 @@ const baby = {
 } as Baby;
 
 function renderScreen(logs: LogRow[] = []) {
+  keptState.rewind();
+  state.bar = null;
+  state.switches = [];
+  state.cards = [];
   const client = new QueryClient();
   client.setQueryData(logsKey("b1"), logs);
   return renderToStaticMarkup(
@@ -79,6 +134,23 @@ function renderScreen(logs: LogRow[] = []) {
       <TriageScreen baby={baby} />
     </QueryClientProvider>,
   );
+}
+
+// A temperature logged an hour ago.
+function loggedTemperature(celsius: number): LogRow {
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  return {
+    id: "c1",
+    baby_id: "b1",
+    type: "temperature",
+    started_at: at,
+    ended_at: at,
+    details: { celsius, method: "nach" },
+    note: null,
+    created_by: "u1",
+    created_at: at,
+    updated_at: at,
+  } as LogRow;
 }
 
 describe("TriageScreen", () => {
@@ -132,22 +204,11 @@ describe("TriageScreen", () => {
   });
 
   it("the bar counts the fever chip locked by a logged temperature", () => {
-    const at = new Date(Date.now() - 3_600_000).toISOString();
-    const fever = {
-      id: "c1",
-      baby_id: "b1",
-      type: "temperature",
-      started_at: at,
-      ended_at: at,
-      details: { celsius: 38.5, method: "nach" },
-      note: null,
-      created_by: "u1",
-      created_at: at,
-      updated_at: at,
-    } as LogRow;
-    const html = renderScreen([fever]);
+    const html = renderScreen([loggedTemperature(38.5)]);
     expect(state.bar?.count).toBe(1);
-    expect(html).toContain(">Xem kết quả · đã chọn 1</button>");
+    // Spec 2026-12-24 (lần 2) R7: a reading from the diary keeps the bar
+    // locked, and a locked bar shows no count (the lock tests are below).
+    expect(html).toContain(">Xem kết quả</button>");
   });
 
   it("Xem kết quả with a bad temperature scrolls to the top and works out nothing", () => {
@@ -176,7 +237,12 @@ describe("ResultBar", () => {
     const { ResultBar } =
       await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
     return renderToStaticMarkup(
-      <ResultBar count={count} onSubmit={() => {}} />,
+      <ResultBar
+        count={count}
+        locked={false}
+        onSubmit={() => {}}
+        onNone={() => {}}
+      />,
     );
   };
 
@@ -225,6 +291,234 @@ describe("ResultBar", () => {
 
   it("says how many answers are picked once there are some", async () => {
     expect(await bar(3)).toContain(">Xem kết quả · đã chọn 3</button>");
+  });
+
+  // Spec 2026-12-24 (lần 2) R7 (T4): with an answer the bar is what it was.
+  it("not locked: the markup of 2026-11-19, character for character", async () => {
+    expect(await bar(2)).toBe(
+      [
+        '<div class="glass-strong fixed inset-x-4 bottom-[max(calc(env(safe-area-inset-bottom)+10px),26px)] z-10 mx-auto flex max-w-md items-center gap-2 rounded-full p-1.5 shadow-[0_10px_30px_rgb(0_0_0/0.15)] in-data-[theme=dark]:shadow-[0_10px_30px_rgb(0_0_0/0.25)] in-data-[theme=night]:shadow-none print:hidden">',
+        '<a href="tel:115" aria-label="Gọi cấp cứu 115" class="flex size-14 shrink-0 items-center justify-center rounded-full bg-danger-solid text-on-danger transition-transform duration-[120ms] active:scale-[0.97]">',
+        renderToStaticMarkup(<Icon name="phone" size={24} />),
+        "</a>",
+        '<button type="button" class="flex h-14 min-w-0 flex-1 items-center justify-center rounded-full bg-accent text-on-accent px-5 text-base font-semibold whitespace-nowrap transition-transform duration-[120ms] active:scale-[0.97]">Xem kết quả · đã chọn 2</button>',
+        "</div>",
+      ].join(""),
+    );
+  });
+
+  // Spec 2026-12-24 (lần 2) R7 (T4).
+  it("locked: Xem kết quả does nothing, and the way on is a text button under it", async () => {
+    const { ResultBar } =
+      await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
+    const onSubmit = vi.fn();
+    const onNone = vi.fn();
+    const tree = ResultBar({ count: 0, locked: true, onSubmit, onNone });
+    const [result, none, ...rest] = hostElements(tree, "button");
+    expect(rest).toEqual([]);
+    expect(result.props.children).toBe("Xem kết quả");
+    // Locked with a fever chip the diary's temperature put on: no count shown.
+    const [withChip] = hostElements(
+      ResultBar({ count: 1, locked: true, onSubmit, onNone }),
+      "button",
+    );
+    expect(withChip.props.children).toBe("Xem kết quả");
+    expect(result.props["aria-disabled"]).toBe("true");
+    expect(result.props.onClick).toBeUndefined();
+    expect(String(result.props.className).split(" ")).toContain("opacity-50");
+    // A locked button does not answer a press.
+    expect(String(result.props.className).split(" ")).not.toContain(
+      "active:scale-[0.97]",
+    );
+    expect(none.props.children).toBe("Bé không có dấu hiệu nào ở trên");
+    expect(none.props.type).toBe("button");
+    for (const name of [
+      "basis-full",
+      "min-h-11",
+      "text-[15px]",
+      "font-semibold",
+      "text-accent-text",
+    ])
+      expect(String(none.props.className).split(" ")).toContain(name);
+    (none.props.onClick as () => void)();
+    expect(onNone).toHaveBeenCalledOnce();
+    expect(onSubmit).not.toHaveBeenCalled();
+    // The same bar in two rows: only the shape differs.
+    const outer = (html: string) =>
+      (/^<div class="([^"]*)"/.exec(html)?.[1] ?? "").split(" ");
+    const html = renderToStaticMarkup(tree);
+    const open = outer(await bar(0));
+    expect(outer(html).filter((name) => !open.includes(name))).toEqual([
+      "flex-wrap",
+      "rounded-[28px]",
+    ]);
+    expect(open.filter((name) => !outer(html).includes(name))).toEqual([
+      "rounded-full",
+    ]);
+    expect(html).toContain('<a href="tel:115" aria-label="Gọi cấp cứu 115"');
+  });
+
+  it("not locked: no text button and nothing disabled", async () => {
+    const html = await bar(0);
+    expect(html).not.toContain("Bé không có dấu hiệu nào ở trên");
+    expect(html).not.toContain("aria-disabled");
+    expect(html).not.toContain("opacity-50");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R8 (T4).
+describe("RedCallBar", () => {
+  it("the same bar with one red 115 link across it", async () => {
+    const { RedCallBar, ResultBar } =
+      await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
+    const html = renderToStaticMarkup(<RedCallBar />);
+    const open = renderToStaticMarkup(
+      <ResultBar
+        count={1}
+        locked={false}
+        onSubmit={() => {}}
+        onNone={() => {}}
+      />,
+    );
+    expect(html.slice(0, html.indexOf(">"))).toBe(
+      open.slice(0, open.indexOf(">")),
+    );
+    const link = /<a href="tel:115" class="([^"]*)">(.*)<\/a><\/div>$/.exec(
+      html,
+    );
+    for (const name of ["h-14", "flex-1", "bg-danger-solid", "text-on-danger"])
+      expect(link?.[1].split(" ")).toContain(name);
+    expect(link?.[2]).toBe(
+      `${renderToStaticMarkup(<Icon name="phone" size={22} />)}<span>Gọi cấp cứu 115</span>`,
+    );
+    expect(html).not.toContain("<button");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R7 (T4).
+describe("TriageScreen: no result without an answer", () => {
+  const NONE = ">Bé không có dấu hiệu nào ở trên</button>";
+  const typeTemperature = (value: string) => {
+    const [input] = state.cards.flatMap((card) =>
+      hostElements(card.children, "input"),
+    );
+    (input.props.onChange as (e: unknown) => void)({ target: { value } });
+  };
+  const main = (html: string) => /<main class="([^"]*)"/.exec(html)?.[1] ?? "";
+
+  it("locked with no answer and no temperature, with room for the taller bar", () => {
+    const html = renderScreen();
+    expect(state.bar?.locked).toBe(true);
+    expect(html).toContain(NONE);
+    expect(main(html).split(" ")).toContain("pb-10");
+    expect(main(html).split(" ")).not.toContain("pb-4");
+  });
+
+  it("one chip opens it; taking the chip away locks it again", () => {
+    renderScreen();
+    const age = ageDays(baby.dob, new Date());
+    const [chip] = visibleSymptoms(TRIAGE.symptoms, age);
+    state.chips?.onToggle(chip.code);
+    const html = renderScreen();
+    expect(state.bar).toMatchObject({ locked: false, count: 1 });
+    expect(html).not.toContain(NONE);
+    expect(main(html).split(" ")).toContain("pb-4");
+    expect(main(html).split(" ")).not.toContain("pb-10");
+    state.chips?.onToggle(chip.code);
+    renderScreen();
+    expect(state.bar?.locked).toBe(true);
+  });
+
+  it("one switch opens it", () => {
+    renderScreen();
+    state.switches[0].onChange(true);
+    renderScreen();
+    expect(state.bar).toMatchObject({ locked: false, count: 1 });
+  });
+
+  it("a temperature filled in from the diary does not open it; a typed one does", () => {
+    const html = renderScreen([loggedTemperature(37)]);
+    expect(html).toContain(NONE);
+    expect(state.bar).toMatchObject({ locked: true, count: 0 });
+    // The logged value is cleared by hand, then only spaces are typed.
+    typeTemperature("");
+    renderScreen([loggedTemperature(37)]);
+    expect(state.bar?.locked).toBe(true);
+    typeTemperature("  ");
+    renderScreen();
+    expect(state.bar?.locked).toBe(true);
+    typeTemperature("36,8");
+    renderScreen();
+    expect(state.bar?.locked).toBe(false);
+  });
+
+  it("a logged fever does not open it either: the chip it locks on is not an answer", () => {
+    const html = renderScreen([loggedTemperature(38.5)]);
+    expect(state.bar).toMatchObject({ locked: true, count: 1 });
+    expect(html).toContain(NONE);
+    // Typing the same reading by hand is an answer.
+    typeTemperature("38,5");
+    const typed = renderScreen([loggedTemperature(38.5)]);
+    expect(state.bar).toMatchObject({ locked: false, count: 1 });
+    expect(typed).toContain(">Xem kết quả · đã chọn 1</button>");
+    expect(typed).not.toContain(NONE);
+  });
+
+  it("Bé không có dấu hiệu nào ở trên gives Theo dõi tại nhà", () => {
+    vi.stubGlobal("window", { scrollTo: vi.fn() });
+    renderScreen();
+    state.bar?.onNone();
+    const html = renderScreen();
+    expect(state.evaluated).toBe(1);
+    expect(html).toContain(">Theo dõi tại nhà</p>");
+    expect(state.bar).toBeNull();
+    expect(main(html).split(" ")).toContain("pb-4");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R8 (T4).
+describe("TriageScreen: 115 by the level of the result", () => {
+  const PILL = ">Gọi cấp cứu 115</span>";
+  function resultWith(level: "red" | "yellow" | null) {
+    vi.stubGlobal("window", { scrollTo: vi.fn() });
+    renderScreen();
+    if (level) {
+      const age = ageDays(baby.dob, new Date());
+      const index = visibleQuestions(TRIAGE.questions, age).findIndex(
+        (question) => question.level === level,
+      );
+      const label = questionText(
+        visibleQuestions(TRIAGE.questions, age)[index],
+        age,
+      );
+      state.switches.find((s) => s.label === label)?.onChange(true);
+      renderScreen();
+      state.bar?.onSubmit();
+    } else state.bar?.onNone();
+    return renderScreen();
+  }
+
+  it("red: the pill stays under the header, a red bar at the bottom, no tab bar", () => {
+    const html = resultWith("red");
+    expect(html).toContain(`>${RESULT_TITLE.red}</p>`);
+    // The pill, then the bar.
+    expect(html.split(PILL)).toHaveLength(3);
+    expect(html.indexOf(PILL)).toBeLessThan(html.indexOf(RESULT_TITLE.red));
+    expect(html.lastIndexOf(PILL)).toBeGreaterThan(html.indexOf(">Làm lại<"));
+    expect(html.match(/fixed inset-x-4/g)).toHaveLength(1);
+    expect(state.hideChrome).toBe(true);
+    expect(state.bar).toBeNull();
+  });
+
+  it("yellow and green: no pill, no bar, the tab bar is back", () => {
+    for (const level of ["yellow", null] as const) {
+      keptState.reset();
+      const html = resultWith(level);
+      expect(html).toContain(`>${RESULT_TITLE[level ?? "green"]}</p>`);
+      expect(html).not.toContain(PILL);
+      expect(html).not.toContain("fixed inset-x-4");
+      expect(state.hideChrome).toBe(false);
+    }
   });
 });
 
