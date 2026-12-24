@@ -104,23 +104,19 @@ export function clockParts(ms: number): ClockPart[] {
 }
 
 export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = String(total % 60).padStart(2, "0");
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
-    : `${minutes}:${seconds}`;
+  return clockParts(ms)
+    .map((part) => `${part.value}${part.unit}`)
+    .join(" ");
 }
 
-// Spec 2026-11-19 §4: the clock on the tab bar's timer tile. Like formatClock
-// under one hour; from one hour it drops the seconds to stay narrow.
-export function formatTabClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  if (total < 3600) return formatClock(ms);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  return `${hours}g ${String(minutes).padStart(2, "0")}p`;
+const UNIT_WORD = { g: "giờ", p: "phút", s: "giây" } as const;
+
+// Spec 2026-12-24 (lần 2) R15: the same clock in whole words, for a screen
+// reader: "45 giây", "12 phút 34 giây", "1 giờ 5 phút".
+export function clockSpoken(ms: number): string {
+  return clockParts(ms)
+    .map((part) => `${Number(part.value)} ${UNIT_WORD[part.unit]}`)
+    .join(" ");
 }
 
 export function formatMinutes(minutes: number): string {

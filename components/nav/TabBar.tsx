@@ -12,7 +12,12 @@ import {
   type Tab,
   type TabKey,
 } from "@/lib/nav";
-import { formatClock, formatTabClock, timerLabel } from "@/lib/rules/hero";
+import {
+  clockSpoken,
+  formatClock,
+  runningLabel,
+  timerLabel,
+} from "@/lib/rules/hero";
 import type { LogRow } from "@/lib/supabase/rows";
 import { CATEGORY_CHIP, categoryOf } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -35,14 +40,18 @@ function TimerTab({
   const { log, more } = timer;
   const category = categoryOf(log.type);
   const ms = now.getTime() - Date.parse(log.started_at);
-  // The name a screen reader says; it also carries the count that the small
-  // line shows as "+n".
-  const name = `${tab.label}, ${timerLabel(log)} đã chạy ${formatClock(ms)}`;
+  // Spec 2026-12-24 (lần 2) R15: the name a screen reader says; it also
+  // carries the count that the small line shows as "+n".
+  const name = `${tab.label}, ${runningLabel(log)} được ${clockSpoken(ms)}`;
+  // R14: the small line names the timer, not the tab.
+  const label = timerLabel(log);
   return (
     <Link
       href={tab.href}
       aria-current={current ? "page" : undefined}
-      aria-label={more > 0 ? `${name}, còn ${more} timer khác đang chạy` : name}
+      aria-label={
+        more > 0 ? `${name}, còn ${more} đồng hồ khác đang chạy` : name
+      }
       className={cx(
         "flex flex-1 items-center justify-center gap-1.5 rounded-full px-1",
         CATEGORY_CHIP[category.token],
@@ -55,11 +64,11 @@ function TimerTab({
       </span>
       <span className="flex flex-col">
         <span className="text-[17px] leading-5 font-bold whitespace-nowrap text-ink tabular-nums">
-          {formatTabClock(ms)}
+          {formatClock(ms)}
         </span>
         {/* text-ink: text-muted is too faint on the tint in Ban đêm. */}
         <span className="text-[10px] leading-3 font-semibold whitespace-nowrap text-ink">
-          {more > 0 ? `${tab.label} +${more}` : tab.label}
+          {more > 0 ? `${label} +${more}` : label}
         </span>
       </span>
     </Link>
