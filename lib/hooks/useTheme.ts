@@ -12,7 +12,7 @@ import {
   NIGHT_OVERRIDE_KEY,
   NIGHT_SCHEDULE_KEY,
   readThemeState,
-  THEME_COLORS,
+  statusBarColor,
   THEME_STORAGE_KEY,
   type LightStyle,
   type ThemePref,
@@ -45,6 +45,16 @@ function storageRemove(key: string): void {
   }
 }
 
+// The colour a page asked the status bar to take; applyTheme() runs every
+// minute and must not take it back.
+let statusBarOverride: string | null = null;
+
+function writeStatusBar(theme: ThemeName): void {
+  const color = statusBarColor(theme, statusBarOverride);
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+    meta.setAttribute("content", color);
+}
+
 export function applyTheme(): ThemeName {
   const now = new Date();
   const state = readThemeState(storageGet, now);
@@ -61,9 +71,14 @@ export function applyTheme(): ThemeName {
     now,
   });
   document.documentElement.dataset.theme = theme;
-  for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
-    meta.setAttribute("content", THEME_COLORS[theme]);
+  writeStatusBar(theme);
   return theme;
+}
+
+// Spec 2026-12-24 R17: null gives the status bar back to the theme.
+export function setStatusBarOverride(color: string | null): void {
+  statusBarOverride = color;
+  writeStatusBar(currentTheme());
 }
 
 export function useSystemThemeSync(): void {

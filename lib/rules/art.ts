@@ -66,6 +66,18 @@ export const SKY_TOP: Record<ArtFamily, Record<DayPeriod, string>> = {
   night: { sang: "#0A0705", trua: "#0A0705", chieu: "#0A0705", toi: "#0A0705" },
 };
 
+// The colour the scene asks the status bar to take: the top of its sky while
+// the picture shows and at least half of it is on screen. null leaves the bar
+// to the theme (no picture, or the page is scrolled past it).
+export function sceneBarColor(
+  family: ArtFamily,
+  period: DayPeriod,
+  shown: boolean,
+  inView: boolean,
+): string | null {
+  return shown && inView ? SKY_TOP[family][period] : null;
+}
+
 const GREETING: Record<DayPeriod, string> = {
   sang: "Chào buổi sáng",
   trua: "Chào buổi trưa",

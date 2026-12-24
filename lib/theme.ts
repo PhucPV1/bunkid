@@ -24,6 +24,16 @@ export const THEME_COLORS = Object.fromEntries(
   THEME_NAMES.map((name) => [name, THEMES[name].bg]),
 ) as Record<ThemeName, string>;
 
+// Spec 2026-12-24 R17, as decided on 2026-12-24: the home page gives the
+// status bar the colour of its scene's sky. `override` null hands the bar
+// back to the theme.
+export function statusBarColor(
+  theme: ThemeName,
+  override: string | null,
+): string {
+  return override ?? THEME_COLORS[theme];
+}
+
 export const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: "light", label: "Sáng" },
   { value: "dark", label: "Tối" },

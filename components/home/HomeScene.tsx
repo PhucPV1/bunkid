@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { useArtFamily } from "@/lib/hooks/useArtFamily";
+import { setStatusBarOverride } from "@/lib/hooks/useTheme";
 import {
   type DayPeriod,
   type ScenePose,
+  sceneBarColor,
   sceneSrc,
   sceneVisible,
 } from "@/lib/rules/art";
@@ -18,12 +20,15 @@ const FADE = "linear-gradient(to bottom, black 82%, transparent 100%)";
 export function HomeSceneView({
   src,
   onError,
+  frameRef,
 }: {
   src: string | null;
   onError: (src: string) => void;
+  frameRef?: Ref<HTMLDivElement>;
 }) {
   return (
     <div
+      ref={frameRef}
       data-scene
       aria-hidden="true"
       className="pointer-events-none -mx-4 -mt-[calc(env(safe-area-inset-top)+16px)] aspect-[390/340] print:hidden"
@@ -60,5 +65,33 @@ export function HomeScene({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = sceneSrc(pose, period, family);
   const shown = show && sceneVisible(src, failedSrc);
-  return <HomeSceneView src={shown ? src : null} onError={setFailedSrc} />;
+  // The installed app is laid out under the status bar, so the picture
+  // cannot reach the top of the screen. While it shows at the top of the
+  // page, the bar takes the colour of its sky and the two read as one; once
+  // more than half of it is scrolled away, the bar goes back to the theme.
+  const frame = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const node = frame.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.intersectionRatio >= 0.5),
+      { threshold: 0.5 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const barColor = sceneBarColor(family, period, shown, inView);
+  useEffect(() => {
+    if (barColor === null) return;
+    setStatusBarOverride(barColor);
+    return () => setStatusBarOverride(null);
+  }, [barColor]);
+  return (
+    <HomeSceneView
+      frameRef={frame}
+      src={shown ? src : null}
+      onError={setFailedSrc}
+    />
+  );
 }
