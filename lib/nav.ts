@@ -40,31 +40,6 @@ export const HEALTH_GROWTH: NavItem = {
   art: "growth",
 };
 
-export const HEALTH_CARDS: NavItem[] = [
-  {
-    label: "Tiêm chủng",
-    href: "/tiem-chung",
-    icon: "syringe",
-    color: "cat-temp",
-    detail: "Mũi tiếp theo và lịch đã tiêm",
-  },
-  {
-    label: "Phát triển",
-    href: "/phat-trien",
-    icon: "star",
-    color: "cat-diaper",
-    detail: "Các mốc theo tháng tuổi",
-  },
-];
-
-export const HEALTH_STATS: NavItem = {
-  label: "Thống kê",
-  href: "/thong-ke",
-  icon: "chart",
-  color: "cat-sleep",
-  detail: "Biểu đồ ngủ, bú, tã 7 và 14 ngày",
-};
-
 // Spec 2026-12-24 R44–R47: the four tiles under the growth card, in order.
 export type GrowTileKey = "vaccine" | "milestones" | "memories" | "stats";
 export type GrowTileItem = {
@@ -147,6 +122,7 @@ export const TOOLS: NavItem[] = [
     icon: "wave",
     color: "cat-sleep",
     detail: "Tiếng ồn đều giúp bé dễ ngủ",
+    art: "noise",
   },
   {
     label: "Nhạc",
@@ -154,13 +130,7 @@ export const TOOLS: NavItem[] = [
     icon: "music",
     color: "cat-feed",
     detail: "Danh sách nhạc cho bé",
-  },
-  {
-    label: "Ảnh",
-    href: "/anh",
-    icon: "image",
-    color: "cat-diaper",
-    detail: "Ảnh của bé",
+    art: "music",
   },
   {
     label: "Bồng bế",
@@ -168,19 +138,20 @@ export const TOOLS: NavItem[] = [
     icon: "hands",
     color: "cat-tummy",
     detail: "Tư thế bế, ợ hơi, cho bú",
+    art: "holding",
   },
 ];
 
 // Spec 2026-11-25 §3.1: the pages that light up the Lớn lên tab. /kham-pha
-// and /cam-nang redirect to it.
+// and /cam-nang redirect to it. Spec 2026-12-24 R33: /anh is one of them now,
+// as the address of the Sổ kỷ niệm tile.
 const HEALTH_PREFIXES = [
   "/suc-khoe",
   "/kham-pha",
   "/cam-nang",
   HEALTH_EMERGENCY.href,
   HEALTH_GROWTH.href,
-  HEALTH_STATS.href,
-  ...[...HEALTH_CARDS, ...HEALTH_SICK].map((item) => item.href),
+  ...[...HEALTH_TILES, ...HEALTH_SICK].map((item) => item.href),
 ];
 
 const TOOLS_PREFIXES = ["/tien-ich", ...TOOLS.map((item) => item.href)];
