@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { SyncBarView } from "@/components/sync/SyncBar";
+import {
+  SyncNoticeView,
+  SyncPill,
+  SyncPillView,
+} from "@/components/sync/SyncBar";
 import { findElements } from "@/components/ui/testTree";
 import type { HomeAlert } from "@/lib/rules/alerts";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -150,22 +154,79 @@ describe("AlertBanners with the invite", () => {
   });
 });
 
-describe("SyncBarView", () => {
+// Spec 2026-12-24 (lần 2) R28–R30: the pill and the red notice are two
+// pieces. The pill is laid into the head of the page by whoever draws it.
+describe("SyncPillView", () => {
   it("is a small glass pill with a clock, no emoji", () => {
-    const html = renderToStaticMarkup(<SyncBarView count={3} dropped={null} />);
+    const html = renderToStaticMarkup(<SyncPillView count={3} />);
     expect(html).toContain(">3 mục chờ đồng bộ</span>");
     expect(html).toContain("glass");
     expect(html).toContain("rounded-full");
+    expect(html).toContain("min-h-8");
     expect(html).toContain(`d="${ICON_PATHS.clock}"`);
     expect(html).not.toContain("⏳");
+    expect(html).toMatch(
+      /^<p role="status" aria-label="3 mục chờ đồng bộ" class="[^"]*">/,
+    );
+    expect(html).toContain("print:hidden");
   });
 
-  it("shows a refused write, and nothing when all is synced", () => {
-    expect(
-      renderToStaticMarkup(<SyncBarView count={0} dropped="hết quyền" />),
-    ).toContain("Không lưu được: hết quyền.");
-    expect(renderToStaticMarkup(<SyncBarView count={0} dropped={null} />)).toBe(
-      "",
+  it("is never squeezed or wrapped, and no longer places itself in a column", () => {
+    const html = renderToStaticMarkup(<SyncPillView count={3} />);
+    const pill = /<p [^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(pill).toContain("shrink-0");
+    expect(pill).toContain("whitespace-nowrap");
+    expect(pill).not.toContain("self-start");
+  });
+
+  // R30: beside a button of the title row only the clock and the number show;
+  // the name stays whole for a screen reader.
+  it("short: the clock and the number, with the whole name read out", () => {
+    const html = renderToStaticMarkup(<SyncPillView count={3} short />);
+    expect(html).toContain('aria-label="3 mục chờ đồng bộ"');
+    expect(html).toContain(`d="${ICON_PATHS.clock}"`);
+    expect(html).toContain("<span>3</span>");
+    expect(html).not.toContain(">3 mục chờ đồng bộ<");
+  });
+
+  // R88.
+  it("prints a count of a hundred and more in full, in both forms", () => {
+    const full = renderToStaticMarkup(<SyncPillView count={120} />);
+    expect(full).toContain('aria-label="120 mục chờ đồng bộ"');
+    expect(full).toContain("<span>120 mục chờ đồng bộ</span>");
+    expect(full).not.toContain("truncate");
+    const short = renderToStaticMarkup(<SyncPillView count={120} short />);
+    expect(short).toContain('aria-label="120 mục chờ đồng bộ"');
+    expect(short).toContain("<span>120</span>");
+  });
+
+  it("draws nothing when all is synced", () => {
+    expect(renderToStaticMarkup(<SyncPillView count={0} />)).toBe("");
+    expect(renderToStaticMarkup(<SyncPillView count={0} short />)).toBe("");
+  });
+});
+
+// The real hook reads IndexedDB; here two writes are waiting.
+vi.mock("@/lib/hooks/useOutboxEntries", () => ({
+  useOutboxEntries: () => [{}, {}],
+}));
+
+describe("SyncPill", () => {
+  it("counts the user's queued writes and keeps the form it was asked for", () => {
+    expect(renderToStaticMarkup(<SyncPill userId="u1" />)).toContain(
+      "<span>2 mục chờ đồng bộ</span>",
     );
+    const short = renderToStaticMarkup(<SyncPill userId="u1" short />);
+    expect(short).toContain('aria-label="2 mục chờ đồng bộ"');
+    expect(short).toContain("<span>2</span>");
+  });
+});
+
+describe("SyncNoticeView", () => {
+  it("shows a refused write in the flow of the page, and nothing otherwise", () => {
+    expect(renderToStaticMarkup(<SyncNoticeView dropped="hết quyền" />)).toBe(
+      '<p role="alert" class="rounded-[16px] bg-danger-soft p-3 text-[15px] text-danger-ink print:hidden">Không lưu được: hết quyền.</p>',
+    );
+    expect(renderToStaticMarkup(<SyncNoticeView dropped={null} />)).toBe("");
   });
 });

@@ -150,7 +150,8 @@ vi.mock("./EpisodeHomeCards", async (importOriginal) => {
   };
 });
 vi.mock("@/components/sync/SyncBar", () => ({
-  SyncBar: ({ userId }: { userId: string }) => <p>sync:{userId}</p>,
+  SyncPill: ({ userId }: { userId: string }) => <p>pill:{userId}</p>,
+  SyncNotice: () => <p>notice</p>,
 }));
 
 const baby = {
@@ -296,15 +297,25 @@ function expectHomeShapes(html: string) {
 }
 
 describe("HomeScreen", () => {
-  it("while logs load: the scene's block without a picture, header, sync line, then the home shapes", () => {
+  it("while logs load: the scene's block without a picture, header, sync pill and notice, then the home shapes", () => {
     const html = render({
       data: undefined,
       isPending: true,
       isError: false,
       fetchStatus: "fetching",
     });
-    expect(html.indexOf("<p>sync:u1</p>")).toBeGreaterThan(
-      html.indexOf("</header>"),
+    // Spec 2026-12-24 (lần 2) R28: the pill floats under the three round
+    // buttons, 16 + 52 = 68 px from the top of the page and at the right
+    // edge of the column, inside the header's layer: it takes no room. It
+    // lies on the picture, so it stands on a backing of the page colour and
+    // reads there as it does on any page. The red notice still opens the
+    // column.
+    expect(html).toContain(
+      '</header><div class="absolute top-[52px] right-0 flex rounded-full bg-bg"><p>pill:u1</p></div></div>',
+    );
+    expect(html.match(/pill:u1/g)).toHaveLength(1);
+    expect(html).toContain(
+      'flex flex-col gap-2.5 print:mt-0"><p>notice</p><div aria-busy="true"',
     );
     expect(html).toContain('aria-busy="true"');
     expect(html).not.toContain("Thay tã");
