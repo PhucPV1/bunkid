@@ -20,6 +20,7 @@ import {
 } from "@/lib/rules/vaccineForm";
 import {
   buildSchedule,
+  doseProgress,
   nextDose,
   type ScheduleItem,
 } from "@/lib/rules/vaccines";
@@ -27,9 +28,9 @@ import type { Baby } from "@/lib/supabase/rows";
 import { ChoiceFields } from "./ChoiceFields";
 import { DoseGrid } from "./DoseGrid";
 import { DoseSheet } from "./DoseSheet";
-import { NextDoseCard } from "./NextDoseCard";
 import { VaccineSetup } from "./VaccineSetup";
 import { VaccineSourceRow } from "./VaccineSourceRow";
+import { VaccineSummaryCard } from "./VaccineSummaryCard";
 
 const SECTION_TITLE = "px-1 text-xl leading-[26px] font-bold text-ink";
 
@@ -96,6 +97,8 @@ export function VaccineScreen({
     isOwner && Object.keys(choices).length === 0 && !setupLater;
   // Spec 2026-11-19 §7: nothing to do first while the setup step is showing.
   const next = needsSetup ? null : nextDose(items);
+  // Spec 2026-12-24 R70, R90: how far the family is through the schedule.
+  const progress = doseProgress(items);
   // Spec 2026-11-19 §7.2: an unchosen row opens "Loại vaccine" at the top of
   // the page; during setup the setup step up there is where to choose.
   const choose = () => {
@@ -111,7 +114,18 @@ export function VaccineScreen({
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       {header}
-      {next && <NextDoseCard item={next} today={today} onOpen={setOpen} />}
+      <VaccineSummaryCard
+        next={next}
+        today={today}
+        progress={progress}
+        // Not while a group still has no series chosen, nor during setup:
+        // the doses of that group are not counted, so "every dose" would be
+        // said too early.
+        complete={
+          !needsSetup && unchosen === 0 && progress.done === progress.total
+        }
+        onOpen={setOpen}
+      />
       <VaccineSourceRow text={VACCINES.disclaimer} />
       {needsSetup ? (
         <section className="flex flex-col gap-3">
