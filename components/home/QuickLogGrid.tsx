@@ -13,7 +13,7 @@ const INSTANTS: { type: InstantType; label: string }[] = [
 ];
 
 const BUTTON =
-  "flex flex-col items-center gap-1.5 transition-transform duration-[120ms] active:scale-[0.97]";
+  "flex flex-col items-center gap-1 transition-transform duration-[120ms] active:scale-[0.97]";
 // Spec 2026-12-24 R10: 58 px tiles with 20 px corners.
 const TILE = "flex size-[58px] items-center justify-center rounded-[20px]";
 const LABEL = "text-xs leading-4 font-medium text-ink";
@@ -29,7 +29,7 @@ export function QuickLogGrid({
   onMore: () => void;
 }) {
   return (
-    <section className="flex flex-col gap-2.5">
+    <section className="flex flex-col gap-2">
       <h2 className={GROUP_LABEL}>Ghi nhanh</h2>
       <div className="grid grid-cols-5 gap-1">
         {INSTANTS.map(({ type, label }) => (

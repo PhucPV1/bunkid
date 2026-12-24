@@ -165,7 +165,7 @@ export function StatusCardView({
       as="section"
       radius="hero"
       className={cx(
-        "flex flex-col gap-3 p-4 shadow-[0_10px_40px_rgb(0_0_0/0.10)] in-data-[theme=dark]:shadow-[0_10px_40px_rgb(0_0_0/0.40)] in-data-[theme=night]:shadow-none",
+        "flex flex-col gap-2.5 p-4 shadow-[0_10px_40px_rgb(0_0_0/0.10)] in-data-[theme=dark]:shadow-[0_10px_40px_rgb(0_0_0/0.40)] in-data-[theme=night]:shadow-none",
         state.kind === "overdue" && "border-warn!",
       )}
     >

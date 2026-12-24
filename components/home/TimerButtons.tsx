@@ -37,7 +37,7 @@ export function TimerButtons({
   onLate?: () => void;
 }) {
   return (
-    <section className="flex flex-col gap-2.5">
+    <section className="flex flex-col gap-2">
       {onLate ? (
         <div className="flex items-center justify-between gap-3">
           <h2 className={GROUP_LABEL}>Bấm giờ</h2>
@@ -61,7 +61,7 @@ export function TimerButtons({
                 suggested ? `${label}, ${NEXT_SIDE_LABEL.toLowerCase()}` : label
               }
               onClick={() => onTimer(action.button)}
-              className="flex flex-col items-center gap-1.5 transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50"
+              className="flex flex-col items-center gap-1 transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50"
             >
               <span
                 className={cx(
