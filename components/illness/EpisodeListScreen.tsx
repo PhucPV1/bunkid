@@ -155,7 +155,7 @@ export function EpisodeListScreen({
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2 pb-4">
       <PageHeader
         title="Đợt ốm"
-        back={{ href: "/suc-khoe", label: "Sức khỏe" }}
+        back={{ href: "/suc-khoe", label: "Lớn lên" }}
       />
       {waitingForNetwork(episodes) ? (
         <NeedsNetwork what="đợt ốm" />

@@ -69,7 +69,7 @@ export function MilestonesScreen({
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
         title={MILESTONES.title}
-        back={{ href: "/suc-khoe", label: "Sức khỏe" }}
+        back={{ href: "/suc-khoe", label: "Lớn lên" }}
       />
       {marks.isError && !marks.data && (
         <ErrorCard

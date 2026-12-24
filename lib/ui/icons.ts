@@ -55,6 +55,8 @@ export const ICON_PATHS = {
   play: "M7 4v16l13-8z",
   // Spec 2026-11-25 §3.6.
   pulse: "M3 12h4l2.5-6 4 12 2.5-6h5",
+  sprout:
+    "M12 21v-9M12 12c0-4 2.5-7 8-7c0 5-3 8-8 7zM12 15c0-3-2-5.5-7-5.5c0 4 2.5 6.5 7 5.5z",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   alert: "M12 3 2 20h20zM12 10v4M12 17h.01",

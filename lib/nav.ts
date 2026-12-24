@@ -7,7 +7,8 @@ export type Tab = { key: TabKey; href: string; label: string; icon: IconName };
 export const TABS: Tab[] = [
   { key: "home", href: "/", label: "Hôm nay", icon: "home" },
   { key: "history", href: "/nhat-ky", label: "Nhật ký", icon: "list" },
-  { key: "health", href: "/suc-khoe", label: "Sức khỏe", icon: "pulse" },
+  // Spec 2026-12-24 R31: the tab keeps its key and its address.
+  { key: "health", href: "/suc-khoe", label: "Lớn lên", icon: "sprout" },
   { key: "tools", href: "/tien-ich", label: "Tiện ích", icon: "grid" },
 ];
 
@@ -19,7 +20,7 @@ export type NavItem = {
   detail?: string;
 };
 
-// Spec 2026-11-25 §3.4: the Sức khỏe page.
+// Spec 2026-11-25 §3.4 and 2026-12-24 §5.4: the Lớn lên page.
 export const HEALTH_EMERGENCY = {
   label: "Khẩn cấp",
   href: "/khan-cap",
@@ -61,7 +62,7 @@ export const HEALTH_STATS: NavItem = {
 
 export const HEALTH_SICK: NavItem[] = [
   // Spec 2026-11-26 §6.1: first of "Khi bé ốm". /dot-om/chi-tiet lights the
-  // Sức khỏe tab through this prefix.
+  // Lớn lên tab through this prefix.
   {
     label: "Đợt ốm",
     href: "/dot-om",
@@ -124,7 +125,7 @@ export const TOOLS: NavItem[] = [
   },
 ];
 
-// Spec 2026-11-25 §3.1: the pages that light up the Sức khỏe tab. /kham-pha
+// Spec 2026-11-25 §3.1: the pages that light up the Lớn lên tab. /kham-pha
 // and /cam-nang redirect to it.
 const HEALTH_PREFIXES = [
   "/suc-khoe",

@@ -54,7 +54,7 @@ export function VaccineScreen({
   const header = (
     <PageHeader
       title="Tiêm chủng"
-      back={{ href: "/suc-khoe", label: "Sức khỏe" }}
+      back={{ href: "/suc-khoe", label: "Lớn lên" }}
     />
   );
 

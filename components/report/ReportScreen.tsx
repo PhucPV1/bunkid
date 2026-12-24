@@ -156,7 +156,7 @@ export function ReportScreen({
       <div className="flex flex-col gap-[18px] print:hidden">
         <PageHeader
           title="Báo cáo cho bác sĩ"
-          back={{ href: "/suc-khoe", label: "Sức khỏe" }}
+          back={{ href: "/suc-khoe", label: "Lớn lên" }}
         />
         <Segmented
           label="Khoảng thời gian"

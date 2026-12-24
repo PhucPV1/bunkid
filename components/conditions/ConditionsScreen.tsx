@@ -15,7 +15,7 @@ export function ConditionsScreen() {
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
         title={CONDITIONS.title}
-        back={{ href: "/suc-khoe", label: "Sức khỏe" }}
+        back={{ href: "/suc-khoe", label: "Lớn lên" }}
       />
       <p className="px-1 text-base text-ink">{CONDITIONS.intro}</p>
       <div className="flex flex-col gap-2.5">

@@ -260,7 +260,7 @@ export function HealthScreen({ baby }: { baby: Baby }) {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">
-      <PageHeader title="Sức khỏe" />
+      <PageHeader title="Lớn lên" />
 
       {attention.length > 0 && <AttentionList items={attention} />}
 
