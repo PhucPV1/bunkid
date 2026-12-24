@@ -57,6 +57,15 @@ export const SCENE_PATHS: string[] = SCENE_POSES.flatMap((pose) =>
   ),
 );
 
+// The colour at the top of each scene's sky (the first stop of its "sky"
+// gradient in public/art/scenes/). The status bar takes it on the home page,
+// and the greeting is read on it.
+export const SKY_TOP: Record<ArtFamily, Record<DayPeriod, string>> = {
+  light: { sang: "#BFE0F7", trua: "#A9D6F8", chieu: "#FFD3A6", toi: "#BFB2EE" },
+  dark: { sang: "#2A3552", trua: "#243A5C", chieu: "#4A3350", toi: "#1B1638" },
+  night: { sang: "#0A0705", trua: "#0A0705", chieu: "#0A0705", toi: "#0A0705" },
+};
+
 const GREETING: Record<DayPeriod, string> = {
   sang: "Chào buổi sáng",
   trua: "Chào buổi trưa",
