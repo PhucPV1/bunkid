@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { LateButton } from "@/components/home/LateButton";
-import { findElements, hostElements } from "@/components/ui/testTree";
+import { artMark, findElements, hostElements } from "@/components/ui/testTree";
 import { QUICK_ACTIONS } from "@/lib/rules/quickActions";
 import type { RunningLog } from "@/lib/rules/timer";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -40,18 +40,22 @@ describe("QuickActionGrid", () => {
         count,
       );
       expect(part.match(/size-\[38px\]/g)).toHaveLength(count);
-      expect(part.match(/width="20" height="20"/g)).toHaveLength(count);
+      // Spec 2026-12-24 R12: the art icon, 24 px in the 38 px chip.
+      expect(part.match(/width="24" height="24"/g)).toHaveLength(count);
+      expect(part).not.toContain('stroke="currentColor"');
       expect(part).not.toContain("size-[58px]");
     }
     expect(other).toContain("bg-cat-med/15 text-cat-med");
-    expect(other).toContain(`d="${ICON_PATHS.pulse}"`);
+    expect(other).toContain(artMark("symptom"));
     expect(other.indexOf(">Triệu chứng</span>")).toBeLessThan(
       other.indexOf(">Ăn dặm</span>"),
     );
     expect(timers).not.toContain("h-[84px]");
     expect(html).toContain("bg-cat-diaper/15 text-cat-diaper");
+    for (const name of ["diaper", "solids", "water", "bath", "note"] as const)
+      expect(html, name).toContain(artMark(name));
     for (const icon of ["drop", "bowl", "glass", "bath", "doc"] as const)
-      expect(html).toContain(`d="${ICON_PATHS[icon]}"`);
+      expect(html).not.toContain(`d="${ICON_PATHS[icon]}"`);
   });
 
   // Spec 2026-11-19 §5.4.
@@ -60,18 +64,21 @@ describe("QuickActionGrid", () => {
     expect(timers).toContain('<div class="grid grid-cols-5 gap-1">');
     expect(timers.match(/<button/g)).toHaveLength(5);
     expect(timers.match(/size-\[58px\]/g)).toHaveLength(5);
-    expect(timers.match(/width="24" height="24"/g)).toHaveLength(5);
-    expect(timers.match(/stroke-width="2.2"/g)).toHaveLength(5);
+    // Spec 2026-12-24 R12: round here, the art icon on its tint.
+    expect(timers.match(/width="38" height="38"/g)).toHaveLength(5);
+    expect(timers).not.toContain('stroke="currentColor"');
     const labels = [
       ...timers.matchAll(
         /text-xs leading-4 font-medium whitespace-nowrap text-ink">([^<]+)</g,
       ),
     ].map((m) => m[1]);
     expect(labels).toEqual(["Bú trái", "Bú phải", "Ngủ", "Hút sữa", "Nằm sấp"]);
-    expect(timers).toContain("rounded-full glass text-cat-feed");
-    expect(timers).toContain("rounded-full glass text-cat-sleep");
-    for (const icon of ["heart", "moon", "cup", "smile"] as const)
-      expect(timers).toContain(`d="${ICON_PATHS[icon]}"`);
+    expect(timers).toContain("rounded-full bg-cat-feed/15 text-cat-feed");
+    expect(timers).toContain("rounded-full bg-cat-sleep/15 text-cat-sleep");
+    expect(timers).not.toContain("glass");
+    expect(timers).not.toContain("ring-");
+    for (const name of ["feed", "sleep", "pump", "tummy"] as const)
+      expect(timers, name).toContain(artMark(name));
     expect(html).not.toContain("Dừng");
   });
 
@@ -107,7 +114,7 @@ describe("QuickActionGrid", () => {
     expect(html).not.toContain("bấm giờ");
   });
 
-  it("a running timer fills its circle and bolds its label; Dừng … is only read out", () => {
+  it("a running timer rings its circle and bolds its label; Dừng … is only read out", () => {
     const running = renderToStaticMarkup(
       <QuickActionGrid running={[leftFeed]} onPick={() => {}} />,
     );
@@ -115,13 +122,16 @@ describe("QuickActionGrid", () => {
     expect(running).toContain('aria-label="Dừng bú trái"');
     expect(running).toContain('aria-label="Bú phải"');
     expect(running).not.toContain(">Dừng");
-    expect(running).toContain("bg-cat-feed ring-4 ring-cat-feed/30 text-bg");
+    expect(running).toContain(
+      "rounded-full bg-cat-feed/15 text-cat-feed ring-[3px] ring-cat-feed/45",
+    );
+    expect(running.match(/ring-\[3px\]/g)).toHaveLength(1);
     expect(running).toContain(
       '<span class="text-xs leading-4 font-bold whitespace-nowrap text-ink">Bú trái</span>',
     );
-    expect(
-      running.match(/font-bold whitespace-nowrap text-ink/g),
-    ).toHaveLength(1);
+    expect(running.match(/font-bold whitespace-nowrap text-ink/g)).toHaveLength(
+      1,
+    );
     expect(running).toContain(
       'font-medium whitespace-nowrap text-ink">Bú phải</span>',
     );
@@ -160,7 +170,13 @@ describe("QuickActionGrid groups", () => {
     );
     expect(titlesOf(html)).toEqual(["Khác"]);
     expect(html.match(/<button/g)).toHaveLength(5);
-    for (const label of ["Triệu chứng", "Nhiệt độ", "Ăn dặm", "Uống nước", "Ghi chú"])
+    for (const label of [
+      "Triệu chứng",
+      "Nhiệt độ",
+      "Ăn dặm",
+      "Uống nước",
+      "Ghi chú",
+    ])
       expect(html).toContain(`>${label}</span>`);
     expect(html).not.toContain("Thay tã");
     expect(html).not.toContain("Bú trái");
