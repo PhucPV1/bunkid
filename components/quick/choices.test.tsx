@@ -76,6 +76,7 @@ describe("MedicineFields", () => {
     onChange: () => {},
     names: ["Paracetamol"],
     onPick: () => {},
+    auto: false,
     warnings: [] as string[],
   };
 
@@ -134,5 +135,17 @@ describe("MedicineFields", () => {
     (dha.props.onClick as () => void)();
     (recent.props.onClick as () => void)();
     expect(onPick.mock.calls).toEqual([["DHA"], ["Paracetamol"]]);
+  });
+
+  // Spec 2026-12-24 (lần 2) R3 (T2).
+  it("says under the switch that the name turned it on, only when it did", () => {
+    const line =
+      '<p class="px-1 text-[13px] text-muted">Tự bật theo tên thuốc.</p>';
+    const auto = renderToStaticMarkup(<MedicineFields {...props} auto />);
+    expect(auto).toContain(line);
+    expect(auto.indexOf('role="switch"')).toBeLessThan(auto.indexOf(line));
+    expect(renderToStaticMarkup(<MedicineFields {...props} />)).not.toContain(
+      "Tự bật theo tên thuốc.",
+    );
   });
 });

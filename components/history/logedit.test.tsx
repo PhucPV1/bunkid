@@ -1,10 +1,49 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { artMark } from "@/components/ui/testTree";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FieldList } from "@/components/quick/FieldList";
+import type { Sheet } from "@/components/ui/Sheet";
+import { keptState } from "@/components/ui/testState";
+import { artMark, hostElements } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
 import { LogEditSheet } from "./LogEditSheet";
+
+// What the edit sheet hands its Sheet and its fields; both are still drawn.
+const seen = vi.hoisted(() => ({
+  sheet: null as ComponentProps<typeof Sheet> | null,
+  fields: null as ComponentProps<typeof FieldList> | null,
+}));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/components/ui/Sheet", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
+  return {
+    ...actual,
+    Sheet: (props: ComponentProps<typeof Sheet>) => {
+      seen.sheet = props;
+      return actual.Sheet(props);
+    },
+  };
+});
+vi.mock("@/components/quick/FieldList", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/quick/FieldList")>();
+  return {
+    FieldList: (props: ComponentProps<typeof FieldList>) => {
+      seen.fields = props;
+      return actual.FieldList(props);
+    },
+  };
+});
+
+beforeEach(() => {
+  keptState.reset();
+  seen.sheet = null;
+  seen.fields = null;
+});
 
 const diaper = {
   id: "d1",
@@ -19,8 +58,9 @@ const diaper = {
   updated_at: "2026-11-14T04:00:00.000Z",
 } as LogRow;
 
-const render = (props: Partial<ComponentProps<typeof LogEditSheet>>) =>
-  renderToStaticMarkup(
+const render = (props: Partial<ComponentProps<typeof LogEditSheet>>) => {
+  keptState.rewind();
+  return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <LogEditSheet
         babyId="b1"
@@ -34,6 +74,28 @@ const render = (props: Partial<ComponentProps<typeof LogEditSheet>>) =>
       />
     </QueryClientProvider>,
   );
+};
+
+// Picks a type in "Loại", as a person would.
+function pickType(type: string) {
+  const [select] = hostElements(seen.sheet?.children, "select");
+  (select as ReactElement<{ onChange: (e: unknown) => void }>).props.onChange({
+    target: { value: type },
+  });
+}
+
+function changeField(change: Record<string, string | boolean>) {
+  if (!seen.fields) throw new Error("no fields");
+  seen.fields.onChange({ ...seen.fields.values, ...change });
+}
+
+const paracetamol = {
+  ...diaper,
+  id: "m1",
+  type: "medicine",
+  details: { name: "Paracetamol", amount: 2.5, unit: "ml", antipyretic: false },
+  note: null,
+} as LogRow;
 
 describe("LogEditSheet", () => {
   it("new log: type picker, fields, start and end, Lưu, no delete", () => {
@@ -198,5 +260,58 @@ describe("LogEditSheet", () => {
     expect(html).toMatch(/<input[^>]*maxLength="80"[^>]*value="Cháo bí đỏ"/);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Nhiều<\/button>/);
     expect(html).toContain(">Ghi chú</span>");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R2, R3, R4, R80 (T2).
+describe("LogEditSheet: the fever switch follows the name", () => {
+  const LINE = "Tự bật theo tên thuốc.";
+
+  it("a new log: typing a fever medicine turns it on; a hand on it wins", () => {
+    render({});
+    pickType("medicine");
+    expect(render({})).toContain('aria-checked="false"');
+    changeField({ name: "Hapacol" });
+    const on = render({});
+    expect(on).toContain('value="Hapacol"');
+    expect(on).toContain('aria-checked="true"');
+    expect(on).toContain(LINE);
+    changeField({ antipyretic: false });
+    const off = render({});
+    expect(off).toContain('aria-checked="false"');
+    expect(off).not.toContain(LINE);
+    changeField({ name: "Hapacol 150" });
+    expect(render({})).toContain('aria-checked="false"');
+  });
+
+  it("another type starts without the line, also when Thuốc comes back", () => {
+    render({});
+    pickType("medicine");
+    render({});
+    changeField({ name: "Hapacol" });
+    expect(render({})).toContain(LINE);
+    pickType("bottle");
+    expect(render({})).not.toContain(LINE);
+    changeField({ ml: "60" });
+    expect(render({})).toContain('value="60"');
+    pickType("medicine");
+    const html = render({});
+    expect(html).toContain('aria-checked="false"');
+    expect(html).not.toContain(LINE);
+  });
+
+  it("a saved log keeps its switch until its name is known anew", () => {
+    const show = () => render({ log: paracetamol });
+    const opened = show();
+    expect(opened).toContain('aria-checked="false"');
+    expect(opened).not.toContain(LINE);
+    changeField({ amount: "3" });
+    expect(show()).toContain('aria-checked="false"');
+    changeField({ name: "Para" });
+    expect(show()).toContain('aria-checked="false"');
+    changeField({ name: "Paracetamol" });
+    const again = show();
+    expect(again).toContain('aria-checked="true"');
+    expect(again).toContain(LINE);
   });
 });

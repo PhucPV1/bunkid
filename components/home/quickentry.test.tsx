@@ -1,10 +1,36 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MedicineFields } from "@/components/quick/MedicineFields";
+import { keptState } from "@/components/ui/testState";
 import { artMark } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
 import { QuickEntrySheet } from "./QuickEntrySheet";
+
+// What the sheet hands its medicine fields; they are still drawn.
+const seen = vi.hoisted(() => ({
+  medicine: null as ComponentProps<typeof MedicineFields> | null,
+}));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/components/quick/MedicineFields", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/quick/MedicineFields")>();
+  return {
+    MedicineFields: (props: ComponentProps<typeof MedicineFields>) => {
+      seen.medicine = props;
+      return actual.MedicineFields(props);
+    },
+  };
+});
+
+beforeEach(() => {
+  keptState.reset();
+  seen.medicine = null;
+});
 
 const bottle = {
   id: "b1",
@@ -23,12 +49,14 @@ const render = (
   props: Partial<ComponentProps<typeof QuickEntrySheet>> & {
     type: ComponentProps<typeof QuickEntrySheet>["type"];
   },
-) =>
-  renderToStaticMarkup(
+) => {
+  keptState.rewind();
+  return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <QuickEntrySheet babyId="b" userId="u1" onClose={() => {}} {...props} />
     </QueryClientProvider>,
   );
+};
 
 describe("QuickEntrySheet", () => {
   it("is a glass sheet with the category chip, time chips and a 56 px Lưu that submits the form", () => {
@@ -155,5 +183,68 @@ describe("QuickEntrySheet", () => {
     const recent = html.slice(html.indexOf('aria-label="Thuốc gần đây"'));
     expect(recent).toContain(">Paracetamol</button>");
     expect(recent).not.toContain(">DHA</button>");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R2, R3, R4, R80 (T2).
+describe("QuickEntrySheet: the fever switch follows the name", () => {
+  const LINE = "Tự bật theo tên thuốc.";
+  const logs = [
+    {
+      ...bottle,
+      id: "m1",
+      type: "medicine",
+      details: {
+        name: "Paracetamol",
+        amount: 2.5,
+        unit: "ml",
+        antipyretic: false,
+      },
+    } as LogRow,
+  ];
+  const show = () => render({ type: "medicine", recentLogs: logs });
+  const fields = () => {
+    if (!seen.medicine) throw new Error("no medicine fields");
+    return seen.medicine;
+  };
+  const type = (change: Record<string, string | boolean>) => {
+    fields().onChange({ ...fields().values, ...change });
+    return show();
+  };
+
+  it("typing a fever medicine turns it on; a hand on the switch wins", () => {
+    expect(show()).toContain('aria-checked="false"');
+    expect(type({ name: "Hapa" })).toContain('aria-checked="false"');
+    const on = type({ name: "Hapacol" });
+    expect(on).toContain('value="Hapacol"');
+    expect(on).toContain('aria-checked="true"');
+    expect(on).toContain(LINE);
+    const off = type({ antipyretic: false });
+    expect(off).toContain('aria-checked="false"');
+    expect(off).not.toContain(LINE);
+    expect(type({ name: "Hapacol 150" })).toContain('aria-checked="false"');
+  });
+
+  it("a name no longer known: the switch the name turned on goes off, and the line with it", () => {
+    show();
+    expect(type({ name: "Hapacol" })).toContain('aria-checked="true"');
+    const html = type({ name: "Hapaco" });
+    expect(html).toContain('aria-checked="false"');
+    expect(html).not.toContain(LINE);
+  });
+
+  it("a chip fills the dose in and turns the switch on by the name", () => {
+    show();
+    fields().onPick("Paracetamol");
+    const html = show();
+    expect(html).toContain('value="Paracetamol"');
+    expect(html).toContain('value="2,5"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain(LINE);
+    fields().onPick("Vitamin D");
+    const drops = show();
+    expect(drops).toContain('value="Vitamin D"');
+    expect(drops).toContain('aria-checked="false"');
+    expect(drops).not.toContain(LINE);
   });
 });

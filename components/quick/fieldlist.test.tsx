@@ -148,4 +148,36 @@ describe("FieldList", () => {
     (segmented.props.onChange as (v: string) => void)("right");
     expect(onChange).toHaveBeenLastCalledWith({ side: "right" });
   });
+
+  // Spec 2026-12-24 (lần 2) R3 (T2).
+  it("a hint sits right under the field it is for", () => {
+    const props = {
+      fields: LOG_FIELDS.medicine,
+      values: { name: "Hapacol", amount: "", unit: "ml", antipyretic: true },
+      onChange: () => {},
+    };
+    const line = (text: string) =>
+      `<p class="px-1 text-[13px] text-muted">${text}</p>`;
+    const plain = html(props);
+    expect(plain).not.toContain("<p");
+    const last = html({ ...props, hints: { antipyretic: "Dưới công tắc." } });
+    expect(last).toBe(plain + line("Dưới công tắc."));
+    const first = html({ ...props, hints: { name: "Dưới tên." } });
+    expect(first.replace(line("Dưới tên."), "")).toBe(plain);
+    expect(first.indexOf('value="Hapacol"')).toBeLessThan(
+      first.indexOf(line("Dưới tên.")),
+    );
+    expect(first.indexOf(line("Dưới tên."))).toBeLessThan(
+      first.indexOf(">Lượng</span>"),
+    );
+    // A hint for a field that is not drawn is not drawn either.
+    expect(
+      html({
+        fields: LOG_FIELDS.diaper,
+        values: { wet: true, dirty: false, stoolColor: "" },
+        onChange: () => {},
+        hints: { stoolColor: "Không thấy." },
+      }),
+    ).not.toContain("Không thấy.");
+  });
 });
