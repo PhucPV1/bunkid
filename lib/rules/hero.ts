@@ -83,6 +83,26 @@ export function runningLabel(log: { type: string; details: unknown }): string {
   return `${doing} ${side === "left" ? "trái" : "phải"}`;
 }
 
+// Spec 2026-12-24 (lần 2) R10: a running clock is written with unit letters,
+// so it is never read as a time of day: "45s", "21p 30s", "1g 05p". From one
+// hour the seconds are dropped.
+export type ClockPart = { value: string; unit: "g" | "p" | "s" };
+
+export function clockParts(ms: number): ClockPart[] {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  if (total < 60) return [{ value: String(total), unit: "s" }];
+  const two = (n: number) => String(n).padStart(2, "0");
+  if (total < 3600)
+    return [
+      { value: String(Math.floor(total / 60)), unit: "p" },
+      { value: two(total % 60), unit: "s" },
+    ];
+  return [
+    { value: String(Math.floor(total / 3600)), unit: "g" },
+    { value: two(Math.floor((total % 3600) / 60)), unit: "p" },
+  ];
+}
+
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(total / 3600);

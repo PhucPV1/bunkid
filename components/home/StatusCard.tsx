@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { PendingMark } from "@/components/sync/PendingMark";
 import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
 import {
-  formatClock,
+  clockParts,
   formatMinutes,
   runningLabel,
   type HeroState,
@@ -18,10 +18,13 @@ import { cx } from "@/lib/ui/cx";
 // The label gives way to the age chip beside it: it is cut, never the chip.
 const LABEL =
   "min-w-0 flex-1 truncate text-[13px] leading-[18px] font-semibold tracking-[0.04em] uppercase";
-const BIG =
-  "font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums";
-const BIG_40 = "text-[40px] leading-[44px]";
-const BIG_32 = "text-[32px] leading-[38px]";
+const BIG = "tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums";
+// Spec 2026-12-24 (lần 2) R12: the digits of the running clock, and the unit
+// letter after them. leading-none keeps the smaller letter from making the
+// 44 px line taller; the margins are those of the drawing the user chose.
+const BIG_40 = "text-[40px] leading-[44px] font-bold";
+const UNIT = "mr-0.5 ml-px text-[22px] leading-none font-semibold";
+const BIG_32 = "text-[32px] leading-[38px] font-semibold";
 const SUB =
   "text-[13px] leading-[18px] whitespace-nowrap text-muted tabular-nums";
 // Spec 2026-12-24 R22.
@@ -40,7 +43,7 @@ function stateRow(parts: {
   icon: ReactNode;
   label: string;
   labelTone: string;
-  big: string;
+  big: ReactNode;
   bigSize: string;
   sub: ReactNode;
   age: string;
@@ -95,19 +98,28 @@ export function StatusCardView({
   if (state.kind === "running") {
     const log = state.log;
     const category = categoryOf(log.type);
-    const clock = formatClock(now.getTime() - Date.parse(log.started_at));
+    const clock = clockParts(now.getTime() - Date.parse(log.started_at));
     row = stateRow({
       circle: cx(CATEGORY_CHIP[category.token], CATEGORY_RING[category.token]),
       icon: <ArtIcon name={category.art} size={36} />,
       label: runningLabel(log),
       labelTone: "text-muted",
-      big: clock,
-      bigSize: clock.length > 5 ? BIG_32 : BIG_40,
+      // "21p 30s": the space between two parts is the unit letter's own, so
+      // it is as narrow as the letter (4 px, 6 px with the margin).
+      big: clock.map((part, index) => (
+        <Fragment key={part.unit}>
+          {part.value}
+          <span className={UNIT}>
+            {index < clock.length - 1 ? `${part.unit} ` : part.unit}
+          </span>
+        </Fragment>
+      )),
+      bigSize: BIG_40,
       sub: (
         <span className={cx("flex items-center gap-1", SUB)}>
           <span className="truncate">{who}</span>
           <span className="shrink-0">
-            · từ {formatVnTime(new Date(log.started_at))}
+            bấm lúc {formatVnTime(new Date(log.started_at))}
           </span>
           <PendingMark pending={pending} />
         </span>
