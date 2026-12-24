@@ -102,7 +102,15 @@ vi.mock("./DoseGrid", async (importOriginal) => {
 });
 
 const CHOSEN = { dtp_combo: "6in1" };
-const CARD = /<button type="button" class="glass [^"]*rounded-\[28px\]/;
+// Spec 2026-12-24 R90: the summary card that took the place of NextDoseCard.
+const CARD =
+  /<div class="flex flex-col gap-3\.5 rounded-\[28px\] border p-4 text-ink /;
+// The card alone: from its opening tag to the end of its progress bar.
+function cardOf(html: string) {
+  const start = html.search(CARD);
+  const bar = html.indexOf('role="img"', start);
+  return html.slice(start, html.indexOf("</div></div></div>", bar));
+}
 
 const done = (code: string): VaccineDoseRow =>
   ({
@@ -151,13 +159,14 @@ beforeAll(() => {
 });
 afterAll(() => vi.useRealTimers());
 
-// Spec 2026-11-19 §7.
-describe("VaccineScreen: the cần làm trước card", () => {
+// Spec 2026-11-19 §7 and 2026-12-24 R90, R91.
+describe("VaccineScreen: the summary card", () => {
   it("sits right under the page header, above the source row, for the first open dose", () => {
     const html = render([]);
     expect(html).toMatch(CARD);
-    expect(html.match(/border-warn!/g)).toHaveLength(1);
+    expect(cardOf(html)).toContain("text-ink border-warn bg-bg");
     expect(html).toContain(">Quá hạn 67 ngày</span>");
+    expect(cardOf(html)).toContain('aria-label="Đã tiêm 0 trên 4 mũi"');
     expect(html).toContain(
       ">Hẹn Thứ Hai, 14/09/2026 · Tiêm chủng mở rộng</span>",
     );
@@ -172,40 +181,64 @@ describe("VaccineScreen: the cần làm trước card", () => {
   });
 
   it("moves on once a dose is marked: the next one by due date and code", () => {
-    const html = render([done("bcg")]);
-    const card = html.slice(html.search(CARD), html.indexOf("Nguồn lịch tiêm"));
-    expect(card).toContain(">Quá hạn 6 ngày</span>");
-    expect(card).toContain(">6 trong 1 mũi 1</span>");
-    expect(card).toContain(">Hẹn Thứ Bảy, 14/11/2026 · Dịch vụ</span>");
+    const html = cardOf(render([done("bcg")]));
+    expect(html).toContain(">Quá hạn 6 ngày</span>");
+    expect(html).toContain(">6 trong 1 mũi 1</span>");
+    expect(html).toContain(">Hẹn Thứ Bảy, 14/11/2026 · Dịch vụ</span>");
+    expect(html).toContain('aria-label="Đã tiêm 1 trên 4 mũi"');
   });
 
   it("passes over the doses of a group with no series chosen", () => {
-    const html = render([done("bcg")], {}, false);
-    const card = html.slice(html.search(CARD), html.indexOf("Nguồn lịch tiêm"));
-    expect(card).toContain(">Phế cầu mũi 1</span>");
+    const html = cardOf(render([done("bcg")], {}, false));
+    expect(html).toContain(">Phế cầu mũi 1</span>");
+    // Spec R109: the group's dose is not counted either.
+    expect(html).toContain('aria-label="Đã tiêm 1 trên 3 mũi"');
   });
 
   it("a dose that is not overdue: no warn border", () => {
-    const html = render([done("bcg"), done("hexa"), done("pcv")]);
-    const card = html.slice(html.search(CARD), html.indexOf("Nguồn lịch tiêm"));
-    expect(card).toContain(">Mũi tiếp theo</span>");
-    expect(card).toContain(">Sởi mũi 1</span>");
-    expect(html).not.toContain("border-warn!");
+    const html = cardOf(render([done("bcg"), done("hexa"), done("pcv")]));
+    expect(html).toContain(">Mũi tiếp theo</span>");
+    expect(html).toContain(">Sởi mũi 1</span>");
+    expect(html).toContain("text-ink border-edge bg-bg");
+    expect(html).not.toContain("border-warn");
+    expect(html).toContain('aria-label="Đã tiêm 3 trên 4 mũi"');
   });
 
-  it("is hidden during setup", () => {
+  it("during setup it has no dose to do first, only the progress", () => {
     const html = render([], {});
     expect(html).toContain(">Thiết lập lịch tiêm</h2>");
-    expect(html).not.toMatch(CARD);
+    expect(html).toMatch(CARD);
+    expect(cardOf(html)).not.toContain("<button");
+    expect(cardOf(html)).toContain('aria-label="Đã tiêm 0 trên 3 mũi"');
     expect(html).not.toContain("Quá hạn 67 ngày");
+    expect(html).not.toContain("Đã tiêm đủ");
   });
 
-  it("is hidden when no dose is left to do", () => {
+  it("when no dose is left to do it says every dose is given", () => {
     const html = render(["bcg", "hexa", "pcv", "mmr"].map(done));
     expect(
       html.match(/aria-label="[^"]*: Đã tiêm 15\/11\/2026"/g),
     ).toHaveLength(4);
-    expect(html).not.toMatch(CARD);
+    expect(cardOf(html)).not.toContain("<button");
+    expect(cardOf(html)).toContain(">Đã tiêm đủ các mũi trong lịch</p>");
+    expect(cardOf(html)).toContain('aria-label="Đã tiêm 4 trên 4 mũi"');
+  });
+
+  // The group's dose is not counted (R109), so a full bar is reached while
+  // a series is still to be chosen: the card must not call that complete.
+  it("every counted dose given but a group has no series chosen: no complete line", () => {
+    const html = render(["bcg", "pcv", "mmr"].map(done), {}, false);
+    expect(html).toContain("Còn 1 nhóm chưa chọn loại vaccine");
+    expect(cardOf(html)).toContain('aria-label="Đã tiêm 3 trên 3 mũi"');
+    expect(cardOf(html)).not.toContain("Đã tiêm đủ");
+    expect(cardOf(html)).not.toContain("<button");
+  });
+
+  it("the same during setup: only the progress", () => {
+    const html = render(["bcg", "pcv", "mmr"].map(done), {});
+    expect(html).toContain(">Thiết lập lịch tiêm</h2>");
+    expect(cardOf(html)).toContain('aria-label="Đã tiêm 3 trên 3 mũi"');
+    expect(html).not.toContain("Đã tiêm đủ");
   });
 
   it("is hidden while the doses load", () => {
