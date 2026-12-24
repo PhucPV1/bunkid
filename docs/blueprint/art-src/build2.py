@@ -14,6 +14,20 @@ PERIODS = ["sang", "trua", "chieu", "toi"]
 POSES = ["awake", "sleep"]
 THEMES = ["light", "dark", "night"]
 
+# The frame of a scene (spec 2026-12-24 lần 2, R17). The status card of the
+# home page starts at CARD, 75% of the height; what lies below it is under the
+# card. The greeting and the baby's name are read over the band left of BAND_X
+# and above BAND_Y, so nothing but sky may be drawn there (R18).
+W, H = 390, 244
+CARD = 183
+BAND_X, BAND_Y = 240, 66
+# The awake baby is drawn smaller so that its head fits between the band and
+# the card (R18: a factor from 0.8 to 1.0); the sleeping baby keeps its size
+# and the whole bed moves up by SLEEP_UP.
+AWAKE_SCALE = 0.9
+AWAKE_HEAD_Y = 133
+SLEEP_UP = 84
+
 # Page colour under the scene, per theme (lavender stands in for the 5 light themes).
 PAGE = {"light": "#E3DDE9", "dark": "#0F0B12", "night": "#0A0705"}
 
@@ -34,9 +48,15 @@ SKY = {
     "night": {p: ("#0A0705", "#1C1009") for p in PERIODS},
 }
 BODY = {
-    "sang": (78, 132, 26, "#FFD27A"),
+    "sang": (62, 95, 26, "#FFD27A"),
     "trua": (318, 70, 30, "#FFD764"),
-    "chieu": (322, 138, 30, "#FFB25C"),
+    "chieu": (344, 97, 30, "#FFB25C"),
+}
+# Three clouds per daytime sky, as (x, y, scale, opacity).
+CLOUDS = {
+    "sang": [(326, 114, 0.9, 0.9), (254, 94, 0.5, 0.8), (20, 134, 0.42, 0.85)],
+    "trua": [(64, 114, 0.9, 0.9), (252, 100, 0.5, 0.8), (366, 126, 0.42, 0.85)],
+    "chieu": [(62, 116, 0.9, 0.9), (262, 94, 0.5, 0.8), (16, 148, 0.42, 0.85)],
 }
 HILLS = {
     "sang": ("#D5EFC6", "#BFE5B0", "#A5D896"),
@@ -87,7 +107,7 @@ def remap(text, theme):
 def sky_part(period, theme):
     top, bottom = SKY[theme][period]
     defs = grad("sky", top, bottom)
-    b = '<rect width="390" height="340" fill="url(#sky)"/>'
+    b = f'<rect width="{W}" height="{H}" fill="url(#sky)"/>'
     fig = ""
     if period == "toi":
         glow = "#FFF6D6"
@@ -96,17 +116,16 @@ def sky_part(period, theme):
         fig += '<circle cx="322" cy="92" r="3" fill="#F6D67C"/><circle cx="334" cy="74" r="2" fill="#F6D67C"/>'
         # No star or cloud in the top 66 of the picture left of x = 240: the
         # greeting and the baby's name are read there, in every theme.
-        for x, y, r, o in [(52, 98, 7, 0.95), (150, 84, 4, 0.8), (252, 84, 5, 0.9), (250, 30, 3.5, 0.7), (30, 128, 4, 0.7), (228, 122, 4, 0.75), (366, 150, 4, 0.7)]:
+        for x, y, r, o in [(52, 96, 7, 0.95), (24, 76, 4, 0.7), (102, 82, 3.5, 0.75), (150, 74, 4, 0.8), (238, 72, 4, 0.9), (250, 30, 3.5, 0.7), (372, 132, 4, 0.7)]:
             fig += star(x, y, r, "#FFFFFF", o)
-        fig += cloud(70, 150, 0.9, "#FFFFFF", 0.5) + cloud(300, 176, 0.7, "#FFFFFF", 0.45)
+        fig += cloud(72, 124, 0.62, "#FFFFFF", 0.5) + cloud(266, 104, 0.5, "#FFFFFF", 0.45)
     else:
         x, y, r, colour = BODY[period]
         glow = "#FFF1B8"
         fig += f'<circle cx="{x}" cy="{y}" r="{r * 2.8}" fill="url(#glow)"/><circle cx="{x}" cy="{y}" r="{r}" fill="{colour}"/>'
         # The clouds stay below the header band, like the stars above.
-        cx = 318 if period == "sang" else 70
-        fig += cloud(cx, 112, 0.9, "#FFFFFF", 0.9) + cloud(236, 94, 0.55, "#FFFFFF", 0.8)
-        fig += cloud(350 if period != "chieu" else 60, 176, 0.6, "#FFFFFF", 0.85)
+        for cx, cy, s, o in CLOUDS[period]:
+            fig += cloud(cx, cy, s, "#FFFFFF", o)
     glow_def = (
         f'<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="{MAP[theme](glow)}" stop-opacity="{0.9 if theme == "light" else 0.45}"/>'
         f'<stop offset="1" stop-color="{MAP[theme](glow)}" stop-opacity="0"/></radialGradient>'
@@ -117,14 +136,17 @@ def sky_part(period, theme):
 def awake_part(period):
     h2, h1a, h1b = HILLS[period]
     defs = grad("hill1", h1a, h1b) + grad("hill2", h2, h1a) + grad("suit", "#FFE08A", "#FFD064")
-    b = '<path d="M-10 250Q90 180 210 236T400 214V340H-10Z" fill="url(#hill2)"/>'
-    b += '<path d="M-10 286Q120 226 240 272T400 262V340H-10Z" fill="url(#hill1)"/>'
-    for x, y in [(40, 300), (332, 292), (300, 318), (92, 318)]:
+    b = f'<path d="M-10 170Q90 100 210 156T400 134V{H}H-10Z" fill="url(#hill2)"/>'
+    b += f'<path d="M-10 206Q120 146 240 192T400 182V{H}H-10Z" fill="url(#hill1)"/>'
+    for x, y in [(40, 220), (332, 212), (300, 236), (92, 236)]:
         b += f'<g transform="translate({x} {y})">'
         for a in range(0, 360, 72):
             b += f'<ellipse cx="0" cy="-7.5" rx="3.6" ry="5" fill="#FFFFFF" transform="rotate({a})"/>'
         b += '<circle r="3.4" fill="#FFD764"/></g>'
-    b += '<g transform="translate(0 -28)">'
+    # The baby, drawn as before around its head at (195, 168), then scaled
+    # about that point and moved so the head sits at AWAKE_HEAD_Y.
+    s = AWAKE_SCALE
+    b += f'<g id="figure" transform="translate({round(195 * (1 - s), 2)} {round(AWAKE_HEAD_Y - 168 * s, 2)}) scale({s})">'
     b += f'<path d="M158 214Q132 176 124 164" fill="none" stroke="{SKIN}" stroke-width="20" stroke-linecap="round"/>'
     b += f'<path d="M232 214Q258 176 266 164" fill="none" stroke="{SKIN}" stroke-width="20" stroke-linecap="round"/>'
     b += f'<ellipse cx="150" cy="292" rx="30" ry="17" fill="{SKIN}" transform="rotate(-14 150 292)"/>'
@@ -134,13 +156,16 @@ def awake_part(period):
     b += '<path d="M242 226Q256 204 262 192L242 184Q230 204 220 214Z" fill="#FFD064"/>'
     b += star(195, 258, 12, "#FFFFFF", 0.9)
     b += head(195, 168, 46, False) + "</g>"
-    b += bunny(316, 262, 0.7)
+    b += bunny(306, 164, 0.7)
     return defs, b
 
 
 def sleep_part():
     defs = grad("blanket", "#F7B6C6", "#EE94AC")
-    b = cloud(120, 276, 2.3, "#FFFFFF", 0.95) + cloud(292, 290, 2.0, "#FFFFFF", 0.95)
+    # The bed as before, moved up as one piece; only the three Z differ, laid
+    # flatter so that none reaches the header band.
+    b = f'<g id="figure" transform="translate(0 {-SLEEP_UP})">'
+    b += cloud(120, 276, 2.3, "#FFFFFF", 0.95) + cloud(292, 290, 2.0, "#FFFFFF", 0.95)
     b += '<rect x="0" y="286" width="390" height="54" fill="#FFFFFF" opacity="0.95"/>'
     b += '<path d="M150 262C168 196 300 184 332 250C340 268 336 282 326 288L146 288Z" fill="url(#blanket)"/>'
     for x, y in [(206, 232), (246, 216), (286, 236), (228, 262), (270, 262), (310, 266), (186, 266)]:
@@ -150,8 +175,8 @@ def sleep_part():
     b += f'<circle cx="186" cy="246" r="9" fill="{SKIN}"/>'
     b += bunny(66, 250, 0.8)
     b += '<g fill="none" stroke="#7B66D9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">'
-    b += '<path d="M176 168h12l-12 14h12"/><path d="M198 142h9l-9 10h9" stroke-width="2.6"/><path d="M214 124h6l-6 7h6" stroke-width="2.2"/></g>'
-    return defs, b
+    b += '<path d="M178 176h12l-12 14h12"/><path d="M200 164h9l-9 10h9" stroke-width="2.6"/><path d="M218 156h6l-6 7h6" stroke-width="2.2"/></g>'
+    return defs, b + "</g>"
 
 
 def scene(pose, period, theme, fade_out=True):
@@ -162,15 +187,14 @@ def scene(pose, period, theme, fade_out=True):
         f'<linearGradient id="bottom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{page}" stop-opacity="0"/>'
         f'<stop offset="1" stop-color="{page}"/></linearGradient>'
     )
-    start = 284 if pose == "awake" else 280
     figures = remap(fig_body, theme)
     if theme != "light":
         figures = figures.replace(MAP[theme]("#7B66D9"), "#B9AEFF" if theme == "dark" else "#D9895C")
     if not fade_out:
         # The app fades the bottom with a CSS mask, so one file serves every theme of a family.
-        return svg(390, 340, sky_body + figures, sky_defs + remap(fig_defs, theme))
-    body = sky_body + figures + f'<rect x="0" y="{start}" width="390" height="{340 - start}" fill="url(#bottom)"/>'
-    return svg(390, 340, body, sky_defs + remap(fig_defs, theme) + fade)
+        return svg(W, H, sky_body + figures, sky_defs + remap(fig_defs, theme))
+    body = sky_body + figures + f'<rect x="0" y="{CARD}" width="{W}" height="{H - CARD}" fill="url(#bottom)"/>'
+    return svg(W, H, body, sky_defs + remap(fig_defs, theme) + fade)
 
 
 # ---- Extra icons -----------------------------------------------------------
@@ -293,9 +317,9 @@ row = 0
 for theme in THEMES:
     for pose in POSES:
         for col, period in enumerate(PERIODS):
-            cells.append(f'<image href="scene-{pose}-{period}-{theme}.svg" x="{col * 200}" y="{row * 180}" width="195" height="170"/>')
+            cells.append(f'<image href="scene-{pose}-{period}-{theme}.svg" x="{col * 200}" y="{row * 132}" width="195" height="122"/>')
         row += 1
-y0 = row * 180 + 10
+y0 = row * 132 + 10
 for i, name in enumerate(ICONS):
     x, y = 10 + (i % 8) * 98, y0 + (i // 8) * 98
     cells.append(f'<rect x="{x}" y="{y}" width="86" height="86" rx="24" fill="#EEE9F3"/>')
