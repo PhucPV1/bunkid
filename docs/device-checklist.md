@@ -188,7 +188,7 @@ Nhắc thức cũng bị tạm tắt chặn: kiểm ở bước 11, mục 5.
 
 ## Bước 12 — Tăng trưởng (M19)
 
-1. Tiện ích → Tăng trưởng → "+ Thêm lần đo": ngày đo, cân nặng (ví dụ "5,2"), chiều dài, vòng đầu theo sổ khám gần nhất → Lưu. Kỳ vọng: lần đo hiện ngay trong "Các lần đo"; biểu đồ Cân nặng có chấm của bé giữa các đường P3–P97 của đúng giới tính; dòng đo có nhãn "z … · P…".
+1. Lớn lên → Tăng trưởng → "Thêm": ngày đo, cân nặng (ví dụ "5,2"), chiều dài, vòng đầu theo sổ khám gần nhất → Lưu. Kỳ vọng: lần đo hiện ngay trong "Các lần đo"; biểu đồ Cân nặng có chấm của bé giữa các đường P3–P97 của đúng giới tính; dòng đo có nhãn "z … · P…".
 2. Bấm "Chiều dài" rồi "Vòng đầu". Kỳ vọng: biểu đồ và nhãn z đổi theo chỉ số.
 3. Bật chế độ máy bay, thêm một lần đo thử. Kỳ vọng: hiện ngay, có ⏳ và chip "⏳ 1 mục chờ đồng bộ". Tắt máy bay. Kỳ vọng: trong ≤ 30 giây ⏳ biến mất; máy thứ hai mở Tăng trưởng thấy lần đo đó.
 4. Tiện ích → Khẩn cấp. Kỳ vọng: "Cân nặng gần nhất" là cân nặng của lần đo mới nhất.
@@ -257,11 +257,11 @@ Nhắc thức cũng bị tạm tắt chặn: kiểm ở bước 11, mục 5.
 
 ## Bước 17 — Ảnh (M24)
 
-1. Tiện ích → Ảnh. Kỳ vọng: thanh dung lượng "Đã dùng … MB / 1 GB".
-2. "Chọn ảnh" → chọn một ảnh chụp bằng camera iPhone từ vài ngày trước. Kỳ vọng: "Ngày chụp" tự điền đúng ngày chụp (đọc từ thông tin ảnh; ảnh không có thông tin này thì là hôm nay, sửa được); thêm ghi chú → "Tải ảnh lên". Kỳ vọng: "Đã tải ảnh lên."; ảnh hiện trong nhóm "N tháng tuổi", không bị xoay ngang.
-3. Bấm ảnh. Kỳ vọng: xem ảnh lớn, ngày, ghi chú. Máy thứ hai mở Ảnh cũng thấy ảnh này.
+1. Lớn lên → Sổ kỷ niệm. Kỳ vọng: thanh dung lượng "Đã dùng … MB / 1 GB".
+2. "Thêm" → "Chọn ảnh" → chọn một ảnh chụp bằng camera iPhone từ vài ngày trước. Kỳ vọng: "Ngày chụp" tự điền đúng ngày chụp (đọc từ thông tin ảnh; ảnh không có thông tin này thì là hôm nay, sửa được); thêm ghi chú → "Tải ảnh lên". Kỳ vọng: phiếu đóng; ảnh hiện thành một thẻ trong danh sách (xếp theo ngày chụp, mới nhất ở trên), không bị xoay ngang.
+3. Bấm ảnh. Kỳ vọng: xem ảnh lớn, ngày, ghi chú. Máy thứ hai mở Sổ kỷ niệm cũng thấy ảnh này.
 4. Tải ảnh về máy tính từ Supabase → Storage → photos và xem thông tin ảnh. Kỳ vọng: cạnh dài tối đa 1600 px, không còn vị trí GPS hay thông tin máy chụp.
-5. Bật chế độ máy bay → Ảnh. Kỳ vọng: form tải lên mờ kèm "Cần kết nối mạng".
+5. Bật chế độ máy bay → Sổ kỷ niệm → "Thêm". Kỳ vọng: phiếu "Thêm kỷ niệm" mờ kèm "Cần kết nối mạng".
 6. Tắt máy bay, mở ảnh thử → "Xóa ảnh" → xác nhận. Kỳ vọng: ảnh biến mất; tài khoản thành viên khác không thấy nút xóa ảnh của chủ gia đình.
 
 | Máy           | iOS | Kết quả | Ghi chú |
@@ -273,7 +273,7 @@ Nhắc thức cũng bị tạm tắt chặn: kiểm ở bước 11, mục 5.
 ## Bước 18 — Mốc phát triển (M25)
 
 1. Cẩm nang → Phát triển. Kỳ vọng: phần "Mốc vận động lớn" (Lật, Ngồi không cần đỡ, … Tự đi) có nhãn khoảng tuổi; tiếp theo là mốc của tháng hiện tại và tháng kế tiếp, chia 4 lĩnh vực, mỗi tháng có khung "Khi nào nên hỏi bác sĩ" và link "Nguồn: CDC".
-2. Bấm một mốc bé đã làm được → chọn ngày, ghi chú, chọn một ảnh (nếu đã có ảnh ở Tiện ích → Ảnh) → Lưu. Kỳ vọng: mốc có dấu ✓ và dòng "Đạt ngày … · có ảnh"; máy thứ hai thấy giống vậy.
+2. Bấm một mốc bé đã làm được → chọn ngày, ghi chú, chọn một ảnh (nếu đã có ảnh ở Lớn lên → Sổ kỷ niệm) → Lưu. Kỳ vọng: mốc có dấu ✓ và dòng "Đạt ngày … · có ảnh"; máy thứ hai thấy giống vậy.
 3. Bật chế độ máy bay, đánh dấu thêm một mốc. Kỳ vọng: hiện ngay với ⏳ và chip chờ đồng bộ. Tắt máy bay. Kỳ vọng: ⏳ biến mất trong ≤ 30 giây.
 4. "Xem tất cả các mốc" hiện đủ các tháng 2 đến 24. Mở lại mốc thử → "Bỏ đánh dấu".
 
@@ -469,7 +469,7 @@ Kết quả: Chờ người dùng.
    - không còn khung viền đen hoặc trắng kiểu cũ, mọi khối là thẻ kính;
    - không có emoji làm icon;
    - nhãn nút gạt ("Hậu môn", "Đổi ngày hẹn", "30 phút", "Tự động") nằm trên một dòng;
-   - ô chọn ảnh là nút "Chọn ảnh" tiếng Việt;
+   - trong phiếu "Thêm kỷ niệm" của Sổ kỷ niệm, ô chọn ảnh là nút "Chọn ảnh" tiếng Việt;
    - thanh dung lượng ảnh nhìn thấy rõ ở cả 3 theme.
 2. Tắt mạng, ghi một lần "Thay tã" (tài khoản thật, sau đó Hoàn tác hoặc xóa). Kỳ vọng: viên "1 mục chờ đồng bộ" nằm ngay dưới header Trang chủ; mở Nhật ký thấy viên này dưới tiêu đề "Nhật ký". Bật mạng lại: viên biến mất.
 3. Mở app khi mạng chậm (Cài đặt nhà phát triển → Network Link Conditioner "3G", nếu có). Kỳ vọng: Trang chủ hiện các khối xám nhấp nháy theo hình thẻ chính, 3 ô số, 4 hàng rồi mới hiện dữ liệu.
@@ -676,7 +676,7 @@ Phần của mốc M1 (bản ghi Triệu chứng, spec §3) là mục 1–5; ph�
 26. Bấm "7 ngày". Kỳ vọng: báo cáo bảy ngày như trước ("7 ngày, từ … đến …"), không có biểu đồ. Bấm "Đợt ốm". Kỳ vọng: lại là đợt vừa mở.
 27. Bật Ban đêm, bấm "In / Lưu PDF". Kỳ vọng: bản xem trước nền trắng chữ đen; biểu đồ in màu như ở nền sáng: đường và chấm màu xanh, vùng sốt hồng nhạt, chữ "38" và "Sốt" đỏ đậm đọc rõ, ba dấu của chú thích có màu; biểu đồ không bị cắt đôi giữa hai trang. Hủy in, tắt Ban đêm.
 28. Về trang chi tiết, bấm "Bé đã khỏi", rồi "Báo cáo cho bác sĩ". Kỳ vọng: dòng dưới tên bé là "Đợt ốm {dd/mm} – {dd/mm} · 1 ngày · in ngày …". Đóng hẳn app, bật chế độ máy bay, mở lại app → Sức khỏe → "Đợt ốm" → hàng của đợt vừa đóng → "Báo cáo cho bác sĩ". Kỳ vọng: trang mở ra (không phải trang "Bạn đang offline") và vẫn chọn "Đợt ốm". Nếu thay vào đó thấy "Cần mạng để tải báo cáo. …" hay một màn khác: ghi lại đúng màn hình đã thấy. Tắt chế độ máy bay. Dọn: bút chì → "Xóa đợt ốm"; vào Nhật ký xóa bản ghi 38,5.
-29. Sức khỏe → "Đợt ốm" → "Bắt đầu đợt ốm". Kỳ vọng: trang chi tiết có thẻ "Lần khám" (sau "So với thường ngày", trên "Báo cáo cho bác sĩ") với nút "Thêm" và dòng "Chưa có lần khám nào.". Bấm "Thêm". Kỳ vọng: phiếu "Lần khám" có dòng "Chỉ cần ngày giờ. Các ô khác điền được sau.", ô "Lúc khám" ghi giờ hiện tại, ba ô "Nơi khám", "Bác sĩ kết luận", "Lời dặn", mục "Ảnh đơn thuốc, giấy khám" có ô "Thêm". Gõ "thử" vào "Nơi khám", bấm ô "Thêm", chụp một tờ giấy bất kỳ. Kỳ vọng: ảnh hiện thành một ô có viền nét đứt và dấu × đỏ. Bấm "Lưu". Kỳ vọng: phiếu đóng; thẻ có dòng "{dd/mm} {HH:mm} · thử" và một ô ảnh; bấm ô ảnh thì thấy ảnh lớn. Đóng ảnh. Vào Tiện ích → Ảnh. Kỳ vọng: ảnh vừa chụp **không** có ở trang Ảnh.
+29. Sức khỏe → "Đợt ốm" → "Bắt đầu đợt ốm". Kỳ vọng: trang chi tiết có thẻ "Lần khám" (sau "So với thường ngày", trên "Báo cáo cho bác sĩ") với nút "Thêm" và dòng "Chưa có lần khám nào.". Bấm "Thêm". Kỳ vọng: phiếu "Lần khám" có dòng "Chỉ cần ngày giờ. Các ô khác điền được sau.", ô "Lúc khám" ghi giờ hiện tại, ba ô "Nơi khám", "Bác sĩ kết luận", "Lời dặn", mục "Ảnh đơn thuốc, giấy khám" có ô "Thêm". Gõ "thử" vào "Nơi khám", bấm ô "Thêm", chụp một tờ giấy bất kỳ. Kỳ vọng: ảnh hiện thành một ô có viền nét đứt và dấu × đỏ. Bấm "Lưu". Kỳ vọng: phiếu đóng; thẻ có dòng "{dd/mm} {HH:mm} · thử" và một ô ảnh; bấm ô ảnh thì thấy ảnh lớn. Đóng ảnh. Vào Lớn lên → Sổ kỷ niệm. Kỳ vọng: ảnh vừa chụp **không** có ở Sổ kỷ niệm.
 30. Về trang chi tiết, bấm dòng "… · thử". Kỳ vọng: phiếu mở với "thử" và ảnh đã lưu (không còn viền nét đứt). Gõ "thử kết luận" vào "Bác sĩ kết luận", gõ hai dòng vào "Lời dặn", bấm "Lưu". Kỳ vọng: thẻ có nhãn nhỏ "Bác sĩ kết luận", dưới là "thử kết luận" chữ đậm, rồi lời dặn đúng hai dòng; không chữ nào bị cắt. Mở lại, đặt "Lúc khám" sang hôm qua (trước giờ bắt đầu của đợt), bấm "Lưu". Kỳ vọng: dòng đỏ "Lúc khám nằm ngoài đợt ốm." dưới ô, phiếu không đóng. Đóng phiếu, chọn bỏ thay đổi.
 31. Bật chế độ máy bay. Kỳ vọng: thẻ "Lần khám" có dòng "Cần kết nối mạng để thay đổi các mục dưới đây.", nút "Thêm" mờ. Bấm dòng lần khám. Kỳ vọng: phiếu có dòng đó; "Lưu" và "Xóa lần khám" mờ. Đóng phiếu, tắt chế độ máy bay.
 32. Bấm bút chì ở đầu trang. Kỳ vọng: "Xóa đợt ốm" mờ, ngay dưới là dòng "Xóa các lần khám trước.". Đóng phiếu.
@@ -798,6 +798,31 @@ Bước này có ghi dữ liệu thật: làm xong thì xóa các bản ghi th�
 9. Bấm một dòng triệu chứng trong Gần đây (nếu có). Kỳ vọng: mở bảng triệu chứng của ngày đó. Đóng, không lưu.
 10. Bật Ban đêm, mở bảng "Quên dừng?" và sheet "Bản ghi". Kỳ vọng: chip sáng, chip mờ và thẻ kết quả phân biệt được, chữ đọc được. Tắt Ban đêm.
 11. Xóa các bản ghi thử.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
+
+## Bước 44 — Giao diện có tranh (spec 2026-12-24)
+
+Từ bản này tab "Sức khỏe" tên là "Lớn lên", và trang Ảnh tên là "Sổ kỷ niệm", mở từ Lớn lên; các bước ở trên còn ghi tên cũ của tab. Mục 3 và 8 có ghi dữ liệu thật: làm xong thì xóa bản ghi và ảnh thử. Mục 8 cần hai tài khoản.
+
+1. Trước mọi mục khác: migration `20261224000100_photo_title.sql` đã được đẩy lên (`bunx supabase db push --linked`). Kỳ vọng: trong Supabase → Table editor, bảng `photos` có cột `title`.
+2. Mở app đã cài ra màn hình chính. Kỳ vọng: trang Hôm nay mở đầu bằng tranh em bé, ngay dưới thanh giờ và pin; thanh đó có màu trời của tranh, không có dải màu nền giữa thanh và tranh; đáy tranh tan vào nền; lời chào theo buổi và tên bé đọc rõ. Cuộn xuống quá nửa tranh. Kỳ vọng: thanh giờ và pin về màu nền. Cuộn lên đầu trang. Kỳ vọng: lại màu trời. Sang Nhật ký. Kỳ vọng: thanh màu nền. Nếu ở Hôm nay thanh không đổi màu: ghi lại đúng điều đã thấy (phần này chưa kiểm được trên máy tính).
+3. Bấm "Bé ngủ". Kỳ vọng: tranh thành cảnh bé ngủ, thẻ ghi "Đang ngủ", nút thành "Bé dậy". Bấm "Bé dậy". Kỳ vọng: tranh về cảnh bé thức, nút thành "Bé ngủ". Đây là lần ghi thật đầu tiên của hai nút này. Dọn: vào Nhật ký xóa giấc ngủ thử.
+4. Cài đặt: đổi lần lượt năm nền sáng, rồi Tối, rồi bật Ban đêm; sau mỗi lần về Hôm nay. Kỳ vọng: tranh và mọi icon màu đổi theo ngay, không cần tải lại; ở Ban đêm tranh và icon chỉ có màu hổ phách, không có mảng sáng nào. Tắt Ban đêm.
+5. Bật chế độ máy bay, đóng hẳn app, mở lại. Kỳ vọng: tranh của buổi hiện tại vẫn hiện; icon màu ở Bấm giờ, Ghi nhanh và Nhật ký vẫn hiện. Tắt chế độ máy bay.
+6. Trên từng máy, xem Hôm nay, Lớn lên, Sổ kỷ niệm, Tiêm chủng. Kỳ vọng: thẻ trạng thái, hàng Bấm giờ, hàng Ghi nhanh, bốn ô của Lớn lên, các thẻ kỷ niệm và thẻ tóm tắt Tiêm chủng không có chữ bị cắt hay đè lên nhau; không trang nào cuộn ngang. Bề rộng 375 px và 390 px mới chỉ được đo bằng script trên máy tính; ba máy trong bảng rộng hơn, nên nếu có máy rộng 375 px (iPhone SE, mini) thì xem cả trên máy đó.
+7. Tab thứ ba. Kỳ vọng: tên "Lớn lên", icon mầm cây; dưới tiêu đề là tên bé và tuổi; số trên ô Tiêm chủng khớp số "mũi đã tiêm" trong màn Tiêm chủng; ô Mốc phát triển khớp dòng "đạt …/…" của nhóm tháng bé đang ở trong màn Mốc phát triển; ô Sổ kỷ niệm khớp số thẻ trong Sổ kỷ niệm; "Cần chú ý" (nếu có) và "Khi bé ốm" còn đủ; nút quay lại ở các màn con ghi "Lớn lên". Tiện ích. Kỳ vọng: còn ba thẻ Ồn trắng, Nhạc, Bồng bế, mỗi thẻ một icon màu.
+8. Lớn lên → Sổ kỷ niệm → "Thêm" → chọn một ảnh, gõ tên và ghi chú → "Tải ảnh lên". Kỳ vọng: phiếu đóng; thẻ mới hiện trong danh sách, đúng chỗ theo ngày chụp (mới nhất ở trên), có tên đậm, dòng ngày và tuổi, ghi chú. Đây là lần ghi `title` thật đầu tiên. Mở một ảnh cũ → "Sửa tên và ghi chú" → gõ tên → "Lưu". Kỳ vọng: tiêu đề phiếu và thẻ trong danh sách có tên mới ngay. Bật chế độ máy bay, vào lại "Sửa tên và ghi chú". Kỳ vọng: "Lưu" mờ kèm "Cần kết nối mạng", "Hủy" vẫn bấm được. Tắt chế độ máy bay. Đăng nhập tài khoản thành viên khác, mở ảnh của chủ gia đình. Kỳ vọng: không có nút "Sửa tên và ghi chú" và "Xóa ảnh". Mở một ảnh đơn thuốc trong một đợt ốm (nếu có). Kỳ vọng: như trước, tiêu đề là ngày, không có dòng tuổi. Dọn: xóa ảnh thử.
+9. Tăng trưởng. Kỳ vọng: nút "Thêm" ở đầu trang mở phiếu thêm lần đo (đóng, không lưu); thẻ biểu đồ có icon cái cân và số đo mới nhất cỡ to, số đó đổi theo nút chọn chỉ số. Tiêm chủng. Kỳ vọng: thẻ tóm tắt có mũi cần làm trước (viền và nhãn màu cam nếu quá hạn), số "mũi đã tiêm" và thanh tiến độ khớp với bảng; bấm phần trên của thẻ mở phiếu của mũi đó (đóng, không lưu); thẻ chỉ ghi "Đã tiêm đủ các mũi trong lịch" khi mọi mũi đã tiêm và không còn nhóm nào chưa chọn loại.
+10. Cài đặt của iPhone → Trợ năng → Màn hình & Cỡ chữ → bật "Giảm độ trong suốt", mở app. Kỳ vọng: tranh vẫn hiện; các thẻ thành nền đặc như trước đây. Tắt lại.
+11. iPhone 11 chạy iOS 16.3. Kỳ vọng: tranh có đáy tan vào nền; cuộn Nhật ký thật dài thì icon màu vẫn hiện đủ màu.
+12. Những chỗ đã thấy lạ mắt lúc làm, xem rồi ghi ý vào cột Ghi chú: ở cảnh bé thức, bàn chân em bé nằm dưới mép thẻ; Tiện ích có thẻ "Bồng bế" đứng một mình ở hàng hai; ô của Lớn lên hiện dấu "—" đậm lúc chưa tải, và hai ô cùng hàng cao bằng nhau nên có ô dư khoảng trống; ở Sổ kỷ niệm, cuộn xuống thì không còn nút "Thêm", ô "Ghi chú" ở dạng sửa chỉ có một dòng, thẻ chưa tải được ảnh là khối xám; ở Ban đêm, dòng "Quá hạn" và nút "Xóa ảnh" cùng màu với chữ khác.
 
 Kết quả: Chờ người dùng.
 
