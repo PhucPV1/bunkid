@@ -3,6 +3,7 @@ import { MILESTONES, type MotorMilestone } from "@/lib/content/milestones";
 import {
   ageInMonths,
   defaultOpenMonths,
+  milestoneTile,
   MOTOR_AXIS_MONTHS,
   motorBar,
   motorRange,
@@ -199,6 +200,51 @@ describe("timelineSteps (spec 2026-11-27 §3.1–§3.2)", () => {
       "current",
       "next",
     ]);
+  });
+});
+
+// Spec 2026-12-24 R45.
+describe("milestoneTile", () => {
+  const groups = MILESTONES.groups;
+  const four = groups.find((g) => g.months === 4)!;
+  const EMPTY = { value: "—", note: "Các mốc theo tháng tuổi" };
+
+  it("says nothing until the marks have loaded", () => {
+    expect(milestoneTile(groups, 5, codes(), false)).toEqual(EMPTY);
+  });
+
+  it("says nothing for a baby younger than the first group", () => {
+    expect(milestoneTile(groups, 0.5, codes(), true)).toEqual(EMPTY);
+    expect(milestoneTile(groups, 1.9, codes(), true)).toEqual(EMPTY);
+  });
+
+  it("counts the marks of the group the baby is in: none, some, all", () => {
+    const total = four.items.length;
+    expect(milestoneTile(groups, 5, codes(), true)).toEqual({
+      value: `0/${total}`,
+      note: "Mốc 4 tháng",
+    });
+    expect(milestoneTile(groups, 5, codes(four.items[0].code), true)).toEqual({
+      value: `1/${total}`,
+      note: "Mốc 4 tháng",
+    });
+    expect(
+      milestoneTile(groups, 5, codes(...four.items.map((i) => i.code)), true),
+    ).toEqual({ value: `${total}/${total}`, note: "Mốc 4 tháng" });
+  });
+
+  it("ignores the marks of other groups", () => {
+    const two = groups.find((g) => g.months === 2)!;
+    expect(
+      milestoneTile(groups, 5, codes(...two.items.map((i) => i.code)), true)
+        .value,
+    ).toBe(`0/${four.items.length}`);
+  });
+
+  it("uses the same group as the timeline: it changes on the month, and stays on the last group", () => {
+    expect(milestoneTile(groups, 3.9, codes(), true).note).toBe("Mốc 2 tháng");
+    expect(milestoneTile(groups, 4, codes(), true).note).toBe("Mốc 4 tháng");
+    expect(milestoneTile(groups, 30, codes(), true).note).toBe("Mốc 24 tháng");
   });
 });
 
