@@ -82,19 +82,6 @@ export const CATEGORY_CHIP: Record<CategoryToken, string> = {
   "cat-bath": "bg-cat-bath/15 text-cat-bath",
 };
 
-// Circle of a running timer: the category colour, solid, inside a 30% halo.
-export const CATEGORY_RUNNING: Record<CategoryToken, string> = {
-  "cat-feed": "bg-cat-feed ring-4 ring-cat-feed/30",
-  "cat-bottle": "bg-cat-bottle ring-4 ring-cat-bottle/30",
-  "cat-sleep": "bg-cat-sleep ring-4 ring-cat-sleep/30",
-  "cat-diaper": "bg-cat-diaper ring-4 ring-cat-diaper/30",
-  "cat-pump": "bg-cat-pump ring-4 ring-cat-pump/30",
-  "cat-tummy": "bg-cat-tummy ring-4 ring-cat-tummy/30",
-  "cat-med": "bg-cat-med ring-4 ring-cat-med/30",
-  "cat-temp": "bg-cat-temp ring-4 ring-cat-temp/30",
-  "cat-bath": "bg-cat-bath ring-4 ring-cat-bath/30",
-};
-
 // Spec 2026-12-24 R9: a running art-icon tile keeps its tint and gains a ring
 // in the category colour.
 export const CATEGORY_RING: Record<CategoryToken, string> = {
@@ -107,30 +94,4 @@ export const CATEGORY_RING: Record<CategoryToken, string> = {
   "cat-med": "ring-[3px] ring-cat-med/45",
   "cat-temp": "ring-[3px] ring-cat-temp/45",
   "cat-bath": "ring-[3px] ring-cat-bath/45",
-};
-
-// The same solid circle without the halo, under an icon in the page colour.
-export const CATEGORY_SOLID: Record<CategoryToken, string> = {
-  "cat-feed": "bg-cat-feed text-bg",
-  "cat-bottle": "bg-cat-bottle text-bg",
-  "cat-sleep": "bg-cat-sleep text-bg",
-  "cat-diaper": "bg-cat-diaper text-bg",
-  "cat-pump": "bg-cat-pump text-bg",
-  "cat-tummy": "bg-cat-tummy text-bg",
-  "cat-med": "bg-cat-med text-bg",
-  "cat-temp": "bg-cat-temp text-bg",
-  "cat-bath": "bg-cat-bath text-bg",
-};
-
-// Only the icon takes the category colour, e.g. on a glass circle.
-export const CATEGORY_TEXT: Record<CategoryToken, string> = {
-  "cat-feed": "text-cat-feed",
-  "cat-bottle": "text-cat-bottle",
-  "cat-sleep": "text-cat-sleep",
-  "cat-diaper": "text-cat-diaper",
-  "cat-pump": "text-cat-pump",
-  "cat-tummy": "text-cat-tummy",
-  "cat-med": "text-cat-med",
-  "cat-temp": "text-cat-temp",
-  "cat-bath": "text-cat-bath",
 };
