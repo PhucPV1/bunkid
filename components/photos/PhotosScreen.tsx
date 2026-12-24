@@ -3,32 +3,25 @@
 import { useState, type FormEvent } from "react";
 import { OnlineOnly } from "@/components/OnlineOnly";
 import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { AddPill } from "@/components/ui/AddPill";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorCard } from "@/components/ui/ErrorCard";
-import { Glass } from "@/components/ui/Glass";
-import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toVietnameseError } from "@/lib/data/errors";
+import { usePhotoActions, usePhotos, usePhotosUsage } from "@/lib/data/photos";
+import { formatDayFull } from "@/lib/rules/days";
 import {
-  usePhotoActions,
-  usePhotos,
-  usePhotosUsage,
-  usePhotoUrls,
-} from "@/lib/data/photos";
-import { PhotoReadError, readHead } from "@/lib/photoCompress";
-import { exifDate } from "@/lib/rules/exifDate";
-import {
-  defaultTakenOn,
-  groupByAgeMonth,
-  parsePhotoForm,
+  memoryLine,
+  parsePhotoText,
+  photoBatches,
   usage,
 } from "@/lib/rules/photos";
-import { vnDateString } from "@/lib/rules/time";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
-import { cx } from "@/lib/ui/cx";
+import { AddMemorySheet } from "./AddMemorySheet";
+import { MemoryBatch } from "./MemoryCard";
 
 const BAR = {
   // accent is dark brown at night (1.69:1 on the track); accent-text stays visible in every theme.
@@ -37,8 +30,7 @@ const BAR = {
   full: "bg-danger",
 } as const;
 
-const dmy = (day: string) => day.split("-").reverse().join("/");
-
+// Spec 2026-12-24 §5.5: the Sổ kỷ niệm page.
 export function PhotosScreen({
   baby,
   userId,
@@ -51,17 +43,27 @@ export function PhotosScreen({
   const photos = usePhotos(baby.id);
   const rows = photos.data ?? [];
   const total = usePhotosUsage(baby.family_id);
-  const [open, setOpen] = useState<{ photo: PhotoRow; url?: string } | null>(
-    null,
-  );
+  const [adding, setAdding] = useState(false);
+  // The viewer reads its row from the list by id, so a saved name or note
+  // shows at once (spec R66).
+  const [open, setOpen] = useState<{ id: string; url?: string } | null>(null);
+  const viewed = viewedPhoto(rows, open?.id ?? null);
   const used = usage(total.data ?? 0);
-  const groups = groupByAgeMonth(rows, baby.dob);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
-        title="Ảnh của bé"
+        title="Sổ kỷ niệm"
         back={{ href: "/suc-khoe", label: "Lớn lên" }}
+        action={
+          used.level === "full" ? undefined : (
+            <AddPill
+              label="Thêm"
+              aria-label="Thêm kỷ niệm"
+              onClick={() => setAdding(true)}
+            />
+          )
+        }
       />
       <section className="flex flex-col gap-1.5 px-1">
         <div className="h-2 overflow-hidden rounded-full bg-line">
@@ -77,13 +79,12 @@ export function PhotosScreen({
           {used.text}
         </p>
       </section>
-      {used.level !== "full" && <UploadForm baby={baby} />}
       {photos.isPending && photos.fetchStatus === "paused" ? (
         <p className="px-1 text-[15px] text-muted">Cần mạng để tải ảnh.</p>
       ) : photos.isPending ? (
-        <div className="grid grid-cols-3 gap-1.5">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="aspect-square rounded-[12px]" />
+        <div className="flex flex-col gap-4">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="aspect-[5/4] rounded-[28px]" />
           ))}
         </div>
       ) : photos.isError && !photos.data ? (
@@ -92,23 +93,30 @@ export function PhotosScreen({
           onRetry={() => void photos.refetch()}
         />
       ) : rows.length === 0 ? (
-        <EmptyState icon="image" text="Chưa có ảnh nào." />
+        <EmptyState icon="image" text="Chưa có kỷ niệm nào." />
       ) : (
-        groups.map((group) => (
-          <PhotoGroup
-            key={group.months}
-            label={group.label}
-            photos={group.photos}
-            onOpen={(photo, url) => setOpen({ photo, url })}
-          />
-        ))
+        <div className="flex flex-col gap-4">
+          {/* Keyed by position: a new photo shifts the runs, and each keeps
+              the links it already has while the new ones are signed. */}
+          {photoBatches(rows).map((batch, index) => (
+            <MemoryBatch
+              key={index}
+              photos={batch}
+              dob={baby.dob}
+              onOpen={(photo, url) => setOpen({ id: photo.id, url })}
+            />
+          ))}
+        </div>
       )}
-      {open && (
+      {adding && (
+        <AddMemorySheet baby={baby} onClose={() => setAdding(false)} />
+      )}
+      {viewed && (
         <PhotoViewer
-          photo={open.photo}
-          url={open.url}
+          photo={viewed}
+          url={open?.url}
           baby={baby}
-          canDelete={isOwner || open.photo.created_by === userId}
+          canDelete={isOwner || viewed.created_by === userId}
           onClose={() => setOpen(null)}
         />
       )}
@@ -116,120 +124,94 @@ export function PhotosScreen({
   );
 }
 
-function UploadForm({ baby }: { baby: Baby }) {
-  const actions = usePhotoActions(baby.id, baby.family_id);
-  const [file, setFile] = useState<File | null>(null);
-  const [takenOn, setTakenOn] = useState("");
-  const [caption, setCaption] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  // Changing the key clears the file input after an upload.
-  const [inputKey, setInputKey] = useState(0);
-  const today = vnDateString(new Date());
+// Spec 2026-12-24 R66: the viewer shows the row the list has now, so a saved
+// name shows at once; a photo that left the list has no viewer.
+export function viewedPhoto(
+  rows: PhotoRow[],
+  id: string | null,
+): PhotoRow | undefined {
+  return id === null ? undefined : rows.find((row) => row.id === id);
+}
 
-  async function pick(next: File | null) {
-    setFile(next);
-    setMessage(null);
-    if (!next) return;
-    const day = exifDate(await readHead(next).catch(() => new Uint8Array()));
-    setTakenOn(defaultTakenOn(day, next.lastModified, baby.dob, new Date()));
-  }
+// Spec 2026-12-24 R67: the name and the note of a saved photo. The day of a
+// saved photo cannot be changed. "Hủy" stays outside the needs-network block:
+// offline, it is the way back to the view.
+export function PhotoEditForm({
+  photo,
+  baby,
+  onDone,
+  onCancel,
+}: {
+  photo: PhotoRow;
+  baby: Baby;
+  // Saved: the list is fresh by now.
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const actions = usePhotoActions(baby.id, baby.family_id);
+  const [title, setTitle] = useState(photo.title ?? "");
+  const [caption, setCaption] = useState(photo.caption ?? "");
+  const [message, setMessage] = useState<string | null>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!file) {
-      setMessage("Chọn một ảnh trước.");
-      return;
-    }
-    const parsed = parsePhotoForm(
-      { takenOn, caption },
-      { dob: baby.dob, today },
-    );
+    const parsed = parsePhotoText({ title, caption });
     if (!parsed.ok) {
       setMessage(parsed.message);
       return;
     }
-    actions.upload.mutate(
-      { file, takenOn: parsed.value.taken_on, caption: parsed.value.caption },
+    actions.edit.mutate(
+      { id: photo.id, ...parsed.value },
       {
-        onSuccess: () => {
-          setFile(null);
-          setCaption("");
-          setInputKey((k) => k + 1);
-          setMessage("Đã tải ảnh lên.");
-        },
-        onError: (e) =>
-          setMessage(
-            e instanceof PhotoReadError ? e.message : toVietnameseError(e),
-          ),
+        onSuccess: onDone,
+        onError: (e) => setMessage(toVietnameseError(e)),
       },
     );
   }
 
   return (
-    <OnlineOnly>
-      <Glass as="form" onSubmit={submit} className="flex flex-col gap-3 p-4">
-        {/* The native file input shows English ("Choose File"), so it hides behind a Vietnamese button. */}
-        <label
-          className={cx(
-            buttonClass({ variant: "secondary", block: true }),
-            "cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-text",
+    <div className="flex flex-col gap-3">
+      <OnlineOnly>
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>Tên (không bắt buộc)</span>
+            <input
+              className={FIELD_INPUT}
+              maxLength={60}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>Ghi chú (không bắt buộc)</span>
+            <input
+              className={FIELD_INPUT}
+              maxLength={200}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </label>
+          {message && (
+            <p role="alert" className="text-[15px] text-danger">
+              {message}
+            </p>
           )}
-        >
-          <Icon name="image" size={20} />
-          {file ? "Chọn ảnh khác" : "Chọn ảnh"}
-          <input
-            key={inputKey}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => void pick(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        {file && (
-          <p className="truncate px-1 text-[13px] text-muted">{file.name}</p>
-        )}
-        {file && (
-          <>
-            <label className="flex flex-col gap-1.5">
-              <span className={FIELD_LABEL}>Ngày chụp</span>
-              <input
-                type="date"
-                className={FIELD_INPUT}
-                min={baby.dob}
-                max={today}
-                value={takenOn}
-                onChange={(e) => setTakenOn(e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className={FIELD_LABEL}>Ghi chú (không bắt buộc)</span>
-              <input
-                className={FIELD_INPUT}
-                maxLength={200}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        {message && (
-          <p role="status" className="text-[15px] text-ink">
-            {message}
-          </p>
-        )}
-        <Button
-          type="submit"
-          block
-          disabled={!file}
-          busy={actions.upload.isPending}
-        >
-          {actions.upload.isPending ? "Đang tải lên…" : "Tải ảnh lên"}
-        </Button>
-      </Glass>
-    </OnlineOnly>
+          <Button type="submit" block busy={actions.edit.isPending}>
+            Lưu
+          </Button>
+        </form>
+      </OnlineOnly>
+      <Button variant="secondary" block onClick={onCancel}>
+        Hủy
+      </Button>
+    </div>
   );
 }
 
+// Spec 2026-12-24 R66. `canDelete` is the right to change the photo: the one
+// who added it, or the owner of the family. The photos of a doctor's visit
+// are shown with it too, never with that right (spec 2026-11-26 §8.4), and
+// as before: no line with the day and the age under them.
 export function PhotoViewer({
   photo,
   url,
@@ -245,30 +227,44 @@ export function PhotoViewer({
 }) {
   const actions = usePhotoActions(baby.id, baby.family_id);
   const [message, setMessage] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   return (
     <Sheet
       open
       onClose={onClose}
-      title={dmy(photo.taken_on)}
+      title={photo.title ?? formatDayFull(photo.taken_on)}
+      dirty={editing}
       footer={
-        canDelete ? (
-          <OnlineOnly>
+        canDelete && !editing ? (
+          <div className="flex flex-col gap-2">
             <Button
-              variant="ghost"
+              variant="secondary"
               block
-              busy={actions.remove.isPending}
-              className="text-danger!"
               onClick={() => {
-                if (window.confirm("Xóa ảnh này? Không khôi phục được."))
-                  actions.remove.mutate(photo, {
-                    onSuccess: onClose,
-                    onError: (e) => setMessage(toVietnameseError(e)),
-                  });
+                setMessage(null);
+                setEditing(true);
               }}
             >
-              Xóa ảnh
+              Sửa tên và ghi chú
             </Button>
-          </OnlineOnly>
+            <OnlineOnly>
+              <Button
+                variant="ghost"
+                block
+                busy={actions.remove.isPending}
+                className="text-danger!"
+                onClick={() => {
+                  if (window.confirm("Xóa ảnh này? Không khôi phục được."))
+                    actions.remove.mutate(photo, {
+                      onSuccess: onClose,
+                      onError: (e) => setMessage(toVietnameseError(e)),
+                    });
+                }}
+              >
+                Xóa ảnh
+              </Button>
+            </OnlineOnly>
+          </div>
         ) : undefined
       }
     >
@@ -282,55 +278,32 @@ export function PhotoViewer({
         ) : (
           <p className="text-[15px] text-muted">Cần mạng để xem ảnh.</p>
         )}
-        {photo.caption && <p className="text-base text-ink">{photo.caption}</p>}
-        {message && (
-          <p role="alert" className="text-[15px] text-danger">
-            {message}
-          </p>
+        {editing ? (
+          <PhotoEditForm
+            photo={photo}
+            baby={baby}
+            onDone={() => setEditing(false)}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <>
+            {/* A row read before visits existed may lack the field. */}
+            {!photo.visit_id && (
+              <p className="text-[13px] leading-[18px] text-muted tabular-nums">
+                {memoryLine(baby.dob, photo.taken_on)}
+              </p>
+            )}
+            {photo.caption && (
+              <p className="text-base text-ink">{photo.caption}</p>
+            )}
+            {message && (
+              <p role="alert" className="text-[15px] text-danger">
+                {message}
+              </p>
+            )}
+          </>
         )}
       </div>
     </Sheet>
-  );
-}
-
-function PhotoGroup({
-  label,
-  photos,
-  onOpen,
-}: {
-  label: string;
-  photos: PhotoRow[];
-  onOpen: (photo: PhotoRow, url: string | undefined) => void;
-}) {
-  const urls = usePhotoUrls(photos.map((p) => p.storage_path));
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h2 className="px-1 text-xl leading-[26px] font-bold text-ink">
-        {label}
-      </h2>
-      <div className="grid grid-cols-3 gap-1.5">
-        {photos.map((photo) => {
-          const url = urls.data?.[photo.storage_path];
-          return (
-            <button
-              key={photo.id}
-              type="button"
-              onClick={() => onOpen(photo, url)}
-              className="aspect-square overflow-hidden rounded-[12px] bg-line"
-              aria-label={photo.caption ?? `Ảnh ngày ${photo.taken_on}`}
-            >
-              {url && (
-                <img
-                  src={url}
-                  alt={photo.caption ?? ""}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }

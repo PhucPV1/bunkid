@@ -255,7 +255,7 @@ export function VisitSheetView({
           </div>
           {room && full && (
             <p className="px-1 text-[13px] text-muted">
-              Kho ảnh đã đầy. Xóa bớt ảnh ở trang Ảnh để thêm ảnh mới.
+              Kho ảnh đã đầy. Xóa bớt ảnh ở Sổ kỷ niệm để thêm ảnh mới.
             </p>
           )}
         </div>

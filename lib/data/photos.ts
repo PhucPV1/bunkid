@@ -60,7 +60,8 @@ export function usePhotosUsage(familyId: string) {
 }
 
 // Spec §6.14: signed URLs valid for 1 hour, refreshed before they expire.
-// One query per month group, so an upload does not blank every thumbnail.
+// One query per run of the list (photoBatches), so an upload does not blank
+// every card.
 export function usePhotoUrls(paths: string[]) {
   return useQuery({
     queryKey: ["photo-urls", ...paths],
