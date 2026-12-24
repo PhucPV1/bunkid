@@ -77,16 +77,10 @@ describe("MedicineFields", () => {
     names: ["Paracetamol"],
     onPick: () => {},
     auto: false,
-    warnings: [] as string[],
   };
 
-  it("name, quick chips, recent chips, decimal amount, 6 units, fever switch and warnings", () => {
-    const html = renderToStaticMarkup(
-      <MedicineFields
-        {...props}
-        warnings={["Chưa đủ 4 giờ từ liều hạ sốt trước (09:00)."]}
-      />,
-    );
+  it("name, quick chips, recent chips, decimal amount, 6 units and fever switch", () => {
+    const html = renderToStaticMarkup(<MedicineFields {...props} />);
     expect(html).toContain(">Tên thuốc</span>");
     expect(html).toContain('aria-label="Chọn nhanh"');
     expect(html).toContain(">Vitamin D</button>");
@@ -105,8 +99,6 @@ describe("MedicineFields", () => {
     expect(html).toContain(">gói</button>");
     expect(html).toContain(">ống</button>");
     expect(html).toContain('role="switch"');
-    expect(html).toContain("bg-warn-soft");
-    expect(html).toContain("Chưa đủ 4 giờ từ liều hạ sốt trước (09:00).");
   });
 
   it("hides Gần đây when there is nothing left after the presets", () => {

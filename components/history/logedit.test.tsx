@@ -315,3 +315,51 @@ describe("LogEditSheet: the fever switch follows the name", () => {
     expect(again).toContain(LINE);
   });
 });
+
+// Spec 2026-12-24 (lần 2) R5, R6 (T3).
+describe("LogEditSheet: the dose warnings sit above Lưu", () => {
+  const EARLY = "Chưa đủ 4 giờ từ liều hạ sốt trước";
+  const recent = {
+    ...paracetamol,
+    id: "m0",
+    started_at: new Date(Date.now() - 3_600_000).toISOString(),
+    details: { name: "Hapacol", amount: 1, unit: "gói", antipyretic: true },
+  } as LogRow;
+
+  it("a new log: in the footer, before the error and Lưu", () => {
+    const show = () => render({ recentLogs: [recent] });
+    show();
+    pickType("medicine");
+    expect(show()).not.toContain('role="status"');
+    changeField({ name: "Paracetamol" });
+    show();
+    // No amount yet: the error line shows too.
+    const [form] = hostElements(seen.sheet?.children, "form");
+    (form.props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+    const html = show();
+    const end = html.indexOf("</form>");
+    expect(html.slice(0, end)).not.toContain('role="status"');
+    const footer = html.slice(end);
+    const at = [EARLY, 'role="alert"', ">Lưu</button>"].map((text) =>
+      footer.indexOf(text),
+    );
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(footer).not.toContain('disabled=""');
+    changeField({ antipyretic: false });
+    expect(show()).not.toContain('role="status"');
+  });
+
+  it("no warning when a saved log is edited", () => {
+    const now = new Date().toISOString();
+    const saved = {
+      ...paracetamol,
+      details: { ...(paracetamol.details as object), antipyretic: true },
+      started_at: now,
+      ended_at: now,
+    } as LogRow;
+    const html = render({ log: saved, recentLogs: [saved, recent] });
+    expect(html).toContain('aria-checked="true"');
+    expect(html).not.toContain('role="status"');
+  });
+});

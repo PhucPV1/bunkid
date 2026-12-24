@@ -3,18 +3,30 @@ import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MedicineFields } from "@/components/quick/MedicineFields";
+import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
-import { artMark } from "@/components/ui/testTree";
+import { artMark, hostElements } from "@/components/ui/testTree";
 import type { LogRow } from "@/lib/supabase/rows";
 import { QuickEntrySheet } from "./QuickEntrySheet";
 
-// What the sheet hands its medicine fields; they are still drawn.
+// What the sheet hands its Sheet and its medicine fields; both are still drawn.
 const seen = vi.hoisted(() => ({
+  sheet: null as ComponentProps<typeof Sheet> | null,
   medicine: null as ComponentProps<typeof MedicineFields> | null,
 }));
 vi.mock("react", async (importOriginal) => {
   const { withKeptState } = await import("@/components/ui/testState");
   return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/components/ui/Sheet", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
+  return {
+    ...actual,
+    Sheet: (props: ComponentProps<typeof Sheet>) => {
+      seen.sheet = props;
+      return actual.Sheet(props);
+    },
+  };
 });
 vi.mock("@/components/quick/MedicineFields", async (importOriginal) => {
   const actual =
@@ -29,6 +41,7 @@ vi.mock("@/components/quick/MedicineFields", async (importOriginal) => {
 
 beforeEach(() => {
   keptState.reset();
+  seen.sheet = null;
   seen.medicine = null;
 });
 
@@ -246,5 +259,71 @@ describe("QuickEntrySheet: the fever switch follows the name", () => {
     expect(drops).toContain('value="Vitamin D"');
     expect(drops).toContain('aria-checked="false"');
     expect(drops).not.toContain(LINE);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R5 (T3).
+describe("QuickEntrySheet: the dose warnings sit above Lưu", () => {
+  const hoursAgo = (hours: number) =>
+    ({
+      ...bottle,
+      id: `m${hours}`,
+      type: "medicine",
+      started_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+      details: {
+        name: "Paracetamol",
+        amount: 2.5,
+        unit: "ml",
+        antipyretic: true,
+      },
+    }) as LogRow;
+  const fever = { name: "Paracetamol", amount: "2,5", antipyretic: true };
+  const EARLY = "Chưa đủ 4 giờ từ liều hạ sốt trước";
+  const FULL = "Đã đủ 4 liều hạ sốt trong 24 giờ.";
+  // The fields, and what stays in view under them.
+  const parts = (html: string) => {
+    const end = html.indexOf("</form>");
+    return { body: html.slice(0, end), footer: html.slice(end) };
+  };
+
+  it("in the footer, before the error and Lưu, and not among the fields", () => {
+    const show = () =>
+      render({
+        type: "medicine",
+        initial: { ...fever, amount: "" },
+        recentLogs: [1, 6, 11, 16].map(hoursAgo),
+      });
+    show();
+    const [form] = hostElements(seen.sheet?.children, "form");
+    (form.props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+    const { body, footer } = parts(show());
+    expect(body).not.toContain('role="status"');
+    expect(body).not.toContain("hạ sốt trước");
+    const at = [
+      EARLY,
+      FULL,
+      "Nhập tên thuốc và lượng dùng",
+      ">Lưu</button>",
+    ].map((text) => footer.indexOf(text));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(footer.match(/role="status"/g)).toHaveLength(2);
+    // A warning never blocks Lưu.
+    expect(footer).not.toContain('disabled=""');
+  });
+
+  it("none while the switch is off, and none without a dose nearby", () => {
+    const off = render({
+      type: "medicine",
+      initial: { ...fever, antipyretic: false },
+      recentLogs: [hoursAgo(1)],
+    });
+    expect(off).not.toContain('role="status"');
+    const long = render({
+      type: "medicine",
+      initial: fever,
+      recentLogs: [hoursAgo(5)],
+    });
+    expect(long).not.toContain('role="status"');
   });
 });
