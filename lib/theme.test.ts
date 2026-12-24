@@ -14,11 +14,13 @@ import {
   parseThemePref,
   readThemeState,
   resolveTheme,
+  statusBarColor,
   THEME_COLORS,
   THEME_INIT_SCRIPT,
   THEME_OPTIONS,
   THEME_STORAGE_KEY,
 } from "./theme";
+import { THEMES } from "./ui/tokens";
 
 const vn = (hm: string, day = 14) =>
   new Date(
@@ -62,6 +64,13 @@ describe("theme storage", () => {
       { value: "dark", label: "Tối" },
       { value: "system", label: "Tự động" },
     ]);
+  });
+
+  // Spec 2026-12-24 R17, as decided on 2026-12-24.
+  it("statusBarColor is the theme's page colour unless a page overrides it", () => {
+    expect(statusBarColor("lavender", null)).toBe(THEMES.lavender.bg);
+    expect(statusBarColor("night", null)).toBe(THEMES.night.bg);
+    expect(statusBarColor("lavender", "#A9D6F8")).toBe("#A9D6F8");
   });
 
   it("status bar colours match each theme's page colour", () => {

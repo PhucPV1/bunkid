@@ -7,6 +7,7 @@ import {
   greeting,
   SCENE_PATHS,
   SCENE_POSES,
+  sceneBarColor,
   scenePose,
   sceneSrc,
   sceneVisible,
@@ -120,5 +121,20 @@ describe("sceneVisible", () => {
 
   it("hides the scene whose file failed to load", () => {
     expect(sceneVisible(src, src)).toBe(false);
+  });
+});
+
+// Spec 2026-12-24 R17, as decided on 2026-12-24.
+describe("sceneBarColor", () => {
+  it("is the top of the scene's sky while the picture shows on screen", () => {
+    expect(sceneBarColor("light", "trua", true, true)).toBe("#A9D6F8");
+    expect(sceneBarColor("dark", "toi", true, true)).toBe("#1B1638");
+    expect(sceneBarColor("night", "sang", true, true)).toBe("#0A0705");
+  });
+
+  it("is null without a picture, and when the page is scrolled past it", () => {
+    expect(sceneBarColor("light", "trua", false, true)).toBeNull();
+    expect(sceneBarColor("light", "trua", true, false)).toBeNull();
+    expect(sceneBarColor("light", "trua", false, false)).toBeNull();
   });
 });
