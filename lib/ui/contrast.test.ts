@@ -64,6 +64,30 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
       ).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Spec 2026-12-24 §3.3, R43, R44: what is written on the tinted tiles of
+  // the Lớn lên page. The names are in ink, not in the category colour. A
+  // tile is the tint over the opaque page colour (CATEGORY_TINT), so nothing
+  // of the backdrop shows through and this is the colour that is drawn.
+  it.each([
+    "cat-tummy",
+    "cat-temp",
+    "cat-diaper",
+    "cat-feed",
+    "cat-sleep",
+  ] as const)(
+    "ink and muted read at ≥ 4.5:1 on the 10% tint of %s",
+    (token) => {
+      const tile = mixOver(withAlpha(t[token], 0.1), t.bg);
+      expect(contrastRatio(t.ink, tile)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.muted, tile)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it("the overdue line (warn) reads at ≥ 4.5:1 on the Tiêm chủng tile", () => {
+    const tile = mixOver(withAlpha(t["cat-temp"], 0.1), t.bg);
+    expect(contrastRatio(t.warn, tile)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("the switch's on colour stands out from the page at ≥ 3:1", () => {
     expect(contrastRatio(t["switch-on"], t.bg)).toBeGreaterThanOrEqual(3);
   });

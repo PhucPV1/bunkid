@@ -6,6 +6,7 @@ import {
   CATEGORIES,
   CATEGORY_CHIP,
   CATEGORY_RING,
+  CATEGORY_TINT,
   categoryOf,
 } from "./categories";
 import { ICON_PATHS } from "./icons";
@@ -95,6 +96,18 @@ describe("category class maps", () => {
     expect(Object.keys(CATEGORY_RING)).toHaveLength(9);
     for (const classes of Object.values(CATEGORY_RING))
       expect(classes).not.toContain("bg-");
+  });
+
+  // Spec 2026-12-24 D20: the fill of a tile of the Lớn lên page.
+  it("CATEGORY_TINT lays every category at 10% over the opaque page colour, with no text colour", () => {
+    expect(CATEGORY_TINT["cat-temp"]).toBe(
+      "bg-bg bg-linear-to-b from-cat-temp/10 to-cat-temp/10",
+    );
+    expect(Object.keys(CATEGORY_TINT)).toHaveLength(9);
+    for (const [token, classes] of Object.entries(CATEGORY_TINT))
+      expect(classes).toBe(
+        `bg-bg bg-linear-to-b from-${token}/10 to-${token}/10`,
+      );
   });
 
   // Spec 2026-12-24 R16: the solid fills of the line-icon circles are gone.
