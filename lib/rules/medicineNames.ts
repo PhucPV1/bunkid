@@ -19,3 +19,35 @@ export function sameMedicine(scheduleName: string, logName: string): boolean {
     return VITAMIN_D.test(logName.trim());
   return medicineKey(scheduleName) === medicineKey(logName);
 }
+
+// Spec 2026-12-24 (lần 2) R1: paracetamol and ibuprofen under the names they
+// are sold by here, written the way medicineKey writes them.
+export const ANTIPYRETIC_KEYS = [
+  "paracetamol",
+  "acetaminophen",
+  "hapacol",
+  "efferalgan",
+  "panadol",
+  "tylenol",
+  "ibuprofen",
+  "brufen",
+  "sotstop",
+] as const;
+
+// "Siro Brufen", "Efferalgan80", "Siro-Brufen": the name is cut at anything
+// that is not a letter or a digit, and some word starts with one of the keys.
+// "Thuốc hạ sốt": the two words "hạ sốt" in a row say it as well, unless the
+// name has the word "dán": a cooling patch is not a medicine with doses.
+export function isAntipyreticName(name: string): boolean {
+  const words = medicineKey(name)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (
+    words.some((word) => ANTIPYRETIC_KEYS.some((key) => word.startsWith(key)))
+  )
+    return true;
+  return (
+    !words.includes("dan") &&
+    words.some((word, i) => word === "ha" && words[i + 1] === "sot")
+  );
+}
