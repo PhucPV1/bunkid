@@ -13,7 +13,8 @@ function pageHtml(url: string): string {
   return `<script src="/_next/static/chunks${url}.js"></script>`;
 }
 
-function fakeCaches() {
+// `failing`: the URLs cache.add() rejects, as a file that cannot be fetched.
+function fakeCaches(failing: ReadonlySet<string>) {
   const stores = new Map<string, Map<string, Response>>();
   const keyOf = (input: string | Request) =>
     typeof input === "string"
@@ -29,6 +30,7 @@ function fakeCaches() {
         store.set(keyOf(input), response);
       },
       add: vi.fn(async (url: string) => {
+        if (failing.has(url)) throw new TypeError("Failed to fetch");
         store.set(keyOf(url), new Response(pageHtml(url)));
       }),
       addAll: vi.fn(async (urls: string[]) => {
@@ -47,9 +49,12 @@ function fakeCaches() {
   };
 }
 
-function loadWorker(fetchImpl: (request: Request) => Promise<Response>) {
+function loadWorker(
+  fetchImpl: (request: Request) => Promise<Response>,
+  failing: ReadonlySet<string> = new Set(),
+) {
   const listeners: Record<string, Listener> = {};
-  const caches = fakeCaches();
+  const caches = fakeCaches(failing);
   const windowClient = {
     focus: vi.fn(async () => undefined),
     navigate: vi.fn(async () => undefined),
@@ -170,6 +175,41 @@ describe("service worker", () => {
     expect(network).toHaveBeenCalledTimes(1);
     expect(await get("https://abc.supabase.co/rest/v1/logs")).toBeUndefined();
     expect(await get(`${ORIGIN}/api/x`, "POST")).toBeUndefined();
+  });
+
+  // Spec 2026-12-24 R6: the scenes of the home page.
+  it("install keeps the scenes, and one that fails does not stop the install", async () => {
+    const { listeners, caches, self } = loadWorker(
+      async () => new Response(),
+      new Set(["/art/scenes/sleep-toi-night.svg"]),
+    );
+    await dispatch(listeners.install, {});
+    const store = caches.stores.get("be-yeu-test")!;
+    expect(store.has("/art/scenes/awake-sang-light.svg")).toBe(true);
+    expect(store.has("/art/scenes/sleep-toi-dark.svg")).toBe(true);
+    expect(store.has("/art/scenes/sleep-toi-night.svg")).toBe(false);
+    // A scene is not a page: nothing is read out of it.
+    expect(
+      [...store.keys()].some((key) =>
+        key.startsWith("/_next/static/chunks/art"),
+      ),
+    ).toBe(false);
+    expect(self.skipWaiting).toHaveBeenCalled();
+  });
+
+  it("scenes are cache-first", async () => {
+    const network = vi.fn(async () => new Response("<svg/>", { status: 200 }));
+    const { listeners } = loadWorker(network);
+    const get = (path: string) =>
+      dispatch(listeners.fetch, {
+        request: { method: "GET", url: `${ORIGIN}${path}`, mode: "no-cors" },
+      });
+    expect(await (await get("/art/scenes/awake-trua-light.svg"))!.text()).toBe(
+      "<svg/>",
+    );
+    await get("/art/scenes/awake-trua-light.svg");
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(await get("/content/vaccines.vi.json")).toBeUndefined();
   });
 
   it("push always shows a notification, even with a broken payload", async () => {
