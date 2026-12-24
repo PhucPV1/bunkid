@@ -1,37 +1,69 @@
+import type { ArtIconName } from "@/lib/art/iconMarkup";
 import type { LogType } from "@/lib/rules/logDetails";
 import type { IconName } from "./icons";
 import type { TokenName } from "./tokens";
 
 export type CategoryToken = Extract<TokenName, `cat-${string}`>;
 
-export const CATEGORIES: Record<
-  LogType,
-  { token: CategoryToken; icon: IconName; label: string }
-> = {
-  breast: { token: "cat-feed", icon: "heart", label: "Bú mẹ" },
-  bottle: { token: "cat-bottle", icon: "bottle", label: "Bú bình" },
-  sleep: { token: "cat-sleep", icon: "moon", label: "Ngủ" },
-  diaper: { token: "cat-diaper", icon: "drop", label: "Thay tã" },
-  pump: { token: "cat-pump", icon: "cup", label: "Hút sữa" },
-  tummy: { token: "cat-tummy", icon: "smile", label: "Nằm sấp" },
-  medicine: { token: "cat-med", icon: "pill", label: "Thuốc" },
-  temperature: { token: "cat-temp", icon: "thermo", label: "Nhiệt độ" },
-  solids: { token: "cat-bottle", icon: "bowl", label: "Ăn dặm" },
-  water: { token: "cat-pump", icon: "glass", label: "Uống nước" },
-  bath: { token: "cat-bath", icon: "bath", label: "Tắm" },
-  note: { token: "cat-tummy", icon: "doc", label: "Ghi chú" },
-  symptom: { token: "cat-med", icon: "pulse", label: "Triệu chứng" },
+// Spec 2026-12-24 R8: the art icon of each log type.
+export const ART_FOR_LOG: Record<LogType, ArtIconName> = {
+  breast: "feed",
+  bottle: "bottle",
+  sleep: "sleep",
+  diaper: "diaper",
+  pump: "pump",
+  tummy: "tummy",
+  medicine: "med",
+  temperature: "temp",
+  solids: "solids",
+  water: "water",
+  bath: "bath",
+  note: "note",
+  symptom: "symptom",
+};
+
+type Category = {
+  token: CategoryToken;
+  icon: IconName;
+  art: ArtIconName;
+  label: string;
+};
+
+function category(
+  type: LogType,
+  token: CategoryToken,
+  icon: IconName,
+  label: string,
+): Category {
+  return { token, icon, art: ART_FOR_LOG[type], label };
+}
+
+export const CATEGORIES: Record<LogType, Category> = {
+  breast: category("breast", "cat-feed", "heart", "Bú mẹ"),
+  bottle: category("bottle", "cat-bottle", "bottle", "Bú bình"),
+  sleep: category("sleep", "cat-sleep", "moon", "Ngủ"),
+  diaper: category("diaper", "cat-diaper", "drop", "Thay tã"),
+  pump: category("pump", "cat-pump", "cup", "Hút sữa"),
+  tummy: category("tummy", "cat-tummy", "smile", "Nằm sấp"),
+  medicine: category("medicine", "cat-med", "pill", "Thuốc"),
+  temperature: category("temperature", "cat-temp", "thermo", "Nhiệt độ"),
+  solids: category("solids", "cat-bottle", "bowl", "Ăn dặm"),
+  water: category("water", "cat-pump", "glass", "Uống nước"),
+  bath: category("bath", "cat-bath", "bath", "Tắm"),
+  note: category("note", "cat-tummy", "doc", "Ghi chú"),
+  symptom: category("symptom", "cat-med", "pulse", "Triệu chứng"),
 };
 
 // A log type this build does not know (written by a newer release while this
 // phone still runs the old bundle) gets a neutral look instead of a crash.
-const UNKNOWN_CATEGORY: (typeof CATEGORIES)[LogType] = {
+const UNKNOWN_CATEGORY: Category = {
   token: "cat-med",
   icon: "doc",
+  art: "note",
   label: "Bản ghi",
 };
 
-export function categoryOf(type: string): (typeof CATEGORIES)[LogType] {
+export function categoryOf(type: string): Category {
   return Object.hasOwn(CATEGORIES, type)
     ? CATEGORIES[type as LogType]
     : UNKNOWN_CATEGORY;
