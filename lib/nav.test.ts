@@ -173,6 +173,41 @@ describe("Sức khỏe and Tiện ích items", () => {
     ]);
   });
 
+  // Spec 2026-12-24 R43–R47.
+  it("Lớn lên: the art icon of the growth card, and the four tiles under it", () => {
+    expect(nav.HEALTH_GROWTH.art).toBe("growth");
+    expect(nav.HEALTH_TILES).toEqual([
+      {
+        key: "vaccine",
+        label: "Tiêm chủng",
+        href: "/tiem-chung",
+        color: "cat-temp",
+        art: "vaccine",
+      },
+      {
+        key: "milestones",
+        label: "Mốc phát triển",
+        href: "/phat-trien",
+        color: "cat-diaper",
+        art: "milestone",
+      },
+      {
+        key: "memories",
+        label: "Sổ kỷ niệm",
+        href: "/anh",
+        color: "cat-feed",
+        art: "memory",
+      },
+      {
+        key: "stats",
+        label: "Thống kê",
+        href: "/thong-ke",
+        color: "cat-sleep",
+        art: "stats",
+      },
+    ]);
+  });
+
   it("Tiện ích: four cards with a one-line description each", () => {
     expect(nav.TOOLS.map(brief)).toEqual([
       [
