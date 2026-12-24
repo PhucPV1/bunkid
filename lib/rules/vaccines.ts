@@ -158,6 +158,25 @@ export function nextDose(items: ScheduleItem[]): ScheduleItem | null {
   );
 }
 
+// Spec 2026-12-24 R70: how far the family is through the schedule. A group
+// with no chosen series, a skipped dose and a dose left open past the
+// product's age limit are no longer things to do, so they are not counted.
+export function doseProgress(items: ScheduleItem[]): {
+  done: number;
+  total: number;
+} {
+  const counted = items.filter(
+    (item) =>
+      !item.unchosen &&
+      item.state !== "skipped" &&
+      !(item.pastMaxAge && item.state !== "done"),
+  );
+  return {
+    done: counted.filter((item) => item.state === "done").length,
+    total: counted.length,
+  };
+}
+
 const DAY_MS = 86_400_000;
 
 // Spec 2026-11-19 §7: the label of the "cần làm trước" card. The count is the
