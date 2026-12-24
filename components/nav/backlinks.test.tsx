@@ -14,11 +14,12 @@ const HEALTH = [
   "components/triage/TriageScreen.tsx",
   "components/conditions/ConditionsScreen.tsx",
   "components/report/ReportScreen.tsx",
+  // Spec 2026-12-24 R33, R62: the photos belong to Lớn lên.
+  "components/photos/PhotosScreen.tsx",
 ];
 const TOOLS = [
   "components/noise/NoiseScreen.tsx",
   "components/music/MusicScreen.tsx",
-  "components/photos/PhotosScreen.tsx",
   "components/holding/HoldingScreen.tsx",
 ];
 

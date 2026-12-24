@@ -21,7 +21,9 @@ const wrap = (node: ReactNode) =>
 describe("PhotosScreen", () => {
   it("a header, a usage bar on the line colour, a glass upload card and skeletons while loading", () => {
     const html = wrap(<PhotosScreen baby={baby} userId="u1" isOwner />);
-    expect(html).toContain('href="/tien-ich"');
+    // Spec 2026-12-24 R33, R62: the photos belong to Lớn lên.
+    expect(html).toMatch(/<a[^>]*href="\/suc-khoe"[^>]*>.*Lớn lên<\/a>/);
+    expect(html).not.toContain('href="/tien-ich"');
     expect(html).toContain(">Ảnh của bé</h1>");
     expect(html).toContain("bg-line");
     expect(html).not.toContain("bg-soft");

@@ -5,8 +5,7 @@ import { activeTab, showsTabTimer, TABS } from "./nav";
 const HEALTH_PAGES = [
   nav.HEALTH_EMERGENCY,
   nav.HEALTH_GROWTH,
-  ...nav.HEALTH_CARDS,
-  nav.HEALTH_STATS,
+  ...nav.HEALTH_TILES,
   ...nav.HEALTH_SICK,
 ];
 
@@ -29,7 +28,7 @@ describe("nav", () => {
     expect(activeTab("/nhat-ky")).toBe("history");
   });
 
-  it("Sức khỏe lights up on its page, its sub-pages and the two old addresses", () => {
+  it("Lớn lên lights up on its page, its sub-pages and the two old addresses", () => {
     for (const path of [
       "/suc-khoe",
       "/kham-pha",
@@ -46,6 +45,7 @@ describe("nav", () => {
       "/tang-truong",
       "/tiem-chung",
       "/phat-trien",
+      "/anh",
       "/thong-ke",
       "/dot-om",
       "/trieu-chung",
@@ -54,13 +54,19 @@ describe("nav", () => {
     ]);
   });
 
-  it("Tiện ích lights up on its page and its four sub-pages", () => {
+  // Spec 2026-12-24 R33: the photos moved from Tiện ích to Lớn lên.
+  it("the photos page lights up Lớn lên, with its sub-paths", () => {
+    expect(activeTab("/anh")).toBe("health");
+    expect(activeTab("/anh/x")).toBe("health");
+    expect(activeTab("/anh-cu")).toBeNull();
+  });
+
+  it("Tiện ích lights up on its page and its three sub-pages", () => {
     for (const path of ["/tien-ich", ...nav.TOOLS.map((item) => item.href)])
       expect(activeTab(path), path).toBe("tools");
     expect(nav.TOOLS.map((item) => item.href)).toEqual([
       "/on-trang",
       "/nhac",
-      "/anh",
       "/bong-be",
     ]);
   });
@@ -96,7 +102,7 @@ describe("showsTabTimer (spec 2026-11-19 §4)", () => {
 });
 
 // Spec 2026-11-25 §3.4 and §3.5.
-describe("Sức khỏe and Tiện ích items", () => {
+describe("Lớn lên and Tiện ích items", () => {
   const brief = (i: nav.NavItem) => [
     i.label,
     i.href,
@@ -105,7 +111,7 @@ describe("Sức khỏe and Tiện ích items", () => {
     i.detail,
   ];
 
-  it("Sức khỏe: the growth card, two cards, the stats row and three sick-day rows", () => {
+  it("Lớn lên: the emergency card, the growth card and four sick-day rows", () => {
     expect(nav.HEALTH_EMERGENCY).toEqual({
       label: "Khẩn cấp",
       href: "/khan-cap",
@@ -118,28 +124,15 @@ describe("Sức khỏe and Tiện ích items", () => {
       "cat-tummy",
       "Cân nặng, chiều dài theo chuẩn WHO",
     ]);
-    expect(nav.HEALTH_CARDS.map(brief)).toEqual([
-      [
-        "Tiêm chủng",
-        "/tiem-chung",
-        "syringe",
-        "cat-temp",
-        "Mũi tiếp theo và lịch đã tiêm",
-      ],
-      [
-        "Phát triển",
-        "/phat-trien",
-        "star",
-        "cat-diaper",
-        "Các mốc theo tháng tuổi",
-      ],
-    ]);
-    expect(brief(nav.HEALTH_STATS)).toEqual([
-      "Thống kê",
-      "/thong-ke",
-      "chart",
-      "cat-sleep",
-      "Biểu đồ ngủ, bú, tã 7 và 14 ngày",
+    // The two cards and the stats row they replace are gone.
+    expect(Object.keys(nav)).not.toContain("HEALTH_CARDS");
+    expect(Object.keys(nav)).not.toContain("HEALTH_STATS");
+    // No sick-day row has an art icon (spec 2026-12-24 Non-Goals: list rows).
+    expect(nav.HEALTH_SICK.map((item) => item.art)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
     ]);
     expect(nav.HEALTH_SICK.map(brief)).toEqual([
       [
@@ -208,7 +201,8 @@ describe("Sức khỏe and Tiện ích items", () => {
     ]);
   });
 
-  it("Tiện ích: four cards with a one-line description each", () => {
+  // Spec 2026-12-24 R33, R34: no photos card; every card has its art icon.
+  it("Tiện ích: three cards with a one-line description and an art icon each", () => {
     expect(nav.TOOLS.map(brief)).toEqual([
       [
         "Ồn trắng",
@@ -218,8 +212,12 @@ describe("Sức khỏe and Tiện ích items", () => {
         "Tiếng ồn đều giúp bé dễ ngủ",
       ],
       ["Nhạc", "/nhac", "music", "cat-feed", "Danh sách nhạc cho bé"],
-      ["Ảnh", "/anh", "image", "cat-diaper", "Ảnh của bé"],
       ["Bồng bế", "/bong-be", "hands", "cat-tummy", "Tư thế bế, ợ hơi, cho bú"],
+    ]);
+    expect(nav.TOOLS.map((item) => item.art)).toEqual([
+      "noise",
+      "music",
+      "holding",
     ]);
   });
 });
