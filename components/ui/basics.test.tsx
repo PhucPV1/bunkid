@@ -47,6 +47,9 @@ describe("Button", () => {
       buttonClass({ variant: "danger", size: "md", block: true }),
     ).toContain("bg-danger-solid text-on-danger");
     expect(buttonClass({ size: "md" })).toContain("min-h-11");
+    // Spec 2026-12-24 R24: the main buttons of the home page.
+    expect(buttonClass({ size: "xl" })).toContain("min-h-14 px-5 text-[17px]");
+    expect(buttonClass({ size: "xl" })).not.toContain("min-h-[50px]");
     expect(buttonClass({ block: true })).toContain("w-full");
     expect(buttonClass()).not.toContain("w-full");
   });

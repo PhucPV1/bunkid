@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, hue, mixOver } from "@/lib/rules/contrast";
+import { artFamily, SKY_TOP } from "@/lib/rules/art";
+import { contrastRatio, hue, mixOver, parseColor } from "@/lib/rules/contrast";
 import { THEME_NAMES, THEMES, TOKEN_NAMES, type TokenName } from "./tokens";
 
 const TEXT: TokenName[] = [
@@ -27,6 +28,12 @@ const PAIRS: [TokenName, TokenName][] = [
   ["good-ink", "good-soft"],
 ];
 
+// Spec 2026-12-24 T27, for what the home page draws.
+const withAlpha = (color: string, alpha: number) => {
+  const { r, g, b } = parseColor(color);
+  return `rgb(${r} ${g} ${b} / ${alpha})`;
+};
+
 describe.each(THEME_NAMES)("theme %s", (name) => {
   const t = THEMES[name];
   const glassOverBg = mixOver(t.glass, t.bg);
@@ -38,6 +45,23 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
 
   it.each(PAIRS)("%s on %s reads at ≥ 4.5:1", (fg, bg) => {
     expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // The chip sits in the status card, so its tint is measured over the strong
+  // glass on the page colour. The faded foot of the scene behind the glass is
+  // not part of this figure.
+  it("the age chip (cat-sleep on its own 12% tint, in the strong glass card) reads at ≥ 4.5:1", () => {
+    const card = mixOver(t["glass-strong"], t.bg);
+    const chip = mixOver(withAlpha(t["cat-sleep"], 0.12), card);
+    expect(contrastRatio(t["cat-sleep"], chip)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the greeting (ink at 80%) reads at ≥ 4.5:1 on the top of every sky of its art family", () => {
+    for (const sky of Object.values(SKY_TOP[artFamily(name)]))
+      expect(
+        contrastRatio(withAlpha(t.ink, 0.8), sky),
+        sky,
+      ).toBeGreaterThanOrEqual(4.5);
   });
 
   it("the switch's on colour stands out from the page at ≥ 3:1", () => {
