@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { RunningLog } from "./timer";
 import {
   canResume,
+  DELETE_SENT,
+  deletedMessage,
+  deleteHeld,
   editedToast,
   instantToast,
   loggedToast,
@@ -387,6 +390,55 @@ describe("undoStep", () => {
     expect(asked).toEqual(["l1"]);
     expect(undoFailedMessage(RESTORE_GONE)).toBe(
       "Không hoàn tác được: bản ghi không còn nữa",
+    );
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R74, R76, R77 (T19).
+describe("the toast of a deleted log", () => {
+  const NOW = new Date("2026-11-14T06:30:00Z");
+  const fed = {
+    type: "breast",
+    started_at: "2026-11-14T04:45:00.000Z",
+    ended_at: "2026-11-14T05:00:00.000Z" as string | null,
+    details: { side: "left" },
+  };
+  const at = "2026-11-14T03:10:00.000Z";
+  const diaper = {
+    type: "diaper",
+    started_at: at,
+    ended_at: at,
+    details: { wet: true, dirty: false },
+  };
+
+  it("R74: says what was deleted, in the words of every other toast", () => {
+    expect(deletedMessage(fed, NOW)).toBe("Đã xóa Bú trái · 15 phút");
+    expect(deletedMessage(diaper, NOW)).toBe("Đã xóa Tã ướt");
+    expect(
+      deletedMessage(
+        { ...diaper, type: "note", details: { text: "a".repeat(80) } },
+        NOW,
+      ),
+    ).toBe(`Đã xóa Ghi chú · ${"a".repeat(50)}…`);
+  });
+
+  it("R77: a running timer is described as of the press", () => {
+    expect(deletedMessage({ ...fed, ended_at: null }, NOW)).toBe(
+      "Đã xóa Bú trái · 1 giờ 45 phút (đang chạy)",
+    );
+  });
+
+  it("R74, R77: the delete waits for every log but a running timer", () => {
+    expect(deleteHeld(fed)).toBe(true);
+    // A log without a length ended when it started.
+    expect(deleteHeld(diaper)).toBe(true);
+    expect(deleteHeld({ ...fed, ended_at: null })).toBe(false);
+  });
+
+  it("R76: what the toast says when the delete can no longer be taken back", () => {
+    expect(DELETE_SENT).toBe("bản ghi đã xóa");
+    expect(undoFailedMessage(DELETE_SENT)).toBe(
+      "Không hoàn tác được: bản ghi đã xóa",
     );
   });
 });

@@ -32,6 +32,7 @@ function Probe() {
         typeof actions.openInstant,
         typeof actions.openStopAt,
         typeof actions.showUndo,
+        typeof actions.showDeleted,
         actions.running.length,
         String(actions.busy),
       ].join(",")}
@@ -55,7 +56,7 @@ describe("QuickActionsProvider", () => {
       ),
     );
     expect(html).toContain(
-      "<span>function,function,function,function,function,0,false</span>",
+      "<span>function,function,function,function,function,function,0,false</span>",
     );
     expect(html).not.toContain("<form");
   });

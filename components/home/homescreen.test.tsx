@@ -41,6 +41,7 @@ const openInstant = vi.hoisted(() => vi.fn());
 const openLate = vi.hoisted(() => vi.fn());
 const openStopAt = vi.hoisted(() => vi.fn());
 const showUndo = vi.hoisted(() => vi.fn());
+const showDeleted = vi.hoisted(() => vi.fn());
 // What HomeScreen handed to the log sheets.
 const sheets = vi.hoisted(() => ({
   props: null as Record<string, unknown> | null,
@@ -88,6 +89,7 @@ vi.mock("@/components/actions/QuickActions", () => ({
     openLate,
     openStopAt,
     showUndo,
+    showDeleted,
   }),
 }));
 vi.mock("@/components/history/LogSheets", async (importOriginal) => {
@@ -479,6 +481,8 @@ describe("HomeScreen with logs", () => {
     render({ data: [], isPending: false });
     expect(sheets.props?.sheet).toBeNull();
     expect(sheets.props?.onSaved).toBe(showUndo);
+    // R74.
+    expect(sheets.props?.onDeleted).toBe(showDeleted);
   });
 
   // Spec 2026-12-16 R34, R35: the rows of "Gần đây" are buttons; no sheet opens by itself.

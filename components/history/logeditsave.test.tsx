@@ -9,7 +9,11 @@ import { LogEditSheet } from "./LogEditSheet";
 import { MinutesField } from "./MinutesField";
 
 // The writes of the sheet, in place of the outbox: what "Lưu" would queue.
-const writes = vi.hoisted(() => ({ save: vi.fn(), remove: vi.fn() }));
+const writes = vi.hoisted(() => ({
+  save: vi.fn(),
+  remove: vi.fn(),
+  hold: vi.fn(),
+}));
 const seen = vi.hoisted(() => ({
   sheet: null as ComponentProps<typeof Sheet> | null,
 }));
@@ -20,6 +24,7 @@ vi.mock("react", async (importOriginal) => {
 vi.mock("@/lib/data/logs", () => ({
   useSaveLog: () => ({ mutate: writes.save, isPending: false }),
   useDeleteLog: () => ({ mutate: writes.remove, isPending: false }),
+  useHoldDelete: () => ({ mutate: writes.hold, isPending: false }),
 }));
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
@@ -42,6 +47,7 @@ beforeEach(() => {
   seen.sheet = null;
   writes.save.mockReset();
   writes.remove.mockReset();
+  writes.hold.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -345,6 +351,7 @@ describe("LogEditSheet: Xóa bản ghi asks in a panel of the app", () => {
     });
     expect(html).toMatch(/<h3[^>]*>Xóa bản ghi này\?<\/h3>/);
     expect(writes.remove).not.toHaveBeenCalled();
+    expect(writes.hold).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -358,23 +365,96 @@ describe("LogEditSheet: Xóa bản ghi asks in a panel of the app", () => {
     expect(show()).not.toContain('role="alertdialog"');
     expect(seen.sheet?.ask ?? null).toBeNull();
     expect(writes.remove).not.toHaveBeenCalled();
+    expect(writes.hold).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("Xóa deletes the log, then the sheet closes", () => {
-    writes.remove.mockImplementation(
-      (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
+  // What the outbox answers a held delete with.
+  const HELD = {
+    entryId: "e1",
+    babyId: "b1",
+    holdUntil: NOW.getTime() + 5000,
+    places: [],
+  };
+  const holds = () =>
+    writes.hold.mockImplementation(
+      (_id: string, options: { onSuccess: (held: typeof HELD) => void }) =>
+        options.onSuccess(HELD),
     );
-    const onClose = vi.fn();
-    const show = () => render({ log, onClose });
+  const confirmDelete = (props: Parameters<typeof render>[0]) => {
+    const show = () => render(props);
     show();
     pressDelete();
     show();
     seen.sheet?.ask?.onConfirm();
-    expect(writes.remove.mock.calls.map(([id]) => id)).toEqual(["f1"]);
-    expect(onClose).toHaveBeenCalledOnce();
+    return show;
+  };
+
+  // R74 (T19).
+  it("Xóa on a finished log: a delete that waits, then the toast with what to take back, then the sheet closes", () => {
+    holds();
+    const order: string[] = [];
+    const onDeleted = vi.fn(() => order.push("toast"));
+    const onClose = vi.fn(() => order.push("close"));
+    const show = confirmDelete({ log, onDeleted, onClose });
+    expect(writes.hold.mock.calls.map(([id]) => id)).toEqual(["f1"]);
+    expect(writes.remove).not.toHaveBeenCalled();
+    expect(onDeleted.mock.calls).toEqual([["Đã xóa Bú trái · 10 phút", HELD]]);
+    expect(order).toEqual(["toast", "close"]);
     expect(confirm).not.toHaveBeenCalled();
     expect(show()).not.toContain('role="alertdialog"');
+  });
+
+  it("Xóa on a log without a length waits as well", () => {
+    holds();
+    const onDeleted = vi.fn();
+    const bath = {
+      ...log,
+      type: "bath",
+      details: {},
+      ended_at: log.started_at,
+    };
+    confirmDelete({ log: bath as LogRow, onDeleted });
+    expect(writes.hold).toHaveBeenCalledOnce();
+    expect(onDeleted.mock.calls).toEqual([["Đã xóa Tắm", HELD]]);
+  });
+
+  // R77 (T19).
+  it("Xóa on a running timer: deleted at once, a toast with nothing to take back", () => {
+    writes.remove.mockImplementation(
+      (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
+    );
+    const onDeleted = vi.fn();
+    const onClose = vi.fn();
+    confirmDelete({ log: feed("14:30:00", null), onDeleted, onClose });
+    expect(writes.remove.mock.calls.map(([id]) => id)).toEqual(["f1"]);
+    expect(writes.hold).not.toHaveBeenCalled();
+    expect(onDeleted.mock.calls).toEqual([
+      ["Đã xóa Bú trái · 30 phút (đang chạy)", null],
+    ]);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("a delete the device refuses: no toast, the sheet stays open with the reason", () => {
+    writes.hold.mockImplementation(
+      (_id: string, options: { onError: (error: unknown) => void }) =>
+        options.onError(new Error("đầy bộ nhớ")),
+    );
+    const onDeleted = vi.fn();
+    const onClose = vi.fn();
+    const show = confirmDelete({ log, onDeleted, onClose });
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    const html = show();
+    expect(alertOf(html)).not.toBeNull();
+    expect(html).not.toContain('role="alertdialog"');
+  });
+
+  it("works without a listener: the sheet still closes", () => {
+    holds();
+    const onClose = vi.fn();
+    confirmDelete({ log, onClose });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("a new log has nothing to delete", () => {

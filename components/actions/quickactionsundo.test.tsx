@@ -14,8 +14,16 @@ import {
 const toast = vi.hoisted(() => vi.fn());
 const writes = vi.hoisted(() => ({ remove: vi.fn(), save: vi.fn() }));
 const state = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const outbox = vi.hoisted(() => ({
+  cancelHeldDelete: vi.fn(),
+  releaseHold: vi.fn(),
+}));
 vi.mock("@/lib/supabase/client", () => ({ supabase: () => ({}) }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => toast }));
+vi.mock("@/lib/data/outbox", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/data/outbox")>()),
+  ...outbox,
+}));
 vi.mock("@/lib/data/logs", async (importOriginal) => {
   const idle = { mutate: () => {}, isPending: false, error: null };
   return {
@@ -107,6 +115,8 @@ beforeEach(() => {
   toast.mockReset();
   writes.remove.mockReset();
   writes.save.mockReset();
+  outbox.cancelHeldDelete.mockReset();
+  outbox.releaseHold.mockReset().mockResolvedValue(undefined);
 });
 
 // Spec 2026-12-24 (lần 2) R72, R78, R85 (T19).
@@ -207,5 +217,84 @@ describe("QuickActions: Hoàn tác on the toast of a log sheet", () => {
     undo(actions, restore);
     expect(toast).toHaveBeenCalledOnce();
     expect(toast.mock.calls[0][0]).toMatch(/^Không hoàn tác được: /);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R74–R77 (T19).
+describe("QuickActions: the toast of a deleted log", () => {
+  const HELD = {
+    entryId: "e1",
+    babyId: "b1",
+    holdUntil: 1_800_000_005_000,
+    places: [],
+  };
+  type Shown = [
+    string,
+    { label: string; onAction: () => void }?,
+    { until?: number; onReplaced?: () => void }?,
+  ];
+  const shown = () => toast.mock.calls.at(-1) as Shown;
+  // Lets the promise of cancelHeldDelete settle.
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("R74, R75: Đã xóa … with Hoàn tác, closing when the hold ends", () => {
+    actionsOver([]).showDeleted("Đã xóa Tã ướt", HELD);
+    expect(toast).toHaveBeenCalledOnce();
+    const [message, action, options] = shown();
+    expect(message).toBe("Đã xóa Tã ướt");
+    expect(action?.label).toBe("Hoàn tác");
+    expect(options?.until).toBe(HELD.holdUntil);
+    expect(typeof options?.onReplaced).toBe("function");
+    expect(outbox.cancelHeldDelete).not.toHaveBeenCalled();
+    expect(outbox.releaseHold).not.toHaveBeenCalled();
+  });
+
+  it("R76: Hoàn tác takes the delete back and says nothing more", async () => {
+    outbox.cancelHeldDelete.mockResolvedValue(true);
+    actionsOver([]).showDeleted("Đã xóa Tã ướt", HELD);
+    const [, action] = shown();
+    toast.mockClear();
+    action?.onAction();
+    await settled();
+    expect(outbox.cancelHeldDelete).toHaveBeenCalledOnce();
+    expect(outbox.cancelHeldDelete.mock.calls[0][1]).toBe(HELD);
+    expect(toast).not.toHaveBeenCalled();
+    // The plain delete and the save are not what takes it back.
+    expect(writes.remove).not.toHaveBeenCalled();
+    expect(writes.save).not.toHaveBeenCalled();
+  });
+
+  it("R76: when the delete has gone out, Hoàn tác says: bản ghi đã xóa", async () => {
+    outbox.cancelHeldDelete.mockResolvedValue(false);
+    actionsOver([]).showDeleted("Đã xóa Tã ướt", HELD);
+    const [, action] = shown();
+    toast.mockClear();
+    action?.onAction();
+    await settled();
+    expect(toast.mock.calls).toEqual([["Không hoàn tác được: bản ghi đã xóa"]]);
+  });
+
+  it("a device that cannot take it back is told in a toast", async () => {
+    outbox.cancelHeldDelete.mockRejectedValue(new Error("x"));
+    actionsOver([]).showDeleted("Đã xóa Tã ướt", HELD);
+    const [, action] = shown();
+    toast.mockClear();
+    action?.onAction();
+    await settled();
+    expect(toast).toHaveBeenCalledOnce();
+    expect(toast.mock.calls[0][0]).toMatch(/^Không hoàn tác được: /);
+  });
+
+  it("R75: replaced by another toast before its time, it lets the delete go", () => {
+    actionsOver([]).showDeleted("Đã xóa Tã ướt", HELD);
+    const [, , options] = shown();
+    options?.onReplaced?.();
+    expect(outbox.releaseHold.mock.calls).toEqual([["e1"]]);
+    expect(outbox.cancelHeldDelete).not.toHaveBeenCalled();
+  });
+
+  it("R77: a running timer's toast has no Hoàn tác and closes like any toast", () => {
+    actionsOver([]).showDeleted("Đã xóa Ngủ · 45 phút (đang chạy)", null);
+    expect(toast.mock.calls).toEqual([["Đã xóa Ngủ · 45 phút (đang chạy)"]]);
   });
 });

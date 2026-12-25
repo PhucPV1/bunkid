@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const showUndo = vi.hoisted(() => vi.fn());
+const showDeleted = vi.hoisted(() => vi.fn());
 // What HistoryScreen handed to the log sheets.
 const sheets = vi.hoisted(() => ({
   props: null as Record<string, unknown> | null,
@@ -31,7 +32,7 @@ vi.mock("@/lib/data/realtime", () => ({ useLogsRealtime: () => {} }));
 vi.mock("@/lib/data/family", () => ({ useMembers: () => ({ data: [] }) }));
 vi.mock("@/lib/hooks/useOutboxEntries", () => ({ useOutboxEntries: () => [] }));
 vi.mock("@/components/actions/QuickActions", () => ({
-  useQuickActions: () => ({ openActionSheet, showUndo }),
+  useQuickActions: () => ({ openActionSheet, showUndo, showDeleted }),
 }));
 vi.mock("./LogSheets", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./LogSheets")>();
@@ -81,6 +82,8 @@ describe("HistoryScreen and the toast of its log sheets", () => {
     );
     expect(sheets.props?.sheet).toBeNull();
     expect(sheets.props?.onSaved).toBe(showUndo);
+    // R74.
+    expect(sheets.props?.onDeleted).toBe(showDeleted);
   });
 });
 

@@ -34,6 +34,7 @@ const log = (type: string, createdBy: string) =>
   }) as LogRow;
 const onClose = () => {};
 const onSaved = () => {};
+const onDeleted = () => {};
 const render = (props: Partial<ComponentProps<typeof LogSheets>>) =>
   renderToStaticMarkup(
     <LogSheets
@@ -45,6 +46,7 @@ const render = (props: Partial<ComponentProps<typeof LogSheets>>) =>
       now={new Date("2026-11-14T05:00:00Z")}
       nameOf={(id) => `tên ${id}`}
       onSaved={onSaved}
+      onDeleted={onDeleted}
       onClose={onClose}
       {...props}
     />,
@@ -71,6 +73,8 @@ describe("LogSheets", () => {
       ageDays: 65,
       // Spec 2026-12-24 (lần 2) R72: where the sheet sends its toast.
       onSaved,
+      // R74: and the toast of a delete.
+      onDeleted,
       onClose,
     });
   });
