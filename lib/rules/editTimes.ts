@@ -1,3 +1,4 @@
+import { floorMinute } from "./lateEntry";
 import { fromVnLocalInput, toVnLocalInput } from "./time";
 import { MINUTE_MS, minutesText } from "./timerMinutes";
 
@@ -16,7 +17,9 @@ export type EditTimes = {
 export type EditEvent =
   | { kind: "start"; text: string }
   | { kind: "end"; text: string }
-  | { kind: "minutes"; minutes: number };
+  // `endBy` is the present moment, and is given for a new log only (spec
+  // 2026-12-24 lần 2, R70).
+  | { kind: "minutes"; minutes: number; endBy?: Date };
 export type EditLength =
   | { kind: "minutes"; minutes: number }
   | { kind: "running"; ran: number }
@@ -53,6 +56,22 @@ function withLength(times: EditTimes, minutes: number): EditTimes {
   return { ...times, end, endText: toVnLocalInput(end), chosen: minutes };
 }
 
+// Spec 2026-12-24 (lần 2) R70: on a new log a length that would end after
+// this minute ends at this minute, and the start moves back instead.
+function withLengthBy(times: EditTimes, minutes: number, now: Date): EditTimes {
+  const end = new Date(floorMinute(now.getTime()));
+  if (times.start.getTime() + minutes * MINUTE_MS <= end.getTime())
+    return withLength(times, minutes);
+  const start = new Date(end.getTime() - minutes * MINUTE_MS);
+  return {
+    startText: toVnLocalInput(start),
+    endText: toVnLocalInput(end),
+    start,
+    end,
+    chosen: minutes,
+  };
+}
+
 export function editTimes(times: EditTimes, event: EditEvent): EditTimes {
   switch (event.kind) {
     case "start": {
@@ -81,7 +100,10 @@ export function editTimes(times: EditTimes, event: EditEvent): EditTimes {
       };
     }
     case "minutes":
-      return valid(times.start) ? withLength(times, event.minutes) : times;
+      if (!valid(times.start)) return times;
+      return event.endBy
+        ? withLengthBy(times, event.minutes, event.endBy)
+        : withLength(times, event.minutes);
   }
 }
 
@@ -109,6 +131,23 @@ function minutesBetween(from: Date, to: Date): number {
 export function editLengthText(length: EditLength): string {
   if (length.kind === "minutes") return minutesText(length.minutes);
   return length.kind === "running" ? "Vẫn đang chạy" : "Chưa rõ";
+}
+
+// Spec 2026-12-24 (lần 2) R69: a new timed log whose two times are the same
+// has no length yet. The sheet shows this in place of "dưới 1 phút".
+export const LENGTH_UNSET = "Chưa chọn";
+
+export function lengthUnset(times: EditTimes): boolean {
+  const { start, end } = times;
+  return valid(start) && end !== null && end.getTime() === start.getTime();
+}
+
+// R69: what "Lưu" answers while a new log has no length, or null when there
+// is nothing to ask. Ghi bù offers Bú mẹ and Ngủ only (MANUAL_TYPES).
+export function lengthAsk(type: string, times: EditTimes): string | null {
+  if (!lengthUnset(times)) return null;
+  if (type === "breast") return "Chọn bé bú bao lâu trước khi lưu";
+  return type === "sleep" ? "Chọn bé ngủ bao lâu trước khi lưu" : null;
 }
 
 // R27: the length after one press of − or +, or null when there is none.
