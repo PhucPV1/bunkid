@@ -117,34 +117,6 @@ export const HEALTH_SICK: NavItem[] = [
   },
 ];
 
-// Spec 2026-11-25 §3.5: the Tiện ích page.
-export const TOOLS: NavItem[] = [
-  {
-    label: "Ồn trắng",
-    href: "/on-trang",
-    icon: "wave",
-    color: "cat-sleep",
-    detail: "Tiếng ồn đều giúp bé dễ ngủ",
-    art: "noise",
-  },
-  {
-    label: "Nhạc",
-    href: "/nhac",
-    icon: "music",
-    color: "cat-feed",
-    detail: "Danh sách nhạc cho bé",
-    art: "music",
-  },
-  {
-    label: "Bồng bế",
-    href: "/bong-be",
-    icon: "hands",
-    color: "cat-tummy",
-    detail: "Tư thế bế, ợ hơi, cho bú",
-    art: "holding",
-  },
-];
-
 // Spec 2026-12-24 (lần 2) R35: a tile of the Chăm sóc page, with an art icon
 // or a line icon.
 export type CareItem = {
