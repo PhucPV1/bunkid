@@ -40,6 +40,11 @@ const openActionSheet = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
 const openLate = vi.hoisted(() => vi.fn());
 const openStopAt = vi.hoisted(() => vi.fn());
+const showUndo = vi.hoisted(() => vi.fn());
+// What HomeScreen handed to the log sheets.
+const sheets = vi.hoisted(() => ({
+  props: null as Record<string, unknown> | null,
+}));
 const useRangeLogs = vi.hoisted(() => vi.fn());
 const startEpisode = vi.hoisted(() => vi.fn());
 const updateEpisode = vi.hoisted(() => vi.fn());
@@ -82,8 +87,20 @@ vi.mock("@/components/actions/QuickActions", () => ({
     openActionSheet,
     openLate,
     openStopAt,
+    showUndo,
   }),
 }));
+vi.mock("@/components/history/LogSheets", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/history/LogSheets")>();
+  type Props = Parameters<typeof actual.LogSheets>[0];
+  return {
+    LogSheets: (props: Props) => {
+      sheets.props = props;
+      return actual.LogSheets(props);
+    },
+  };
+});
 vi.mock("./QuickLogGrid", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./QuickLogGrid")>();
   type Props = Parameters<typeof actual.QuickLogGrid>[0];
@@ -223,6 +240,7 @@ function expectInOrder(html: string, marks: string[]) {
 }
 
 beforeEach(() => {
+  sheets.props = null;
   state.actionError = null;
   state.busy = false;
   state.onMore = null;
@@ -454,6 +472,13 @@ describe("HomeScreen with logs", () => {
     state.link?.onClick();
     expect(openLate).toHaveBeenCalledExactlyOnceWith();
     expect(openStopAt).not.toHaveBeenCalled();
+  });
+
+  // Spec 2026-12-24 (lần 2) R72.
+  it("sends the toast of its log sheets to the Undo toast every page shares", () => {
+    render({ data: [], isPending: false });
+    expect(sheets.props?.sheet).toBeNull();
+    expect(sheets.props?.onSaved).toBe(showUndo);
   });
 
   // Spec 2026-12-16 R34, R35: the rows of "Gần đây" are buttons; no sheet opens by itself.

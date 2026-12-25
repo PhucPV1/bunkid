@@ -11,6 +11,11 @@ const state = vi.hoisted(() => ({
   logs: [] as LogRow[],
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
+const showUndo = vi.hoisted(() => vi.fn());
+// What HistoryScreen handed to the log sheets.
+const sheets = vi.hoisted(() => ({
+  props: null as Record<string, unknown> | null,
+}));
 
 vi.mock("@/lib/data/logs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/data/logs")>()),
@@ -26,8 +31,18 @@ vi.mock("@/lib/data/realtime", () => ({ useLogsRealtime: () => {} }));
 vi.mock("@/lib/data/family", () => ({ useMembers: () => ({ data: [] }) }));
 vi.mock("@/lib/hooks/useOutboxEntries", () => ({ useOutboxEntries: () => [] }));
 vi.mock("@/components/actions/QuickActions", () => ({
-  useQuickActions: () => ({ openActionSheet }),
+  useQuickActions: () => ({ openActionSheet, showUndo }),
 }));
+vi.mock("./LogSheets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./LogSheets")>();
+  type Props = Parameters<typeof actual.LogSheets>[0];
+  return {
+    LogSheets: (props: Props) => {
+      sheets.props = props;
+      return actual.LogSheets(props);
+    },
+  };
+});
 vi.mock("@/components/ui/EmptyState", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/components/ui/EmptyState")>();
@@ -49,12 +64,24 @@ const baby = {
 const member = { role: "owner", user_id: "u1" } as FamilyMember;
 
 beforeEach(() => {
+  sheets.props = null;
   state.onEmptyAction = null;
   state.logs = [];
   openActionSheet.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+// Spec 2026-12-24 (lần 2) R72.
+describe("HistoryScreen and the toast of its log sheets", () => {
+  it("sends it to the Undo toast every page shares", () => {
+    renderToStaticMarkup(
+      <HistoryScreen baby={baby} member={member} userId="u1" />,
+    );
+    expect(sheets.props?.sheet).toBeNull();
+    expect(sheets.props?.onSaved).toBe(showUndo);
+  });
 });
 
 describe("BackfillButton", () => {

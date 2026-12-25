@@ -198,3 +198,114 @@ describe("LogEditSheet: the sheet of a saved log is as before", () => {
     );
   });
 });
+
+// Spec 2026-12-24 (lần 2) R72 (T19): the toast after "Lưu".
+describe("LogEditSheet: the toast after Lưu", () => {
+  // The write goes through: what the outbox answers with is the row's id.
+  const saves = () =>
+    writes.save.mockImplementation(
+      (
+        input: { id: string | null },
+        options: { onSuccess: (id: string) => void },
+      ) => options.onSuccess(input.id ?? "new-id"),
+    );
+
+  it("a new log: Đã ghi … lúc its end, with an undo that deletes that row; then the sheet closes", () => {
+    saves();
+    const order: string[] = [];
+    const onSaved = vi.fn(() => order.push("toast"));
+    const onClose = vi.fn(() => order.push("close"));
+    const show = () => render({ onSaved, onClose });
+    show();
+    lengthField().onMinutes(15);
+    show();
+    pressSave();
+    expect(onSaved.mock.calls).toEqual([
+      [
+        {
+          message: "Đã ghi Bú trái · 15 phút lúc 15:00",
+          undo: { kind: "delete", id: "new-id" },
+        },
+      ],
+    ]);
+    expect(order).toEqual(["toast", "close"]);
+  });
+
+  it("a new log without a timer: Đã ghi … lúc its own time", () => {
+    saves();
+    const onSaved = vi.fn();
+    const show = () => render({ onSaved });
+    show();
+    pickType("bath");
+    show();
+    pressSave();
+    expect(onSaved.mock.calls).toEqual([
+      [
+        {
+          message: "Đã ghi Tắm lúc 15:00",
+          undo: { kind: "delete", id: "new-id" },
+        },
+      ],
+    ]);
+  });
+
+  it("a saved log: Đã sửa …, with an undo that holds what the log was", () => {
+    saves();
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    const log = feed("14:30:10", "14:40:10");
+    const show = () => render({ log, onSaved, onClose });
+    show();
+    lengthField().onMinutes(15);
+    show();
+    pressSave();
+    expect(writes.save.mock.calls[0][0]).toMatchObject({
+      id: "f1",
+      patch: { ended_at: "2026-12-24T07:45:10.000Z" },
+    });
+    expect(onSaved.mock.calls).toEqual([
+      [
+        {
+          message: "Đã sửa Bú trái · 15 phút",
+          undo: {
+            kind: "restore",
+            log: {
+              id: "f1",
+              type: "breast",
+              started_at: log.started_at,
+              ended_at: log.ended_at,
+              details: { side: "left" },
+              note: null,
+            },
+          },
+        },
+      ],
+    ]);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("a refused write: no toast, the sheet stays open with the reason", () => {
+    writes.save.mockImplementation(
+      (_input: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError(new Error("đầy bộ nhớ")),
+    );
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    const log = feed("14:30:00", "14:40:00");
+    const show = () => render({ log, onSaved, onClose });
+    show();
+    pressSave();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(alertOf(show())).not.toBeNull();
+  });
+
+  it("works without a listener: the sheet still closes", () => {
+    saves();
+    const onClose = vi.fn();
+    const log = feed("14:30:00", "14:40:00");
+    render({ log, onClose });
+    pressSave();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
