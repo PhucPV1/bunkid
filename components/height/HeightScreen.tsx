@@ -11,6 +11,7 @@ import { whoSex, type LmsRow } from "@/lib/content/who";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useGrowth, useWhoTable } from "@/lib/data/growth";
 import { useStatsLogs } from "@/lib/data/logs";
+import { type Back, backFor } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { vnDayRange } from "@/lib/rules/days";
 import { habitStats } from "@/lib/rules/habits";
@@ -49,11 +50,14 @@ export function HeightScreen({
   baby,
   isOwner,
   userId,
+  back = backFor("/tang-truong/chieu-cao"),
 }: {
   baby: Baby;
   isOwner: boolean;
   // Spec §8.3: whose "Nhắc đo định kỳ" switch the reminder row shows.
   userId: string;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
 }) {
   const growth = useGrowth(baby.id);
   // Spec §6.5: only the owner of the family may open the sheet.
@@ -95,7 +99,7 @@ export function HeightScreen({
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
         title="Chiều cao"
-        back={{ href: "/tang-truong", label: "Tăng trưởng" }}
+        back={back}
         action={
           edit && (
             <IconButton

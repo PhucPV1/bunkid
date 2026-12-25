@@ -14,6 +14,7 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useMusicActions, useMusicLinks } from "@/lib/data/music";
 import { useOnline } from "@/lib/hooks/useOnline";
 import { useYouTubeOpener } from "@/lib/hooks/useYouTubeOpener";
+import { backFor } from "@/lib/nav";
 import {
   BRAIN_NOTE,
   musicItems,
@@ -75,10 +76,7 @@ export function MusicScreen({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader
-        title="Nhạc cho bé"
-        back={{ href: "/tien-ich", label: "Tiện ích" }}
-      />
+      <PageHeader title="Nhạc cho bé" back={backFor("/nhac")} />
       <Segmented
         label="Loại nhạc"
         options={TABS}

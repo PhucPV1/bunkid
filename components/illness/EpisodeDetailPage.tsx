@@ -3,10 +3,14 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthGate, GateLoading } from "@/components/AuthGate";
+import { backFor } from "@/lib/nav";
 import { EpisodeScreen } from "./EpisodeScreen";
 
 function Detail() {
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
+  // Spec 2026-12-24 (lần 2) R39: opened from the card on Hôm nay.
+  const back = backFor("/dot-om/chi-tiet", params);
   return (
     <AuthGate need="baby">
       {({ session, ctx }) =>
@@ -16,6 +20,7 @@ function Detail() {
             userId={session.user.id}
             isOwner={ctx.member.role === "owner"}
             id={id}
+            back={back}
           />
         ) : null
       }

@@ -3,11 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { OnlineOnly } from "@/components/OnlineOnly";
+import { BackFromAddress } from "@/components/nav/BackFromAddress";
 import { DevicePushControl } from "@/components/push/DevicePushControl";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
 import { ListGroup } from "@/components/ui/ListGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { type Back, backFor } from "@/lib/nav";
 
 function isStandalone(): boolean {
   return (
@@ -29,12 +31,15 @@ const STEPS: ReactNode[] = [
 
 export function InstallGuideView({
   standalone,
+  back = backFor("/cai-app"),
 }: {
   standalone: boolean | null;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
 }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader title="Cài Kim Bun" back={{ href: "/", label: "Quay lại" }} />
+      <PageHeader title="Cài Kim Bun" back={back} />
       <BrandMark size="md" heading={false} />
       {standalone === true && (
         <>
@@ -84,5 +89,14 @@ export function InstallGuideView({
 export function InstallGuide() {
   const [standalone, setStandalone] = useState<boolean | null>(null);
   useEffect(() => setStandalone(isStandalone()), []);
-  return <InstallGuideView standalone={standalone} />;
+  // Spec 2026-12-24 (lần 2) R39, R40. The page has no gate, so the static
+  // HTML holds the guide itself with its default back button.
+  return (
+    <BackFromAddress
+      page="/cai-app"
+      fallback={<InstallGuideView standalone={standalone} />}
+    >
+      {(back) => <InstallGuideView standalone={standalone} back={back} />}
+    </BackFromAddress>
+  );
 }

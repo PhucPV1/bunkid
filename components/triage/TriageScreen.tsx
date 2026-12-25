@@ -12,6 +12,7 @@ import { CONDITIONS } from "@/lib/content/conditions";
 import { type FirstAid, TRIAGE } from "@/lib/content/triage";
 import { useEmergencyContacts } from "@/lib/data/emergency";
 import { useRecentLogs } from "@/lib/data/logs";
+import { type Back, backFor } from "@/lib/nav";
 import { wetDiapersInWindow } from "@/lib/rules/ratings";
 import {
   effectiveSymptoms,
@@ -45,7 +46,14 @@ type Outcome = {
   firstAid: FirstAid[];
 };
 
-export function TriageScreen({ baby }: { baby: Baby }) {
+export function TriageScreen({
+  baby,
+  back = backFor("/trieu-chung"),
+}: {
+  baby: Baby;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
+}) {
   const now = new Date();
   const age = ageDays(baby.dob, now);
   const logs = useRecentLogs(baby.id);
@@ -160,10 +168,7 @@ export function TriageScreen({ baby }: { baby: Baby }) {
         locked && !outcome ? "pb-10" : "pb-4",
       )}
     >
-      <PageHeader
-        title={TRIAGE.title}
-        back={{ href: "/suc-khoe", label: "Lớn lên" }}
-      />
+      <PageHeader title={TRIAGE.title} back={back} />
       <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
       {(!outcome || red) && <Call115Button label="Gọi cấp cứu 115" />}
       {outcome ? (

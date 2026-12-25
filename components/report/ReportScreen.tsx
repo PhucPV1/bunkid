@@ -17,6 +17,7 @@ import { useEpisodes, useVisits } from "@/lib/data/illness";
 import { useRangeLogs, useStatsLogs } from "@/lib/data/logs";
 import { useNow } from "@/lib/hooks/useNow";
 import { useVaccineDoses } from "@/lib/data/vaccines";
+import { type Back, backFor } from "@/lib/nav";
 import {
   dailyStats,
   sleepHours,
@@ -56,9 +57,12 @@ const EPISODE: ChoiceOption<ReportPeriod> = { value: "dot", label: "Đợt ốm"
 export function ReportScreen({
   baby,
   dot = null,
+  back = backFor("/bao-cao"),
 }: {
   baby: Baby;
   dot?: string | null;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
 }) {
   const [picked, setPicked] = useState<ReportPeriod | null>(null);
   const now = useNow(60_000);
@@ -154,10 +158,7 @@ export function ReportScreen({
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-[18px] px-4 pt-2 pb-4 print:max-w-none print:p-0 print:text-sm">
       <div className="flex flex-col gap-[18px] print:hidden">
-        <PageHeader
-          title="Báo cáo cho bác sĩ"
-          back={{ href: "/suc-khoe", label: "Lớn lên" }}
-        />
+        <PageHeader title="Báo cáo cho bác sĩ" back={back} />
         <Segmented
           label="Khoảng thời gian"
           options={

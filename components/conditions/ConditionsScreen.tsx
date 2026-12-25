@@ -3,6 +3,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CONDITIONS, type ConditionArticle } from "@/lib/content/conditions";
+import { backFor } from "@/lib/nav";
 
 const SECTIONS: { key: "signs" | "homeCare" | "seeDoctor"; title: string }[] = [
   { key: "signs", title: "Dấu hiệu" },
@@ -13,10 +14,7 @@ const SECTIONS: { key: "signs" | "homeCare" | "seeDoctor"; title: string }[] = [
 export function ConditionsScreen() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader
-        title={CONDITIONS.title}
-        back={{ href: "/suc-khoe", label: "Lớn lên" }}
-      />
+      <PageHeader title={CONDITIONS.title} back={backFor("/benh-thuong-gap")} />
       <p className="px-1 text-base text-ink">{CONDITIONS.intro}</p>
       <div className="flex flex-col gap-2.5">
         <Link

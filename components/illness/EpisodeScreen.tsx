@@ -19,6 +19,7 @@ import { useEpisodeActions, useEpisodes, useVisits } from "@/lib/data/illness";
 import { useRangeLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
 import { useNow } from "@/lib/hooks/useNow";
+import { type Back, backFor } from "@/lib/nav";
 import type { LogLike } from "@/lib/rules/describeLog";
 import {
   detailRange,
@@ -115,11 +116,14 @@ export function EpisodeScreen({
   userId,
   isOwner,
   id,
+  back = backFor("/dot-om/chi-tiet"),
 }: {
   baby: Baby;
   userId: string;
   isOwner: boolean;
   id: string | null;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
 }) {
   useLogsRealtime(baby.id);
   const now = useNow(60_000);
@@ -164,7 +168,7 @@ export function EpisodeScreen({
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
         title="Đợt ốm"
-        back={{ href: LIST, label: "Đợt ốm" }}
+        back={back}
         action={
           episode && (
             <IconButton

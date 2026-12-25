@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Segmented } from "@/components/ui/Segmented";
 import { HOLDING } from "@/lib/content/holding";
 import { useYouTubeOpener } from "@/lib/hooks/useYouTubeOpener";
+import { backFor } from "@/lib/nav";
 import { youtubePath } from "@/lib/rules/youtube";
 
 const STAGES = HOLDING.stages.map((s) => ({ value: s.code, label: s.name }));
@@ -21,10 +22,7 @@ export function HoldingScreen({ ageDays }: { ageDays: number }) {
   const current = HOLDING.stages.find((s) => s.code === stage)!;
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader
-        title={HOLDING.title}
-        back={{ href: "/tien-ich", label: "Tiện ích" }}
-      />
+      <PageHeader title={HOLDING.title} back={backFor("/bong-be")} />
       <p className="px-1 text-base text-ink">{HOLDING.intro}</p>
       <Segmented
         label="Giai đoạn"

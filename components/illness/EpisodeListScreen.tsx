@@ -17,6 +17,7 @@ import { useEpisodeActions, useEpisodes } from "@/lib/data/illness";
 import { useRangeLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
 import { useNow } from "@/lib/hooks/useNow";
+import { backFor } from "@/lib/nav";
 import { planStart } from "@/lib/rules/illnessForm";
 import {
   episodeHref,
@@ -153,10 +154,7 @@ export function EpisodeListScreen({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2 pb-4">
-      <PageHeader
-        title="Đợt ốm"
-        back={{ href: "/suc-khoe", label: "Lớn lên" }}
-      />
+      <PageHeader title="Đợt ốm" back={backFor("/dot-om")} />
       {waitingForNetwork(episodes) ? (
         <NeedsNetwork what="đợt ốm" />
       ) : episodes.isPending ? (

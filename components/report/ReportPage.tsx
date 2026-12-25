@@ -3,14 +3,20 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthGate, GateLoading } from "@/components/AuthGate";
+import { backFor } from "@/lib/nav";
 import { ReportScreen } from "./ReportScreen";
 
 function Report() {
-  const dot = useSearchParams().get("dot");
+  const params = useSearchParams();
+  const dot = params.get("dot");
+  // Spec 2026-12-24 (lần 2) R39: opened from an episode or from Tăng trưởng.
+  const back = backFor("/bao-cao", params);
   return (
     <AuthGate need="baby">
       {({ ctx }) =>
-        ctx?.baby ? <ReportScreen baby={ctx.baby} dot={dot} /> : null
+        ctx?.baby ? (
+          <ReportScreen baby={ctx.baby} dot={dot} back={back} />
+        ) : null
       }
     </AuthGate>
   );

@@ -23,6 +23,7 @@ import {
   statsFootnote,
   type StatsTab,
 } from "@/lib/rules/dailyStats";
+import { type Back, backFor } from "@/lib/nav";
 import { vnDayRange } from "@/lib/rules/days";
 import { dailyNorm } from "@/lib/rules/ratings";
 import { ageDays } from "@/lib/rules/time";
@@ -102,7 +103,14 @@ const RANGES = [
   { value: "14", label: "14 ngày" },
 ];
 
-export function StatsScreen({ baby }: { baby: Baby }) {
+export function StatsScreen({
+  baby,
+  back = backFor("/thong-ke"),
+}: {
+  baby: Baby;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
+}) {
   const now = useNow(60_000);
   useLogsRealtime(baby.id);
   const [tab, setTab] = useState<StatsTab>("sleep");
@@ -119,7 +127,7 @@ export function StatsScreen({ baby }: { baby: Baby }) {
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
       <PageHeader
         title="Thống kê"
-        back={{ href: "/suc-khoe", label: "Lớn lên" }}
+        back={back}
         action={
           <Segmented
             label="Khoảng thời gian"

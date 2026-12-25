@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useEmergencyContacts } from "@/lib/data/emergency";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useGrowth } from "@/lib/data/growth";
+import { type Back, backFor } from "@/lib/nav";
 import { latestWeightG } from "@/lib/rules/growthForm";
 import type { Baby } from "@/lib/supabase/rows";
 import { CallList } from "./CallList";
@@ -16,9 +17,12 @@ import { ProfileCard } from "./ProfileCard";
 export function EmergencyScreen({
   baby,
   isOwner,
+  back = backFor("/khan-cap"),
 }: {
   baby: Baby;
   isOwner: boolean;
+  // Spec 2026-12-24 (lần 2) R39: where the address says the user came from.
+  back?: Back;
 }) {
   const contacts = useEmergencyContacts(baby.family_id);
   const growth = useGrowth(baby.id);
@@ -27,10 +31,7 @@ export function EmergencyScreen({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader
-        title="Khẩn cấp"
-        back={{ href: "/suc-khoe", label: "Lớn lên" }}
-      />
+      <PageHeader title="Khẩn cấp" back={back} />
       <CallList contacts={rows} />
       {contacts.isError && !contacts.data && (
         <ErrorCard

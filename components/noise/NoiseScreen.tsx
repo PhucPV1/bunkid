@@ -5,6 +5,7 @@ import { Glass } from "@/components/ui/Glass";
 import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Segmented } from "@/components/ui/Segmented";
+import { backFor } from "@/lib/nav";
 import {
   BUFFER_SECONDS,
   FADE_MS,
@@ -129,10 +130,7 @@ export function NoiseScreen() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader
-        title="Tiếng ồn trắng"
-        back={{ href: "/tien-ich", label: "Tiện ích" }}
-      />
+      <PageHeader title="Tiếng ồn trắng" back={backFor("/on-trang")} />
       <Glass as="section" className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold text-muted">Loại âm</span>
