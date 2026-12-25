@@ -13,10 +13,15 @@ export type StoppedLog = {
   note: string | null;
 };
 
-export type UndoToast = {
-  message: string;
-  undo: { kind: "delete"; id: string } | { kind: "resume"; log: StoppedLog };
-};
+// Spec 2026-12-24 (lần 2) R72: what a log held before "Bản ghi" changed it.
+export type EditedLog = StoppedLog & { ended_at: string | null };
+
+export type Undo =
+  | { kind: "delete"; id: string }
+  | { kind: "resume"; log: StoppedLog }
+  | { kind: "restore"; log: EditedLog };
+
+export type UndoToast = { message: string; undo: Undo };
 
 // A toast is one or two lines. A long note, or a long reaction on a solids log,
 // is cut here; Nhật ký and the home list keep the full text.
@@ -91,6 +96,41 @@ export function timedToast(saved: {
   };
 }
 
+// Spec 2026-12-24 (lần 2) R72: a log written in "Thêm bản ghi". The time in
+// the message is when it ended, which for a log without a length is its own
+// time: the words of timedToast and of instantToast.
+export function loggedToast(saved: {
+  id: string;
+  type: string;
+  patch: LogPatch;
+}): UndoToast {
+  const { patch } = saved;
+  return {
+    message: savedMessage(
+      { type: saved.type, ...patch },
+      new Date(patch.ended_at ?? patch.started_at),
+    ),
+    undo: { kind: "delete", id: saved.id },
+  };
+}
+
+// R72: a log changed in "Bản ghi", described as it was saved (a timer left
+// running, as of `now`). Undo writes back what it held before.
+export function editedToast(
+  before: EditedLog,
+  patch: LogPatch,
+  now: Date,
+): UndoToast {
+  const { id, type, started_at, ended_at, details, note } = before;
+  return {
+    message: `Đã sửa ${toastText(describeLog({ type, ...patch }, now))}`,
+    undo: {
+      kind: "restore",
+      log: { id, type, started_at, ended_at, details, note },
+    },
+  };
+}
+
 export function stopToast(log: StoppedLog, at: Date): UndoToast {
   return {
     message: savedMessage({ ...log, ended_at: at.toISOString() }, at),
@@ -124,4 +164,62 @@ export function resumePatch(log: StoppedLog): LogPatch {
     details: (log.details ?? {}) as Record<string, unknown>,
     note: log.note,
   };
+}
+
+export function restorePatch(log: EditedLog): LogPatch {
+  return {
+    started_at: log.started_at,
+    ended_at: log.ended_at,
+    details: (log.details ?? {}) as Record<string, unknown>,
+    note: log.note,
+  };
+}
+
+// Spec 2026-12-24 (lần 2) R78: the rule of resumeBlocked for a log that was
+// running before the edit. The log itself, if it still runs, is not counted.
+export function restoreBlocked(running: RunningLog[], log: EditedLog): boolean {
+  return (
+    log.ended_at === null &&
+    running.some((other) => other.type === log.type && other.id !== log.id)
+  );
+}
+
+// R85: the log is in no list of the cache any more.
+export const RESTORE_GONE = "bản ghi không còn nữa";
+
+export type UndoStep =
+  | { kind: "delete"; id: string }
+  | { kind: "save"; id: string; type: string; patch: LogPatch }
+  | { kind: "refuse"; reason: string };
+
+// What a press on "Hoàn tác" does. Decided at the press: the timers and the
+// cache can have changed since the toast appeared.
+export function undoStep(
+  undo: Undo,
+  now: { running: RunningLog[]; cached: (id: string) => boolean },
+): UndoStep {
+  switch (undo.kind) {
+    case "delete":
+      return { kind: "delete", id: undo.id };
+    case "resume":
+      return resumeBlocked(now.running, undo.log)
+        ? { kind: "refuse", reason: RESUME_BLOCKED }
+        : {
+            kind: "save",
+            id: undo.log.id,
+            type: undo.log.type,
+            patch: resumePatch(undo.log),
+          };
+    case "restore":
+      if (!now.cached(undo.log.id))
+        return { kind: "refuse", reason: RESTORE_GONE };
+      if (restoreBlocked(now.running, undo.log))
+        return { kind: "refuse", reason: RESUME_BLOCKED };
+      return {
+        kind: "save",
+        id: undo.log.id,
+        type: undo.log.type,
+        patch: restorePatch(undo.log),
+      };
+  }
 }
