@@ -831,3 +831,26 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 45 — Đánh giá UX lần 2 (spec 2026-12-24)
+
+Từ bản này tab thứ tư tên là "Chăm sóc" (trước là "Tiện ích") và màn "Phân loại triệu chứng" tên là "Kiểm tra triệu chứng"; Khẩn cấp, Đợt ốm, Bệnh thường gặp và Báo cáo cho bác sĩ nằm ở tab Chăm sóc, không còn ở Lớn lên. Đồng hồ đang chạy ghi dạng "5p 07s" (trước là "5:07"), dòng dưới nó ghi "{tên} bấm lúc HH:mm", và ô đồng hồ trên thanh tab ghi tên việc (trước là chữ "Hôm nay"). Viên "mục chờ đồng bộ" nằm ở đầu trang, cạnh tiêu đề. Trên Hôm nay, "Quên dừng?" và "Quên bấm?" là một nút chữ cạnh tiêu đề "Bấm giờ"; hai nút "Quên dừng? Chọn số phút" và "Bé bú xong rồi, ghi sau" không còn. Các bước ở trên còn ghi tên và chỗ cũ. Các mục 1 tới 4 và 8 tới 10 có ghi dữ liệu thật: làm xong thì xóa các bản ghi thử. Không bấm gọi 115 ở mục 7.
+
+1. Ghi thuốc với tên "Hapacol". Kỳ vọng: công tắc "Thuốc hạ sốt" tự bật, dưới nó có dòng "Tự bật theo tên thuốc.". Ghi lần hai trong vòng 4 giờ. Kỳ vọng: câu cảnh báo hiện ngay trên nút "Lưu". Dọn: xóa hai bản ghi thử.
+2. Mở app đã cài ra màn hình chính, lúc bé đang ngủ (hoặc bấm "Bé ngủ"). Kỳ vọng: không cuộn mà thấy đủ hàng "Bấm giờ" và hàng "Ghi nhanh" cùng nhãn của chúng; ô "Ngủ" ở hàng "Bấm giờ" ghi "Dừng", chữ đậm; thanh giờ và pin vẫn lấy màu trời. Nếu nhãn bị thanh tab che thì ghi lại máy nào (ở trạng thái "Trễ cữ bú", có hai nút bú và dòng "Lần trước", hoặc khi hai đồng hồ cùng chạy, nhãn bị che trên máy rộng 390/393 px là đã biết, không tính). Lần mở đầu tiên sau khi cập nhật có thể còn hiện tranh cũ; đóng hẳn app rồi mở lại.
+3. Bấm giờ một đồng hồ rồi sang tab khác. Kỳ vọng: thẻ ghi dạng "5p 07s", ô trên thanh tab ghi cùng dạng và tên việc; sau 1 giờ ghi dạng "1g 05p". Bấm nút cộng. Kỳ vọng: trong bảng, ô của đồng hồ đang chạy cũng ghi "Dừng".
+4. Ghi một việc bất kỳ trên Hôm nay. Kỳ vọng: các nút không nhảy chỗ khi viên "mục chờ đồng bộ" hiện rồi mất.
+5. Tab thứ tư. Kỳ vọng: tên "Chăm sóc". Vào Khẩn cấp từ nút điện thoại của Hôm nay rồi bấm quay lại. Kỳ vọng: về Hôm nay. Vào Khẩn cấp từ tab Chăm sóc rồi bấm quay lại. Kỳ vọng: về Chăm sóc. Lớn lên không còn mục "Khi bé ốm".
+6. Chăm sóc → Kiểm tra triệu chứng: ở Hô hấp bấm "Không có, sang Tiêu hóa"; chọn một dấu hiệu ở Tiêu hóa; bấm "Xem kết quả luôn". Kỳ vọng: kết quả có dòng "Chưa hỏi: …" và nút "Trả lời nốt". Bấm "Sửa câu trả lời". Kỳ vọng: lựa chọn còn nguyên.
+7. Chọn một dấu hiệu đỏ (ví dụ "Bé thở rên, hoặc có lúc ngừng thở") rồi xem kết quả. Kỳ vọng: nút "Gọi cấp cứu 115" nằm ngay trong thẻ kết luận và trên thanh đáy. Không bấm gọi.
+8. Nhật ký → "Ghi bù". Kỳ vọng: dòng thời lượng ghi "Chưa chọn"; bấm "Lưu" thì không lưu, hiện "Chọn bé bú bao lâu trước khi lưu". Chọn "15p" → "Lưu". Kỳ vọng: bản ghi kết thúc lúc bấm, dài 15 phút, có thông báo "Đã ghi …" kèm "Hoàn tác". Đây là lần lưu thật đầu tiên của phiếu này có thông báo. Mở bản ghi đó, bấm + một lần, "Lưu". Kỳ vọng: thông báo "Đã sửa Bú trái · 16 phút" kèm "Hoàn tác"; bấm "Hoàn tác": dòng về lại 15 phút. Mở lại, bấm "Xóa bản ghi". Kỳ vọng: bảng "Xóa bản ghi này?" với "Xóa" và "Giữ lại"; bấm "Giữ lại": không mất gì. Bấm "Xóa bản ghi" → "Xóa". Kỳ vọng: dòng mất ngay, thông báo "Đã xóa …" kèm "Hoàn tác"; bấm "Hoàn tác": dòng hiện lại, cả khi đang bật chế độ máy bay. Xóa lần nữa và chờ 5 giây. Kỳ vọng: thông báo tự đóng sau khoảng 5 giây, viên "mục chờ đồng bộ" mất sau đó, máy khác không còn thấy bản ghi. Đây là lần xóa thật đầu tiên đi qua lệnh xóa có giữ.
+9. Ghi một bản ghi thử nữa bằng "Ghi bù", xóa nó, rồi về màn hình chính của iPhone ngay, chờ 10 giây, mở lại app. Kỳ vọng: không còn thông báo "Hoàn tác"; dòng đã mất; viên "mục chờ đồng bộ" mất sau vài giây. Nếu thông báo còn đó và bấm "Hoàn tác" thì phải ra "Không hoàn tác được: bản ghi đã xóa". Phần này chưa kiểm được trên máy tính.
+10. Bấm giờ "Nằm sấp", mở nó trong Nhật ký, "Xóa bản ghi" → "Xóa". Kỳ vọng: thông báo "Đã xóa Nằm sấp · … (đang chạy)" không có "Hoàn tác".
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
