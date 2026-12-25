@@ -2,774 +2,871 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TabBarView } from "@/components/nav/TabBar";
-import { Icon } from "@/components/ui/Icon";
-import type { Glass } from "@/components/ui/Glass";
-import type { Switch } from "@/components/ui/Switch";
+import type { PageHeader } from "@/components/ui/PageHeader";
 import { keptState } from "@/components/ui/testState";
-import { findElements, hostElements } from "@/components/ui/testTree";
-import { CONDITIONS } from "@/lib/content/conditions";
 import { TRIAGE } from "@/lib/content/triage";
 import { logsKey } from "@/lib/data/logs";
 import {
+  evaluateTriage,
   questionText,
   RESULT_TITLE,
   visibleQuestions,
-  type TriageResult as Result,
 } from "@/lib/rules/triage";
-import { visibleSymptoms } from "@/lib/rules/symptoms";
+import { FEVER_UNMEASURED } from "@/lib/rules/triageSteps";
 import { ageDays } from "@/lib/rules/time";
-import type { Baby, LogRow } from "@/lib/supabase/rows";
-import { SymptomChips } from "./SymptomChips";
-import { TriageResult } from "./TriageResult";
+import type { Baby, EmergencyContactRow, LogRow } from "@/lib/supabase/rows";
+import type { StepBar } from "./StepBar";
+import type { StepChips } from "./StepChips";
+import type { StepQuestions } from "./StepQuestions";
+import type { StepTiles } from "./StepTiles";
+import type { TemperatureCard } from "./TemperatureCard";
+import type { TriageResult } from "./TriageResult";
 import { TriageScreen } from "./TriageScreen";
 
-// Spec 2026-11-19 §6: what TriageScreen asks of the chrome and gives the bar.
-const state = vi.hoisted(() => ({
-  hideChrome: undefined as boolean | undefined,
-  bar: null as {
-    count: number;
-    locked: boolean;
-    onSubmit: () => void;
-    onNone: () => void;
-  } | null,
-  chips: null as { onToggle: (code: string) => void } | null,
-  // The question switches, and the cards (the first holds the temperature).
-  switches: [] as ComponentProps<typeof Switch>[],
-  cards: [] as ComponentProps<typeof Glass>[],
-  // Makes the temperature field read as invalid.
-  badTemperature: false,
-  // How many times a result was worked out.
-  evaluated: 0,
-}));
+// What TriageScreen asks of the chrome, and what it hands each of its parts
+// in the last render. A part that was not drawn is null.
+const { state, noted } = vi.hoisted(() => {
+  const state = {
+    hideChrome: undefined as boolean | undefined,
+    header: null as ComponentProps<typeof PageHeader> | null,
+    tiles: null as ComponentProps<typeof StepTiles> | null,
+    card: null as ComponentProps<typeof TemperatureCard> | null,
+    chips: null as ComponentProps<typeof StepChips> | null,
+    questions: null as ComponentProps<typeof StepQuestions> | null,
+    bar: null as ComponentProps<typeof StepBar> | null,
+    result: null as ComponentProps<typeof TriageResult> | null,
+  };
+  // A module with one of its hook-free components wrapped: the wrapper notes
+  // the props it is given under `part`, then draws as the component does.
+  const noted = <M extends object>(
+    actual: M,
+    name: keyof M,
+    part: Exclude<keyof typeof state, "hideChrome">,
+  ): M => ({
+    ...actual,
+    [name]: (props: never) => {
+      state[part] = props;
+      return (actual[name] as (props: never) => unknown)(props);
+    },
+  });
+  return { state, noted };
+});
 vi.mock("react", async (importOriginal) => {
   const { withKeptState } = await import("@/components/ui/testState");
   return withKeptState(await importOriginal<typeof import("react")>());
-});
-vi.mock("@/components/ui/Glass", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/ui/Glass")>();
-  return {
-    Glass: (props: ComponentProps<typeof Glass>) => {
-      state.cards.push(props);
-      return actual.Glass(props);
-    },
-  };
-});
-vi.mock("@/components/ui/Switch", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/components/ui/Switch")>();
-  return {
-    Switch: (props: ComponentProps<typeof Switch>) => {
-      state.switches.push(props);
-      return actual.Switch(props);
-    },
-  };
-});
-vi.mock("./SymptomChips", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./SymptomChips")>();
-  return {
-    SymptomChips: (props: Parameters<typeof actual.SymptomChips>[0]) => {
-      state.chips = props;
-      return actual.SymptomChips(props);
-    },
-  };
 });
 vi.mock("@/components/actions/ChromeVisibility", () => ({
   useHideChrome: (hide: boolean) => {
     state.hideChrome = hide;
   },
 }));
-vi.mock("./ResultBar", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./ResultBar")>();
-  type Props = Parameters<typeof actual.ResultBar>[0];
+// PageHeader has hooks, so it is drawn as an element, not called.
+vi.mock("@/components/ui/PageHeader", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/ui/PageHeader")>();
   return {
     ...actual,
-    ResultBar: (props: Props) => {
-      state.bar = props;
-      return actual.ResultBar(props);
+    PageHeader: (props: ComponentProps<typeof PageHeader>) => {
+      state.header = props;
+      return <actual.PageHeader {...props} />;
     },
   };
 });
-vi.mock("@/lib/rules/triage", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/rules/triage")>();
-  return {
-    ...actual,
-    parseCelsius: (raw: string) =>
-      state.badTemperature ? "bad" : actual.parseCelsius(raw),
-    evaluateTriage: (...args: Parameters<typeof actual.evaluateTriage>) => {
-      state.evaluated += 1;
-      return actual.evaluateTriage(...args);
-    },
-  };
-});
+vi.mock("./StepTiles", async (original) =>
+  noted(await original<typeof import("./StepTiles")>(), "StepTiles", "tiles"),
+);
+vi.mock("./TemperatureCard", async (original) =>
+  noted(
+    await original<typeof import("./TemperatureCard")>(),
+    "TemperatureCard",
+    "card",
+  ),
+);
+vi.mock("./StepChips", async (original) =>
+  noted(await original<typeof import("./StepChips")>(), "StepChips", "chips"),
+);
+vi.mock("./StepQuestions", async (original) =>
+  noted(
+    await original<typeof import("./StepQuestions")>(),
+    "StepQuestions",
+    "questions",
+  ),
+);
+vi.mock("./StepBar", async (original) =>
+  noted(await original<typeof import("./StepBar")>(), "StepBar", "bar"),
+);
+vi.mock("./TriageResult", async (original) =>
+  noted(
+    await original<typeof import("./TriageResult")>(),
+    "TriageResult",
+    "result",
+  ),
+);
 
+const scrollTo = vi.fn();
 beforeEach(() => {
   keptState.reset();
   state.hideChrome = undefined;
-  state.bar = null;
-  state.chips = null;
-  state.badTemperature = false;
-  state.evaluated = 0;
+  scrollTo.mockClear();
+  vi.stubGlobal("window", { scrollTo });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// 105 days old on the day the test runs: every group has chips and signs.
 const baby = {
   id: "b1",
   family_id: "f1",
   name: "Bun",
-  dob: "2026-09-10",
+  dob: new Date(Date.now() - 105 * 86_400_000).toISOString().slice(0, 10),
 } as Baby;
+const AGE = ageDays(baby.dob, new Date());
 
-function renderScreen(logs: LogRow[] = []) {
+// The family's own number, for the call list of a result.
+const CONTACTS: EmergencyContactRow[] = [
+  {
+    id: "c1",
+    family_id: "f1",
+    label: "Bác sĩ Lan",
+    phone: "0900000000",
+    sort: 0,
+    created_by: "u1",
+    created_at: "2026-11-01T00:00:00Z",
+  },
+];
+
+// Every render goes through here: it rewinds the kept state and forgets what
+// the last render handed out.
+function renderScreen(
+  logs: LogRow[] | null = [],
+  back?: { href: string; label: string },
+) {
   keptState.rewind();
-  state.bar = null;
-  state.switches = [];
-  state.cards = [];
+  Object.assign(state, {
+    header: null,
+    tiles: null,
+    card: null,
+    chips: null,
+    questions: null,
+    bar: null,
+    result: null,
+  });
   const client = new QueryClient();
-  client.setQueryData(logsKey("b1"), logs);
+  if (logs) client.setQueryData(logsKey("b1"), logs);
+  client.setQueryData(["emergency-contacts", "f1"], CONTACTS);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <TriageScreen baby={baby} />
+      <TriageScreen baby={baby} back={back} />
     </QueryClientProvider>,
   );
 }
 
-// A temperature logged an hour ago.
-function loggedTemperature(celsius: number): LogRow {
+const log = (type: string, details: object): LogRow => {
+  // An hour ago.
   const at = new Date(Date.now() - 3_600_000).toISOString();
   return {
-    id: "c1",
+    id: `${type}1`,
     baby_id: "b1",
-    type: "temperature",
+    type,
     started_at: at,
     ended_at: at,
-    details: { celsius, method: "nach" },
+    details,
     note: null,
     created_by: "u1",
     created_at: at,
     updated_at: at,
   } as LogRow;
-}
+};
+const loggedTemperature = (celsius: number) =>
+  log("temperature", { celsius, method: "nach" });
 
-describe("TriageScreen", () => {
-  // Spec 2026-12-24 (lần 2) R39.
+const DISCLAIMER = ">Thông tin tham khảo, không thay thế bác sĩ.</p>";
+const FIXED_BAR = "fixed inset-x-4";
+const TEL = 'href="tel:115"';
+const ERROR = "Nhiệt độ từ 30 đến 43°C, ví dụ 38,5.";
+// The first sign of a level the baby's age shows, as the list words it.
+const sign = (level: "red" | "yellow", group?: string) => {
+  const found = visibleQuestions(TRIAGE.questions, AGE).find(
+    (question) =>
+      question.level === level && (!group || question.group === group),
+  );
+  if (!found) throw new Error("content");
+  return { ...found, shown: questionText(found, AGE) };
+};
+const order = (html: string, parts: string[]) => {
+  const at = parts.map((part) => html.indexOf(part));
+  expect(at, parts.join(" | ")).not.toContain(-1);
+  expect(
+    [...at].sort((a, b) => a - b),
+    parts.join(" | "),
+  ).toEqual(at);
+};
+const tileStates = () => state.tiles?.tiles.map((tile) => tile.state);
+// The conclusion card of a result, whole: from its opening tag to the tag
+// that closes it.
+const alertCard = (html: string) => {
+  const from = html.indexOf('<div role="alert"');
+  let depth = 0;
+  for (const tag of html.slice(from).matchAll(/<div\b|<\/div>/g)) {
+    depth += tag[0] === "</div>" ? -1 : 1;
+    if (depth === 0) return html.slice(from, from + tag.index + 6);
+  }
+  throw new Error("no card");
+};
+
+// Spec 2026-12-24 (lần 2) §5.5 (T15): what one step draws.
+describe("TriageScreen: a step", () => {
+  // R39.
   it("draws the back button it is given", () => {
-    keptState.rewind();
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <TriageScreen
-          baby={baby}
-          back={{ href: "/dot-om/chi-tiet?id=e1", label: "Đợt ốm" }}
-        />
-      </QueryClientProvider>,
-    );
+    const html = renderScreen([], {
+      href: "/dot-om/chi-tiet?id=e1",
+      label: "Đợt ốm",
+    });
     expect(html).toMatch(
       /<a[^>]*href="\/dot-om\/chi-tiet\?id=e1"[^>]*>.*Đợt ốm<\/a>/,
     );
     expect(html).not.toContain('href="/tien-ich"');
   });
 
-  it("a glass temperature card, one switch per visible question and the 115 pill", () => {
+  // R48, R50, R51, R63.
+  it("the first step, top to bottom: back, title, tiles, the group's name, the temperature card with its chip, the signs, the disclaimer, the bar", () => {
     const html = renderScreen();
-    const visible = visibleQuestions(
-      TRIAGE.questions,
-      ageDays(baby.dob, new Date()),
-    );
-    // Spec 2026-12-24 (lần 2) R38.
+    order(html, [
+      'href="/tien-ich"',
+      '<h1 class="text-[30px] leading-9 font-bold text-ink">Kiểm tra triệu chứng</h1>',
+      '<div class="grid grid-cols-3 gap-2">',
+      '<h2 class="text-[17px] leading-[22px] font-semibold text-ink">Sốt</h2>',
+      ">Nhóm 1 trên 6</span>",
+      "Nhiệt độ vừa đo (°C)",
+      ">Sốt hoặc sờ thấy nóng</button>",
+      "</section><ul ",
+      sign("yellow", "fever").shown,
+      `</ul><p class="px-1 text-[13px] text-muted"${DISCLAIMER}`,
+      FIXED_BAR,
+    ]);
+    // R38: the default way back.
     expect(html).toMatch(/<a[^>]*href="\/tien-ich"[^>]*>.*Chăm sóc<\/a>/);
-    expect(html).not.toContain('href="/suc-khoe"');
-    expect(html.match(/role="switch"/g)).toHaveLength(visible.length);
-    expect(html).not.toContain('type="checkbox"');
-    expect(html).toContain('inputMode="decimal"');
-    expect(html).toContain("bg-danger-solid");
-    expect(html).not.toContain("bg-alarm");
-    const age = ageDays(baby.dob, new Date());
-    const chips = visibleSymptoms(TRIAGE.symptoms, age);
-    // Spec 2026-11-19 §6: every chip group starts closed.
-    const groups = new Set(chips.map((chip) => chip.group));
-    expect(html.match(/aria-expanded="false"/g)).toHaveLength(groups.size);
-    expect(html).not.toContain('aria-expanded="true"');
-    expect(html).not.toContain("aria-pressed=");
-    expect(html).toContain(">Mở nhóm rồi chạm để chọn, chọn được nhiều.</p>");
-    expect(html).not.toContain("Chạm để chọn, chọn được nhiều.");
-    expect(html).toContain(">Bé đang có gì?</h2>");
-    expect(html).toContain(">Có dấu hiệu nào dưới đây?</h2>");
-    expect(html.indexOf("Bé đang có gì?")).toBeLessThan(
-      html.indexOf("Có dấu hiệu nào dưới đây?"),
+    expect(html).toMatch(
+      /<span class="[^"]*\btext-\[13px\][^"]*\btext-muted\b[^"]*">Nhóm /,
     );
-    expect(html).not.toContain("Đánh dấu những gì bé đang có:");
+    // One tile per group, by its short name.
+    expect(state.tiles?.tiles.map((tile) => tile.label)).toEqual([
+      "Sốt",
+      "Hô hấp",
+      "Tiêu hóa",
+      "Da",
+      "Hành vi",
+      "Khác",
+    ]);
+    expect(tileStates()).toEqual([
+      "current",
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+    ]);
+    // The signs and the chips are those of the fever group alone.
+    expect(state.questions?.questions.map((item) => item.group)).toEqual(
+      Array(state.questions?.questions.length).fill("fever"),
+    );
+    expect(state.chips?.chips.map((chip) => chip.code)).toEqual(["fever"]);
+    expect(html.split(DISCLAIMER)).toHaveLength(2);
   });
 
-  // Spec 2026-11-19 §6.
-  it("the result bar replaces the buttons at the end of the form", () => {
+  // R50, R64, and what the one-page form had that the steps do not.
+  it("no age line, no large 115 pill, no switches and no accordion", () => {
     const html = renderScreen();
-    expect(state.bar?.count).toBe(0);
-    expect(html).not.toContain("min-h-[50px]");
-    expect(html.match(/>Xem kết quả<\/button>/g)).toHaveLength(1);
-    // The 115 pill at the top and the round 115 button of the bar.
-    expect(html.match(/href="tel:115"/g)).toHaveLength(2);
-    expect(html.match(/>Gọi cấp cứu 115<\/span>/g)).toHaveLength(1);
-    expect(html.indexOf(">Gọi cấp cứu 115</span>")).toBeLessThan(
-      html.indexOf(">Có dấu hiệu nào dưới đây?</h2>"),
-    );
-    expect(html.match(/aria-label="Gọi cấp cứu 115"/g)).toHaveLength(1);
+    expect(html).not.toContain("Tuổi của bé");
+    expect(html).not.toContain("Nhiệt độ gần nhất");
+    expect(html).not.toContain("Bé đang có gì?");
+    expect(html).not.toContain("Có dấu hiệu nào dưới đây?");
+    expect(html).not.toContain('role="switch"');
+    expect(html).not.toContain("aria-expanded");
+    // 115 is the round button of the bar, and nothing else.
+    expect(html.split(TEL)).toHaveLength(2);
+    expect(html.indexOf(TEL)).toBeGreaterThan(html.indexOf(FIXED_BAR));
+    expect(html).not.toContain(">Gọi cấp cứu 115</span>");
+    expect(html).toContain('aria-label="Gọi cấp cứu 115"');
   });
 
-  it("hides the tab bar and + while there is no result", () => {
-    renderScreen();
+  // R56.
+  it("hides the tab bar, and leaves room for the bar's two rows", () => {
+    const html = renderScreen();
     expect(state.hideChrome).toBe(true);
+    const main = (/<main class="([^"]*)"/.exec(html)?.[1] ?? "").split(" ");
+    expect(main).toContain("pb-14");
+    expect(main).not.toContain("pb-4");
+    expect(html.split(FIXED_BAR)).toHaveLength(2);
   });
 
-  it("the bar counts the fever chip locked by a logged temperature", () => {
+  // R51: every step but the fever step.
+  it("another step: no temperature card, the chips right above the signs", () => {
+    renderScreen();
+    state.tiles?.onOpen("breathing");
+    const html = renderScreen();
+    expect(state.card).toBeNull();
+    expect(html).not.toContain("Nhiệt độ vừa đo");
+    order(html, [
+      ">Hô hấp</h2>",
+      ">Nhóm 2 trên 6</span>",
+      '<div role="group" aria-label="Hô hấp" class="flex flex-wrap gap-2">',
+      "</div></div><ul ",
+      `</ul><p class="px-1 text-[13px] text-muted"${DISCLAIMER}`,
+    ]);
+    expect(state.chips?.chips.map((chip) => chip.group)).toEqual(
+      Array(state.chips?.chips.length).fill("breathing"),
+    );
+    expect(html).not.toContain("Sốt hoặc sờ thấy nóng");
+    expect(tileStates()?.slice(0, 2)).toEqual(["unasked", "current"]);
+  });
+
+  // R49: the long name over the list, the short one on the tile.
+  it("Hành vi, ăn bú is the name of its step and Hành vi its tile", () => {
+    renderScreen();
+    state.tiles?.onOpen("behaviour");
+    const html = renderScreen();
+    expect(html).toContain(">Hành vi, ăn bú</h2>");
+    expect(html).toContain('aria-current="step"');
+    expect(html).toMatch(/aria-current="step"[^>]*>Hành vi<\/button>/);
+  });
+
+  // R50, R51, R54, R56, R57.
+  it("a reading from the diary fills the field, says so and locks the fever chip on; it opens nothing", () => {
     const html = renderScreen([loggedTemperature(38.5)]);
-    expect(state.bar?.count).toBe(1);
-    // Spec 2026-12-24 (lần 2) R7: a reading from the diary keeps the bar
-    // locked, and a locked bar shows no count (the lock tests are below).
-    expect(html).toContain(">Xem kết quả</button>");
-  });
-
-  it("Xem kết quả with a bad temperature scrolls to the top and works out nothing", () => {
-    const scrollTo = vi.fn();
-    vi.stubGlobal("window", { scrollTo });
-    state.badTemperature = true;
-    renderScreen();
-    state.bar?.onSubmit();
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
-    expect(state.evaluated).toBe(0);
-  });
-
-  it("Xem kết quả with a valid temperature works out the result", () => {
-    const scrollTo = vi.fn();
-    vi.stubGlobal("window", { scrollTo });
-    renderScreen();
-    state.bar?.onSubmit();
-    expect(state.evaluated).toBe(1);
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
-  });
-});
-
-// Spec 2026-11-19 §6.
-describe("ResultBar", () => {
-  const bar = async (count: number) => {
-    const { ResultBar } =
-      await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
-    return renderToStaticMarkup(
-      <ResultBar
-        count={count}
-        locked={false}
-        onSubmit={() => {}}
-        onNone={() => {}}
-      />,
-    );
-  };
-
-  it("sits where the tab bar sits, a fully round glass-strong bar", async () => {
-    const html = await bar(0);
-    const outer = html.slice(0, html.indexOf(">")).split(/[" ]/);
-    // The classes that place the tab bar, read from its own markup.
-    const nav = renderToStaticMarkup(<TabBarView current={null} />);
-    const place = (/<nav[^>]* class="([^"]*)"/.exec(nav)?.[1] ?? "")
-      .split(" ")
-      .filter((name) =>
-        /^(fixed|inset-|bottom-|z-|mx-auto|max-w-|print:)/.test(name),
-      );
-    expect(place).toEqual([
-      "fixed",
-      "inset-x-4",
-      "bottom-[max(calc(env(safe-area-inset-bottom)+10px),26px)]",
-      "z-10",
-      "mx-auto",
-      "max-w-md",
-      "print:hidden",
-    ]);
-    for (const name of [
-      ...place,
-      "glass-strong",
-      "rounded-full",
-      "p-1.5",
-      "gap-2",
-    ])
-      expect(outer).toContain(name);
-  });
-
-  it("a round 56 px 115 link, then the primary button", async () => {
-    const html = await bar(0);
+    expect(state.card).toMatchObject({
+      value: "38,5",
+      fromDiary: true,
+      error: false,
+      unmeasured: false,
+    });
+    expect(html).toContain('value="38,5"');
+    expect(html).toContain(">Lấy từ nhật ký trong 6 giờ qua.</p>");
     expect(html).toMatch(
-      /<a href="tel:115" aria-label="Gọi cấp cứu 115" class="[^"]*\bsize-14\b[^"]*\brounded-full\b[^"]*\bbg-danger-solid text-on-danger\b[^"]*">/,
-    );
-    expect(html).toContain('d="M22 16.9v3');
-    expect(html.indexOf('href="tel:115"')).toBeLessThan(
-      html.indexOf("<button"),
-    );
-    expect(html).toMatch(
-      /<button type="button" class="[^"]*\bh-14\b[^"]*\bflex-1\b[^"]*\bbg-accent text-on-accent\b[^"]*">Xem kết quả<\/button>/,
-    );
-  });
-
-  it("says how many answers are picked once there are some", async () => {
-    expect(await bar(3)).toContain(">Xem kết quả · đã chọn 3</button>");
-  });
-
-  // Spec 2026-12-24 (lần 2) R7 (T4): with an answer the bar is what it was.
-  it("not locked: the markup of 2026-11-19, character for character", async () => {
-    expect(await bar(2)).toBe(
-      [
-        '<div class="glass-strong fixed inset-x-4 bottom-[max(calc(env(safe-area-inset-bottom)+10px),26px)] z-10 mx-auto flex max-w-md items-center gap-2 rounded-full p-1.5 shadow-[0_10px_30px_rgb(0_0_0/0.15)] in-data-[theme=dark]:shadow-[0_10px_30px_rgb(0_0_0/0.25)] in-data-[theme=night]:shadow-none print:hidden">',
-        '<a href="tel:115" aria-label="Gọi cấp cứu 115" class="flex size-14 shrink-0 items-center justify-center rounded-full bg-danger-solid text-on-danger transition-transform duration-[120ms] active:scale-[0.97]">',
-        renderToStaticMarkup(<Icon name="phone" size={24} />),
-        "</a>",
-        '<button type="button" class="flex h-14 min-w-0 flex-1 items-center justify-center rounded-full bg-accent text-on-accent px-5 text-base font-semibold whitespace-nowrap transition-transform duration-[120ms] active:scale-[0.97]">Xem kết quả · đã chọn 2</button>',
-        "</div>",
-      ].join(""),
-    );
-  });
-
-  // Spec 2026-12-24 (lần 2) R7 (T4).
-  it("locked: Xem kết quả does nothing, and the way on is a text button under it", async () => {
-    const { ResultBar } =
-      await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
-    const onSubmit = vi.fn();
-    const onNone = vi.fn();
-    const tree = ResultBar({ count: 0, locked: true, onSubmit, onNone });
-    const [result, none, ...rest] = hostElements(tree, "button");
-    expect(rest).toEqual([]);
-    expect(result.props.children).toBe("Xem kết quả");
-    // Locked with a fever chip the diary's temperature put on: no count shown.
-    const [withChip] = hostElements(
-      ResultBar({ count: 1, locked: true, onSubmit, onNone }),
-      "button",
-    );
-    expect(withChip.props.children).toBe("Xem kết quả");
-    expect(result.props["aria-disabled"]).toBe("true");
-    expect(result.props.onClick).toBeUndefined();
-    expect(String(result.props.className).split(" ")).toContain("opacity-50");
-    // A locked button does not answer a press.
-    expect(String(result.props.className).split(" ")).not.toContain(
-      "active:scale-[0.97]",
-    );
-    expect(none.props.children).toBe("Bé không có dấu hiệu nào ở trên");
-    expect(none.props.type).toBe("button");
-    for (const name of [
-      "basis-full",
-      "min-h-11",
-      "text-[15px]",
-      "font-semibold",
-      "text-accent-text",
-    ])
-      expect(String(none.props.className).split(" ")).toContain(name);
-    (none.props.onClick as () => void)();
-    expect(onNone).toHaveBeenCalledOnce();
-    expect(onSubmit).not.toHaveBeenCalled();
-    // The same bar in two rows: only the shape differs.
-    const outer = (html: string) =>
-      (/^<div class="([^"]*)"/.exec(html)?.[1] ?? "").split(" ");
-    const html = renderToStaticMarkup(tree);
-    const open = outer(await bar(0));
-    expect(outer(html).filter((name) => !open.includes(name))).toEqual([
-      "flex-wrap",
-      "rounded-[28px]",
-    ]);
-    expect(open.filter((name) => !outer(html).includes(name))).toEqual([
-      "rounded-full",
-    ]);
-    expect(html).toContain('<a href="tel:115" aria-label="Gọi cấp cứu 115"');
-  });
-
-  it("not locked: no text button and nothing disabled", async () => {
-    const html = await bar(0);
-    expect(html).not.toContain("Bé không có dấu hiệu nào ở trên");
-    expect(html).not.toContain("aria-disabled");
-    expect(html).not.toContain("opacity-50");
-  });
-});
-
-// Spec 2026-12-24 (lần 2) R8 (T4).
-describe("RedCallBar", () => {
-  it("the same bar with one red 115 link across it", async () => {
-    const { RedCallBar, ResultBar } =
-      await vi.importActual<typeof import("./ResultBar")>("./ResultBar");
-    const html = renderToStaticMarkup(<RedCallBar />);
-    const open = renderToStaticMarkup(
-      <ResultBar
-        count={1}
-        locked={false}
-        onSubmit={() => {}}
-        onNone={() => {}}
-      />,
-    );
-    expect(html.slice(0, html.indexOf(">"))).toBe(
-      open.slice(0, open.indexOf(">")),
-    );
-    const link = /<a href="tel:115" class="([^"]*)">(.*)<\/a><\/div>$/.exec(
-      html,
-    );
-    for (const name of ["h-14", "flex-1", "bg-danger-solid", "text-on-danger"])
-      expect(link?.[1].split(" ")).toContain(name);
-    expect(link?.[2]).toBe(
-      `${renderToStaticMarkup(<Icon name="phone" size={22} />)}<span>Gọi cấp cứu 115</span>`,
-    );
-    expect(html).not.toContain("<button");
-  });
-});
-
-// Spec 2026-12-24 (lần 2) R7 (T4).
-describe("TriageScreen: no result without an answer", () => {
-  const NONE = ">Bé không có dấu hiệu nào ở trên</button>";
-  const typeTemperature = (value: string) => {
-    const [input] = state.cards.flatMap((card) =>
-      hostElements(card.children, "input"),
-    );
-    (input.props.onChange as (e: unknown) => void)({ target: { value } });
-  };
-  const main = (html: string) => /<main class="([^"]*)"/.exec(html)?.[1] ?? "";
-
-  it("locked with no answer and no temperature, with room for the taller bar", () => {
-    const html = renderScreen();
-    expect(state.bar?.locked).toBe(true);
-    expect(html).toContain(NONE);
-    expect(main(html).split(" ")).toContain("pb-10");
-    expect(main(html).split(" ")).not.toContain("pb-4");
-  });
-
-  it("one chip opens it; taking the chip away locks it again", () => {
-    renderScreen();
-    const age = ageDays(baby.dob, new Date());
-    const [chip] = visibleSymptoms(TRIAGE.symptoms, age);
-    state.chips?.onToggle(chip.code);
-    const html = renderScreen();
-    expect(state.bar).toMatchObject({ locked: false, count: 1 });
-    expect(html).not.toContain(NONE);
-    expect(main(html).split(" ")).toContain("pb-4");
-    expect(main(html).split(" ")).not.toContain("pb-10");
-    state.chips?.onToggle(chip.code);
-    renderScreen();
-    expect(state.bar?.locked).toBe(true);
-  });
-
-  it("one switch opens it", () => {
-    renderScreen();
-    state.switches[0].onChange(true);
-    renderScreen();
-    expect(state.bar).toMatchObject({ locked: false, count: 1 });
-  });
-
-  it("a temperature filled in from the diary does not open it; a typed one does", () => {
-    const html = renderScreen([loggedTemperature(37)]);
-    expect(html).toContain(NONE);
-    expect(state.bar).toMatchObject({ locked: true, count: 0 });
-    // The logged value is cleared by hand, then only spaces are typed.
-    typeTemperature("");
-    renderScreen([loggedTemperature(37)]);
-    expect(state.bar?.locked).toBe(true);
-    typeTemperature("  ");
-    renderScreen();
-    expect(state.bar?.locked).toBe(true);
-    typeTemperature("36,8");
-    renderScreen();
-    expect(state.bar?.locked).toBe(false);
-  });
-
-  it("a logged fever does not open it either: the chip it locks on is not an answer", () => {
-    const html = renderScreen([loggedTemperature(38.5)]);
-    expect(state.bar).toMatchObject({ locked: true, count: 1 });
-    expect(html).toContain(NONE);
-    // Typing the same reading by hand is an answer.
-    typeTemperature("38,5");
-    const typed = renderScreen([loggedTemperature(38.5)]);
-    expect(state.bar).toMatchObject({ locked: false, count: 1 });
-    expect(typed).toContain(">Xem kết quả · đã chọn 1</button>");
-    expect(typed).not.toContain(NONE);
-  });
-
-  it("Bé không có dấu hiệu nào ở trên gives Theo dõi tại nhà", () => {
-    vi.stubGlobal("window", { scrollTo: vi.fn() });
-    renderScreen();
-    state.bar?.onNone();
-    const html = renderScreen();
-    expect(state.evaluated).toBe(1);
-    expect(html).toContain(">Theo dõi tại nhà</p>");
-    expect(state.bar).toBeNull();
-    expect(main(html).split(" ")).toContain("pb-4");
-  });
-});
-
-// Spec 2026-12-24 (lần 2) R8 (T4).
-describe("TriageScreen: 115 by the level of the result", () => {
-  const PILL = ">Gọi cấp cứu 115</span>";
-  function resultWith(level: "red" | "yellow" | null) {
-    vi.stubGlobal("window", { scrollTo: vi.fn() });
-    renderScreen();
-    if (level) {
-      const age = ageDays(baby.dob, new Date());
-      const index = visibleQuestions(TRIAGE.questions, age).findIndex(
-        (question) => question.level === level,
-      );
-      const label = questionText(
-        visibleQuestions(TRIAGE.questions, age)[index],
-        age,
-      );
-      state.switches.find((s) => s.label === label)?.onChange(true);
-      renderScreen();
-      state.bar?.onSubmit();
-    } else state.bar?.onNone();
-    return renderScreen();
-  }
-
-  // Spec 2026-12-24 (lần 2) R61: the pill is inside the card now.
-  it("red: the pill is in the card, a red bar at the bottom, no tab bar", () => {
-    const html = resultWith("red");
-    expect(html).toContain(`>${RESULT_TITLE.red}</p>`);
-    // The pill, then the bar.
-    expect(html.split(PILL)).toHaveLength(3);
-    expect(html.indexOf(PILL)).toBeGreaterThan(html.indexOf(RESULT_TITLE.red));
-    expect(html.lastIndexOf(PILL)).toBeGreaterThan(html.indexOf(">Làm lại<"));
-    expect(html.match(/fixed inset-x-4/g)).toHaveLength(1);
-    expect(state.hideChrome).toBe(true);
-    expect(state.bar).toBeNull();
-  });
-
-  it("yellow and green: no pill, no bar, the tab bar is back", () => {
-    for (const level of ["yellow", null] as const) {
-      keptState.reset();
-      const html = resultWith(level);
-      expect(html).toContain(`>${RESULT_TITLE[level ?? "green"]}</p>`);
-      expect(html).not.toContain(PILL);
-      expect(html).not.toContain("fixed inset-x-4");
-      expect(state.hideChrome).toBe(false);
-    }
-  });
-});
-
-describe("TriageResult", () => {
-  it("a soft danger card without emoji, the call list and a large Làm lại", () => {
-    const result = {
-      level: "red",
-      findings: [{ text: "Bé khó thở" }],
-    } as unknown as Result;
-    const html = renderToStaticMarkup(
-      <TriageResult
-        result={result}
-        ageDays={30}
-        contacts={[]}
-        onRestart={() => {}}
-      />,
-    );
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("rounded-[28px] p-4 bg-danger-soft text-danger-ink");
-    expect(html).not.toMatch(/🔴|🟡|🟢/);
-    expect(html).toContain(">Bé khó thở</li>");
-    expect(html).toContain('href="tel:115"');
-    expect(html).toMatch(/min-h-\[50px\][^>]*>Làm lại<\/button>/);
-  });
-
-  it("red: first aid blocks, then the way there, then the possible conditions", () => {
-    const result = {
-      level: "red",
-      findings: [{ level: "red", text: "Bé co giật" }],
-    } as unknown as Result;
-    const seizure = TRIAGE.firstAid.find((b) => b.code === "seizure");
-    const sot = CONDITIONS.articles.find((a) => a.code === "sot");
-    if (!seizure || !sot) throw new Error("content");
-    const html = renderToStaticMarkup(
-      <TriageResult
-        result={result}
-        ageDays={200}
-        contacts={[]}
-        onRestart={() => {}}
-        firstAid={[seizure]}
-        suggestions={[
-          { article: sot, matched: ["Sốt hoặc sờ thấy nóng"], score: 1 },
-        ]}
-      />,
-    );
-    const aid = html.indexOf(`>${seizure.title}</h2>`);
-    const way = html.indexOf(">Trên đường đi</h2>");
-    const tabs = html.indexOf('role="tablist"');
-    expect(aid).toBeGreaterThan(-1);
-    expect(way).toBeGreaterThan(aid);
-    expect(tabs).toBeGreaterThan(way);
-    expect(html).toContain("border-2");
-    expect(html).toContain("border-danger-solid");
-    expect(html).toContain(`<li>${seizure.steps[0]}</li>`);
-    expect(html).toContain(`<li>${TRIAGE.whileGoing[0]}</li>`);
-    expect(html).not.toContain("Chăm bé tại nhà");
-  });
-
-  it("yellow without first aid: Trong lúc chờ đi khám uses the general home care", () => {
-    const result = { level: "yellow", findings: [] } as unknown as Result;
-    const html = renderToStaticMarkup(
-      <TriageResult
-        result={result}
-        ageDays={200}
-        contacts={[]}
-        onRestart={() => {}}
-      />,
-    );
-    expect(html).toContain(">Trong lúc chờ đi khám</h2>");
-    expect(html).toContain(`<li>${TRIAGE.homeCare[0]}</li>`);
-  });
-
-  it("green: Làm ngay tại nhà with the fever block; Chăm bé tại nhà only without suggestions", () => {
-    const result = { level: "green", findings: [] } as unknown as Result;
-    const fever = TRIAGE.firstAid.find((b) => b.code === "fever");
-    const sot = CONDITIONS.articles.find((a) => a.code === "sot");
-    if (!fever || !sot) throw new Error("content");
-    const withData = renderToStaticMarkup(
-      <TriageResult
-        result={result}
-        ageDays={200}
-        contacts={[]}
-        onRestart={() => {}}
-        firstAid={[fever]}
-        suggestions={[
-          { article: sot, matched: ["Sốt hoặc sờ thấy nóng"], score: 1 },
-        ]}
-      />,
-    );
-    expect(withData).toContain(">Làm ngay tại nhà</h2>");
-    expect(withData).toContain(`>${fever.title}</h3>`);
-    expect(withData).not.toContain("Chăm bé tại nhà");
-    const bare = renderToStaticMarkup(
-      <TriageResult
-        result={result}
-        ageDays={200}
-        contacts={[]}
-        onRestart={() => {}}
-      />,
-    );
-    expect(bare).toContain(">Chăm bé tại nhà</h2>");
-    expect(bare).not.toContain("Làm ngay tại nhà");
-    expect(bare).not.toContain('role="tablist"');
-  });
-});
-
-// Spec 2026-11-19 §6: one glass list of groups that open and close.
-describe("SymptomChips", () => {
-  const symptoms = TRIAGE.symptoms.filter((s) =>
-    ["fever", "cough", "diaper_rash"].includes(s.code),
-  );
-  const chips = ({
-    selected = [] as string[],
-    open = [] as string[],
-    feverLocked = false,
-  }) =>
-    renderToStaticMarkup(
-      <SymptomChips
-        groups={TRIAGE.groups}
-        symptoms={symptoms}
-        selected={new Set(selected)}
-        feverLocked={feverLocked}
-        openGroups={new Set(open)}
-        onToggle={() => {}}
-        onToggleGroup={() => {}}
-      />,
-    );
-  // The markup of one group's header button, found by its name.
-  function header(html: string, name: string): string {
-    const buttons = html.match(/<button[^>]*aria-expanded.*?<\/button>/g);
-    return buttons?.find((button) => button.includes(`>${name}<`)) ?? "";
-  }
-
-  it("closed groups: one glass list, a 52 px header per group and no chips", () => {
-    const html = chips({});
-    expect(html).toMatch(
-      /^<ul class="glass overflow-hidden rounded-\[22px\]">/,
-    );
-    expect(html.match(/aria-expanded="false"/g)).toHaveLength(3);
-    expect(html).not.toContain('aria-expanded="true"');
-    expect(html).not.toContain("aria-pressed");
-    expect(html).not.toContain('role="group"');
-    expect(html).not.toContain("đã chọn");
-    const resp = header(html, "Hô hấp");
-    expect(resp).toContain("min-h-[52px]");
-    expect(resp).toMatch(/text-base[^>]*>Hô hấp</);
-    expect(resp).toContain('d="m6 9 6 6 6-6"');
-  });
-
-  it("a closed group with picked chips shows how many in the badge", () => {
-    const html = chips({ selected: ["cough"] });
-    const resp = header(html, "Hô hấp");
-    expect(resp).toMatch(
-      /class="[^"]*\bbg-accent-tint\b[^"]*\btext-accent-text\b[^"]*">1 đã chọn<\/span>/,
-    );
-    expect(resp).toMatch(/text-xs[^"]*font-bold[^>]*>1 đã chọn</);
-    expect(header(html, "Da")).not.toContain("đã chọn");
-    expect(html).not.toContain("aria-pressed");
-  });
-
-  it("an open group draws its chips with the classes they had", () => {
-    const html = chips({ selected: ["cough"], open: ["breathing"] });
-    const resp = header(html, "Hô hấp");
-    expect(resp).toContain('aria-expanded="true"');
-    expect(resp).toContain('d="m6 15 6-6 6 6"');
-    expect(header(html, "Da")).toContain('aria-expanded="false"');
-    expect(html.match(/role="group"/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Hô hấp"');
-    expect(html).toContain("flex flex-wrap gap-2");
-    expect(html).toMatch(/aria-pressed="true"[^>]*>✓ Ho<\/button>/);
-    expect(html).toMatch(/class="[^"]*\bbg-ink\b[^"]*\btext-bg\b[^"]*">✓ Ho</);
-    expect(html).toContain("min-h-11");
-    expect(html).not.toContain(">Sốt hoặc sờ thấy nóng</button>");
-  });
-
-  it("several groups can be open at once", () => {
-    const html = chips({ open: ["fever", "breathing", "skin"] });
-    expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
-    expect(html.match(/role="group"/g)).toHaveLength(3);
-    expect(html).toMatch(
-      /aria-pressed="false"[^>]*glass[^>]*>Sốt hoặc sờ thấy nóng<\/button>/,
-    );
-    expect(html).not.toContain("Bật theo nhiệt độ đã nhập.");
-  });
-
-  it("a header sits in a heading and names the chips it opens", () => {
-    const closed = chips({});
-    expect(
-      closed.match(/<h3><button type="button" aria-expanded="false"/g),
-    ).toHaveLength(3);
-    expect(closed).not.toContain("aria-controls");
-    const open = chips({ open: ["breathing"] });
-    expect(open).toContain(
-      '<h3><button type="button" aria-expanded="true" aria-controls="symptom-group-breathing"',
-    );
-    expect(open).toContain('<div id="symptom-group-breathing"');
-    expect(open.match(/aria-controls=/g)).toHaveLength(1);
-  });
-
-  it("tapping a header asks to toggle that group and nothing else", () => {
-    const onToggle = vi.fn();
-    const onToggleGroup = vi.fn();
-    const headers = findElements(
-      SymptomChips({
-        groups: TRIAGE.groups,
-        symptoms,
-        selected: new Set(),
-        feverLocked: false,
-        openGroups: new Set(),
-        onToggle,
-        onToggleGroup,
-      }),
-      (el) => el.type === "button" && "aria-expanded" in el.props,
-    );
-    const shown = TRIAGE.groups.filter((group) =>
-      symptoms.some((symptom) => symptom.group === group.code),
-    );
-    expect(headers).toHaveLength(shown.length);
-    (headers[1].props.onClick as () => void)();
-    expect(onToggleGroup).toHaveBeenCalledExactlyOnceWith(shown[1].code);
-    expect(onToggle).not.toHaveBeenCalled();
-  });
-
-  it("the fever chip locked by the temperature counts, open or closed", () => {
-    const closed = chips({ feverLocked: true });
-    expect(header(closed, "Sốt")).toContain(">1 đã chọn</span>");
-    expect(closed).not.toContain("Bật theo nhiệt độ đã nhập.");
-    const open = chips({ feverLocked: true, open: ["fever"] });
-    expect(open).toMatch(
       /aria-pressed="true" aria-disabled="true"[^>]*>✓ Sốt hoặc sờ thấy nóng<\/button>/,
     );
-    expect(open).toContain(">Bật theo nhiệt độ đã nhập.</p>");
+    expect(html).toContain(">Bật theo nhiệt độ đã nhập.</p>");
+    // The locked chip counts in n; it is no answer, and a locked text button
+    // shows no number.
+    expect(state.bar?.main).toBe("Tiếp: Hô hấp");
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn",
+      locked: true,
+    });
+    // Seen from another step, the fever tile shows the sign the reading
+    // turned on.
+    state.tiles?.onOpen("breathing");
+    renderScreen([loggedTemperature(38.5)]);
+    expect(state.tiles?.tiles[0]).toMatchObject({ state: "some", count: 1 });
+    state.tiles?.onOpen("fever");
+    renderScreen([loggedTemperature(38.5)]);
+    // The same reading typed by hand is one.
+    state.card?.onChange("38,5");
+    const typed = renderScreen([loggedTemperature(38.5)]);
+    expect(state.card).toMatchObject({ value: "38,5", fromDiary: false });
+    expect(typed).not.toContain("Lấy từ nhật ký trong 6 giờ qua.");
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn · đã chọn 1",
+      locked: false,
+    });
+  });
+
+  it("the field can be cleared of what the diary put there", () => {
+    renderScreen([loggedTemperature(38.5)]);
+    state.card?.onChange("");
+    const html = renderScreen([loggedTemperature(38.5)]);
+    expect(state.card).toMatchObject({ value: "", fromDiary: false });
+    expect(html).not.toContain("Bật theo nhiệt độ đã nhập.");
+    expect(state.bar?.main).toBe("Không có, sang Hô hấp");
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn",
+      locked: true,
+    });
+  });
+
+  // R54: a reading under 35,5°C is a red finding of the result, so the steps
+  // do not call it nothing.
+  it("a temperature under 35,5°C is a sign of the fever group", () => {
+    renderScreen();
+    state.card?.onChange("35");
+    const html = renderScreen();
+    expect(state.bar).toMatchObject({
+      main: "Tiếp: Hô hấp",
+      skip: { label: "Xem kết quả luôn · đã chọn 1", locked: false },
+    });
+    // No chip is turned on for it.
+    expect(html).not.toContain('aria-pressed="true"');
+    expect(html).not.toContain("Bật theo nhiệt độ đã nhập.");
+    state.bar?.onMain();
+    const next = renderScreen();
+    expect(state.tiles?.tiles[0]).toMatchObject({ state: "some", count: 1 });
+    expect(next).toContain('aria-label="Sốt: 1 dấu hiệu"');
+    expect(next).not.toContain('aria-label="Sốt: không có dấu hiệu"');
+    // The other groups count their own picks only.
+    expect(state.bar).toMatchObject({
+      main: "Không có, sang Tiêu hóa",
+      skip: { label: "Xem kết quả luôn · đã chọn 1", locked: false },
+    });
+    state.bar?.onSkip();
+    expect(renderScreen()).toContain(">Thân nhiệt dưới 35,5°C</li>");
+    expect(state.result?.result.level).toBe("red");
+
+    // From the diary it counts too, and answers nothing.
+    keptState.reset();
+    renderScreen([loggedTemperature(35)]);
+    expect(state.card).toMatchObject({ value: "35", fromDiary: true });
+    expect(state.bar).toMatchObject({
+      main: "Tiếp: Hô hấp",
+      skip: { label: "Xem kết quả luôn", locked: true },
+    });
+    // At 35,5°C there is no such sign.
+    keptState.reset();
+    renderScreen();
+    state.card?.onChange("35,5");
+    renderScreen();
+    expect(state.bar?.main).toBe("Không có, sang Hô hấp");
+  });
+
+  // R52.
+  it("the fever chip on with an empty field asks for a reading", () => {
+    const before = renderScreen();
+    expect(before).not.toContain(FEVER_UNMEASURED);
+    state.chips?.onToggle("fever");
+    const html = renderScreen();
+    expect(state.card?.unmeasured).toBe(true);
+    expect(html.split(FEVER_UNMEASURED)).toHaveLength(2);
+    order(html, [
+      ">✓ Sốt hoặc sờ thấy nóng</button>",
+      FEVER_UNMEASURED,
+      "<ul ",
+    ]);
+    expect(state.bar?.main).toBe("Tiếp: Hô hấp");
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn · đã chọn 1",
+      locked: false,
+    });
+    state.card?.onChange("37,5");
+    expect(renderScreen()).not.toContain(FEVER_UNMEASURED);
+    expect(state.card?.unmeasured).toBe(false);
+  });
+
+  // R53.
+  it("the sign about wet diapers keeps its line from the diary", () => {
+    const open = (logs: LogRow[] | null) => {
+      keptState.reset();
+      renderScreen(logs);
+      state.tiles?.onOpen("digestion");
+      return renderScreen(logs);
+    };
+    expect(open([])).toContain(
+      ">Nhật ký chưa ghi tã nào trong 24 giờ qua.</span>",
+    );
+    expect(state.questions?.notes).toEqual({
+      few_wet_diapers: "Nhật ký chưa ghi tã nào trong 24 giờ qua.",
+    });
+    expect(open([log("diaper", { wet: true, dirty: false })])).toContain(
+      ">Nhật ký ghi 1 tã ướt trong 24 giờ qua.</span>",
+    );
+    // While the diary has not loaded there is nothing to say.
+    expect(open(null)).not.toContain("Nhật ký");
+    expect(state.questions?.notes).toBeUndefined();
+  });
+
+  it("picking and typing never scroll the page", () => {
+    renderScreen();
+    state.chips?.onToggle("fever");
+    renderScreen();
+    state.questions?.onToggle(sign("yellow", "fever").code);
+    renderScreen();
+    state.card?.onChange("38");
+    renderScreen();
+    expect(state.questions?.checked.has(sign("yellow", "fever").code)).toBe(
+      true,
+    );
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 2026-12-24 (lần 2) §5.5 (T16): from step to step and to the result.
+describe("TriageScreen: moving on", () => {
+  // R58.
+  it("the main button marks the group answered and opens the next one, from the top", () => {
+    renderScreen();
+    expect(state.bar?.main).toBe("Không có, sang Hô hấp");
+    state.bar?.onMain();
+    const html = renderScreen();
+    expect(html).toContain(">Hô hấp</h2>");
+    expect(tileStates()?.slice(0, 3)).toEqual(["none", "current", "unasked"]);
+    expect(html).toContain('aria-label="Sốt: không có dấu hiệu"');
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    expect(state.bar?.main).toBe("Không có, sang Tiêu hóa");
+    // Something picked: the button reads on.
+    state.chips?.onToggle("cough");
+    renderScreen();
+    expect(state.bar?.main).toBe("Tiếp: Tiêu hóa");
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn · đã chọn 1",
+      locked: false,
+    });
+    state.bar?.onMain();
+    const next = renderScreen();
+    expect(next).toContain(">Tiêu hóa</h2>");
+    expect(next).toContain('aria-label="Hô hấp: 1 dấu hiệu"');
+    expect(next).toMatch(/>Hô hấp · 1<\/button>/);
+    // The main button counts its own group, the text button every group.
+    expect(state.bar).toMatchObject({
+      main: "Không có, sang Da",
+      skip: { label: "Xem kết quả luôn · đã chọn 1", locked: false },
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  // R49.
+  it("a tile opens its group and marks nothing; the last group has no text button", () => {
+    renderScreen();
+    state.tiles?.onOpen("other");
+    const html = renderScreen();
+    expect(html).toContain(">Khác</h2>");
+    expect(html).toContain(">Nhóm 6 trên 6</span>");
+    expect(tileStates()).toEqual([
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+      "current",
+    ]);
+    expect(state.bar).toMatchObject({
+      main: "Không có, xem kết quả",
+      skip: null,
+    });
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    state.questions?.onToggle(sign("red", "other").code);
+    renderScreen();
+    expect(state.bar).toMatchObject({ main: "Xem kết quả", skip: null });
+  });
+
+  // R57.
+  it("Xem kết quả luôn does nothing until something is answered", () => {
+    renderScreen();
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn",
+      locked: true,
+    });
+    state.bar?.onSkip();
+    renderScreen();
+    expect(state.result).toBeNull();
+    expect(state.bar?.skip?.locked).toBe(true);
+    expect(scrollTo).not.toHaveBeenCalled();
+    // A temperature typed by hand opens it.
+    state.card?.onChange("36,8");
+    renderScreen();
+    expect(state.bar?.skip?.locked).toBe(false);
+  });
+
+  // R81.
+  it("a temperature that is not one holds the fever step and shows the error, whichever way out is pressed", () => {
+    renderScreen();
+    state.card?.onChange("abc");
+    renderScreen();
+    expect(state.card?.error).toBe(false);
+    const ways = [
+      () => state.bar?.onMain(),
+      () => state.tiles?.onOpen("skin"),
+      () => state.bar?.onSkip(),
+    ];
+    for (const leave of ways) {
+      leave();
+      const html = renderScreen();
+      expect(html).toContain(">Sốt</h2>");
+      expect(state.card?.error).toBe(true);
+      expect(html).toContain(
+        `<p role="alert" class="text-[15px] text-danger">${ERROR}</p>`,
+      );
+      expect(state.result).toBeNull();
+    }
+    // The page went to the top once, to show the error.
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    state.card?.onChange("37,2");
+    renderScreen();
+    state.bar?.onMain();
+    const html = renderScreen();
+    expect(html).toContain(">Hô hấp</h2>");
+    expect(html).not.toContain(ERROR);
+    // Back on the fever step the error is gone.
+    state.tiles?.onOpen("fever");
+    renderScreen();
+    expect(state.card).toMatchObject({ value: "37,2", error: false });
+  });
+
+  // R59.
+  it("the result is what evaluateTriage makes of the ticked signs and the temperature; chips change nothing", () => {
+    const yellow = sign("yellow", "fever");
+    renderScreen();
+    state.card?.onChange("40");
+    renderScreen();
+    state.questions?.onToggle(yellow.code);
+    renderScreen();
+    state.bar?.onSkip();
+    const html = renderScreen();
+    expect(state.result?.result).toEqual(
+      evaluateTriage({
+        questions: TRIAGE.questions,
+        checked: new Set([yellow.code]),
+        celsius: 40,
+        ageDays: AGE,
+      }),
+    );
+    expect(state.result?.result.level).toBe("red");
+    expect(html).toContain(">Sốt từ 40°C trở lên</li>");
+    expect(html).toContain(`>${yellow.shown}</li>`);
+    // The steps are gone, and so is their bar.
+    expect(state.tiles).toBeNull();
+    expect(state.bar).toBeNull();
+    expect(html).not.toContain("Nhóm ");
+    // The family's contacts reach the call list.
+    expect(state.result?.contacts).toEqual(CONTACTS);
+    expect(html).toContain('href="tel:0900000000"');
+
+    // The temperature alone reaches the first aid and the suggestions too.
+    keptState.reset();
+    renderScreen();
+    state.card?.onChange("40");
+    renderScreen();
+    state.bar?.onSkip();
+    renderScreen();
+    expect(state.result?.result).toEqual({
+      level: "red",
+      findings: [{ level: "red", text: "Sốt từ 40°C trở lên" }],
+    });
+    expect(state.result?.firstAid?.map((block) => block.code)).toEqual([
+      "fever",
+    ]);
+    expect(
+      state.result?.suggestions?.map((item) => item.article.code),
+    ).toContain("sot");
+
+    // The result keeps the temperature it was asked with: a reading that
+    // reaches the diary while it shows changes nothing.
+    keptState.reset();
+    renderScreen([loggedTemperature(38.5)]);
+    state.bar?.onMain();
+    renderScreen([loggedTemperature(38.5)]);
+    state.bar?.onSkip();
+    renderScreen([loggedTemperature(38.5)]);
+    const asked = state.result;
+    expect(asked?.result.level).toBe("yellow");
+    renderScreen([loggedTemperature(37)]);
+    expect(state.result?.result).toEqual(asked?.result);
+    expect(state.result?.firstAid).toEqual(asked?.firstAid);
+    expect(state.result?.suggestions).toEqual(asked?.suggestions);
+
+    // Chips alone: green, with what they suggest.
+    keptState.reset();
+    renderScreen();
+    state.tiles?.onOpen("breathing");
+    renderScreen();
+    state.chips?.onToggle("cough");
+    renderScreen();
+    state.bar?.onSkip();
+    renderScreen();
+    expect(state.result?.result).toEqual({ level: "green", findings: [] });
+    expect(state.result?.suggestions?.length).toBeGreaterThan(0);
+  });
+
+  // R60.
+  it("asked for early, the result names the groups not asked; Trả lời nốt opens the first of them with every answer kept", () => {
+    const red = sign("red", "breathing");
+    renderScreen();
+    state.bar?.onMain();
+    renderScreen();
+    state.questions?.onToggle(red.code);
+    renderScreen();
+    state.bar?.onSkip();
+    const html = renderScreen();
+    const line = "Chưa hỏi: Tiêu hóa, Da, Hành vi, Khác.";
+    expect(state.result?.unasked).toBe(line);
+    // The ticked sign reaches the first aid.
+    expect(state.result?.firstAid?.map((block) => block.code)).toEqual([
+      "breathing",
+    ]);
+    order(html, [
+      `>${RESULT_TITLE.red}</p>`,
+      `>${line}</p>`,
+      ">Trả lời nốt</button>",
+      `>${red.shown}</li>`,
+    ]);
+    scrollTo.mockClear();
+    state.result?.onAnswerRest?.();
+    const back = renderScreen();
+    expect(state.result).toBeNull();
+    expect(back).toContain(">Tiêu hóa</h2>");
+    expect(back).toContain(">Nhóm 3 trên 6</span>");
+    expect(tileStates()).toEqual([
+      "none",
+      "some",
+      "current",
+      "unasked",
+      "unasked",
+      "unasked",
+    ]);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    // The sign is still ticked.
+    state.tiles?.onOpen("breathing");
+    renderScreen();
+    expect(state.questions?.checked.has(red.code)).toBe(true);
+  });
+
+  // R82.
+  it("every group passed with nothing: Theo dõi tại nhà, and no group left to ask", () => {
+    renderScreen();
+    for (let i = 0; i < 6; i += 1) {
+      state.bar?.onMain();
+      renderScreen();
+    }
+    const html = renderScreen();
+    expect(state.result?.result).toEqual({ level: "green", findings: [] });
+    expect(state.result?.unasked).toBeNull();
+    expect(html).toContain(`>${RESULT_TITLE.green}</p>`);
+    expect(html).not.toContain("Chưa hỏi");
+    expect(html).not.toContain("Trả lời nốt");
+    expect(scrollTo).toHaveBeenCalledTimes(6);
+  });
+
+  // R52.
+  it("the result repeats that the fever has no reading", () => {
+    renderScreen();
+    state.chips?.onToggle("fever");
+    renderScreen();
+    state.bar?.onSkip();
+    const html = renderScreen();
+    expect(state.result?.feverUnmeasured).toBe(true);
+    expect(html.split(FEVER_UNMEASURED)).toHaveLength(2);
+    // A reading that reaches the diary afterwards does not take it away.
+    expect(renderScreen([loggedTemperature(37)])).toContain(FEVER_UNMEASURED);
+    expect(state.result?.feverUnmeasured).toBe(true);
+    // With a reading there is nothing to repeat.
+    keptState.reset();
+    renderScreen();
+    state.chips?.onToggle("fever");
+    renderScreen();
+    state.card?.onChange("37,8");
+    renderScreen();
+    state.bar?.onSkip();
+    expect(renderScreen()).not.toContain(FEVER_UNMEASURED);
+    expect(state.result?.feverUnmeasured).toBe(false);
+  });
+
+  // R61, R64.
+  it("red: 115 inside the card and on a red bar, none under the header, no tab bar", () => {
+    const red = sign("red", "fever");
+    renderScreen();
+    state.questions?.onToggle(red.code);
+    renderScreen();
+    state.bar?.onSkip();
+    const html = renderScreen();
+    expect(html).toContain(`>${RESULT_TITLE.red}</p>`);
+    expect(state.hideChrome).toBe(true);
+    // The card's button, the call list's, the bar's.
+    expect(html.split(TEL)).toHaveLength(4);
+    const card = alertCard(html);
+    order(card, [`>${red.shown}</li>`, TEL, ">Gọi cấp cứu 115</span>"]);
+    expect(html.slice(0, html.indexOf('role="alert"'))).not.toContain(TEL);
+    expect(html.split(FIXED_BAR)).toHaveLength(2);
+    expect(html.lastIndexOf(">Gọi cấp cứu 115</span>")).toBeGreaterThan(
+      html.indexOf(">Làm lại<"),
+    );
+    const main = (/<main class="([^"]*)"/.exec(html)?.[1] ?? "").split(" ");
+    expect(main).toContain("pb-4");
+  });
+
+  // R61.
+  it("yellow and green: no bar of the page's own, the tab bar is back", () => {
+    for (const level of ["yellow", "green"] as const) {
+      keptState.reset();
+      renderScreen();
+      if (level === "yellow") {
+        state.questions?.onToggle(sign("yellow", "fever").code);
+        renderScreen();
+      } else state.card?.onChange("36,8");
+      renderScreen();
+      state.bar?.onSkip();
+      const html = renderScreen();
+      expect(html).toContain(`>${RESULT_TITLE[level]}</p>`);
+      expect(state.hideChrome).toBe(false);
+      expect(html).not.toContain(FIXED_BAR);
+      expect(html).not.toContain(">Gọi cấp cứu 115</span>");
+      // The call list's own 115 pill is all there is.
+      expect(html.split(TEL)).toHaveLength(2);
+    }
+  });
+
+  // R62, R63.
+  it("on the result the back button is Sửa câu trả lời: back to the step it was asked from, with every answer", () => {
+    const yellow = sign("yellow", "breathing");
+    renderScreen();
+    state.tiles?.onOpen("breathing");
+    renderScreen();
+    state.questions?.onToggle(yellow.code);
+    renderScreen();
+    state.chips?.onToggle("cough");
+    renderScreen();
+    state.bar?.onSkip();
+    const html = renderScreen();
+    expect(state.header?.back).toMatchObject({ label: "Sửa câu trả lời" });
+    expect(html).toMatch(
+      /<header[^>]*><div[^>]*><button type="button"[^>]*>.*?Sửa câu trả lời<\/button>/,
+    );
+    expect(html).not.toContain('href="/tien-ich"');
+    expect(html).toContain(">Kiểm tra triệu chứng</h1>");
+    // The disclaimer under the header and at the end, as before.
+    expect(html.split(DISCLAIMER)).toHaveLength(3);
+    scrollTo.mockClear();
+    const back = state.header?.back;
+    if (!back || !("onClick" in back)) throw new Error("no onClick");
+    back.onClick();
+    const step = renderScreen();
+    expect(state.result).toBeNull();
+    expect(step).toContain(">Hô hấp</h2>");
+    expect(state.questions?.checked.has(yellow.code)).toBe(true);
+    expect(state.chips?.selected.has("cough")).toBe(true);
+    expect(step).toMatch(/<a[^>]*href="\/tien-ich"[^>]*>.*Chăm sóc<\/a>/);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+  });
+
+  // R62.
+  it("Làm lại forgets every answer and starts at the first group", () => {
+    renderScreen([loggedTemperature(37)]);
+    state.card?.onChange("39,5");
+    renderScreen([loggedTemperature(37)]);
+    state.bar?.onMain();
+    renderScreen([loggedTemperature(37)]);
+    state.questions?.onToggle(sign("red", "breathing").code);
+    renderScreen([loggedTemperature(37)]);
+    state.bar?.onSkip();
+    renderScreen([loggedTemperature(37)]);
+    expect(state.result?.result.level).toBe("red");
+    scrollTo.mockClear();
+    state.result?.onRestart();
+    const html = renderScreen([loggedTemperature(37)]);
+    expect(state.result).toBeNull();
+    expect(html).toContain(">Sốt</h2>");
+    expect(tileStates()).toEqual([
+      "current",
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+      "unasked",
+    ]);
+    // The field shows the diary's reading again.
+    expect(state.card).toMatchObject({ value: "37", fromDiary: true });
+    expect(state.questions?.checked.size).toBe(0);
+    expect(state.bar?.skip).toEqual({
+      label: "Xem kết quả luôn",
+      locked: true,
+    });
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
   });
 });

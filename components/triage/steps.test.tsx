@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TabBarView } from "@/components/nav/TabBar";
+import { Icon } from "@/components/ui/Icon";
 import { findElements, hostElements } from "@/components/ui/testTree";
 import { TRIAGE } from "@/lib/content/triage";
 import { FEVER_UNMEASURED, type StepTile } from "@/lib/rules/triageSteps";
 import { ICON_PATHS } from "@/lib/ui/icons";
-import { StepBar } from "./StepBar";
+import { RedCallBar, StepBar } from "./StepBar";
 import { StepChips } from "./StepChips";
 import { StepQuestions } from "./StepQuestions";
 import { StepTiles } from "./StepTiles";
@@ -467,5 +468,32 @@ describe("StepBar", () => {
     expect(main.props["aria-disabled"]).toBeUndefined();
     expect(String(main.props.className).split(" ")).not.toContain("opacity-50");
     expect(onSkip).not.toHaveBeenCalled();
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R61 (T16).
+describe("RedCallBar", () => {
+  it("the bar in the tab bar's place, with one red 115 link across it", () => {
+    const html = renderToStaticMarkup(<RedCallBar />);
+    const step = renderToStaticMarkup(
+      <StepBar main="x" skip={null} onMain={() => {}} onSkip={() => {}} />,
+    );
+    const place = (markup: string) =>
+      classes(markup, /^<div class="([^"]*)"/).filter((name) =>
+        /^(glass-strong|fixed|inset-|bottom-|z-|mx-auto|max-w-|rounded-|print:)/.test(
+          name,
+        ),
+      );
+    expect(place(html)).toEqual(place(step));
+    expect(place(html)).toContain("rounded-full");
+    const link = /<a href="tel:115" class="([^"]*)">(.*)<\/a><\/div>$/.exec(
+      html,
+    );
+    for (const name of ["h-14", "flex-1", "bg-danger-solid", "text-on-danger"])
+      expect(link?.[1].split(" ")).toContain(name);
+    expect(link?.[2]).toBe(
+      `${renderToStaticMarkup(<Icon name="phone" size={22} />)}<span>Gọi cấp cứu 115</span>`,
+    );
+    expect(html).not.toContain("<button");
   });
 });
