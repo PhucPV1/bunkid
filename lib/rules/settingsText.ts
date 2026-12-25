@@ -1,6 +1,9 @@
+import { formatGrowthValue } from "./growthForm";
 import type { NightSchedule } from "./theme";
 import { formatVnTime } from "./time";
 
+// Spec 2026-12-24 (lần 2) R46: the weight is written as the Tăng trưởng page
+// writes it, and named as the one at birth.
 export function babySubtitle(baby: {
   sex: string;
   dob: string;
@@ -13,7 +16,7 @@ export function babySubtitle(baby: {
   ];
   if (baby.birth_weight_g !== null)
     parts.push(
-      `${(baby.birth_weight_g / 1000).toFixed(1).replace(".", ",")} kg`,
+      `lúc sinh ${formatGrowthValue("wfa", baby.birth_weight_g / 1000)}`,
     );
   return parts.join(" · ");
 }

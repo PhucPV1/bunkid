@@ -1,3 +1,4 @@
+import { formatGrowthValue } from "./growthForm";
 import { formatAgeVi } from "./time";
 
 export const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -62,7 +63,9 @@ export function moveContact(
   );
 }
 
-const grams = new Intl.NumberFormat("vi-VN");
+// Spec 2026-12-24 (lần 2) R46: a weight in kg, as the Tăng trưởng page
+// writes it ("6 kg", "7,25 kg").
+const kg = (grams: number) => formatGrowthValue("wfa", grams / 1000);
 
 export function profileLines(
   baby: {
@@ -77,9 +80,9 @@ export function profileLines(
 ): { label: string; value: string }[] {
   const weight =
     latestWeightG !== null
-      ? `${grams.format(latestWeightG)} g`
+      ? kg(latestWeightG)
       : baby.birth_weight_g !== null
-        ? `${grams.format(baby.birth_weight_g)} g (lúc sinh)`
+        ? `${kg(baby.birth_weight_g)} (lúc sinh)`
         : "Chưa ghi";
   return [
     { label: "Tên", value: baby.name },
