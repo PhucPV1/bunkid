@@ -47,12 +47,23 @@ export const FirstAidSchema = z
   })
   .strict();
 
+// Spec 2026-12-24 (lần 2) R49: `short` is the name of the group where the
+// room is small (its tile, the button that leads to it); without one the
+// name itself is short enough.
+export const TriageGroupSchema = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    short: z.string().min(1).optional(),
+  })
+  .strict();
+
 export const TriageContentSchema = z
   .object({
     title: z.string().min(1),
     disclaimer: z.literal("Thông tin tham khảo, không thay thế bác sĩ."),
     reviewedAt: isoDate,
-    groups: z.array(z.object({ code: z.string(), name: z.string() }).strict()),
+    groups: z.array(TriageGroupSchema),
     homeCare: z.array(z.string().min(1)).min(1),
     homeCareSource: z.url(),
     symptoms: z.array(TriageSymptomSchema).min(1),
@@ -64,6 +75,7 @@ export const TriageContentSchema = z
   .strict();
 
 export type TriageQuestion = z.infer<typeof TriageQuestionSchema>;
+export type TriageGroup = z.infer<typeof TriageGroupSchema>;
 export type TriageContent = z.infer<typeof TriageContentSchema>;
 export type TriageSymptom = z.infer<typeof TriageSymptomSchema>;
 export type FirstAid = z.infer<typeof FirstAidSchema>;

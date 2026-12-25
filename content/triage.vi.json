@@ -7,7 +7,7 @@
     {"code": "breathing", "name": "Hô hấp"},
     {"code": "digestion", "name": "Tiêu hóa"},
     {"code": "skin", "name": "Da"},
-    {"code": "behaviour", "name": "Hành vi, ăn bú"},
+    {"code": "behaviour", "name": "Hành vi, ăn bú", "short": "Hành vi"},
     {"code": "other", "name": "Khác"}
   ],
   "homeCare": [
