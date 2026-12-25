@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { CONDITIONS } from "@/lib/content/conditions";
 import * as nav from "./nav";
-import { activeTab, showsTabTimer, TABS } from "./nav";
+import {
+  activeTab,
+  type Back,
+  type BackPage,
+  backFor,
+  showsTabTimer,
+  TABS,
+} from "./nav";
 
 const HEALTH_PAGES = [nav.HEALTH_GROWTH, ...nav.HEALTH_TILES];
 
@@ -235,5 +242,147 @@ describe("Chăm sóc tiles", () => {
         icon: { art: "holding" },
       },
     ]);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R38–R41, R89.
+describe("backFor", () => {
+  const q = (query: string) => new URLSearchParams(query);
+  const HOME: Back = { href: "/", label: "Hôm nay" };
+  const GROW: Back = { href: "/suc-khoe", label: "Lớn lên" };
+  const CARE: Back = { href: "/tien-ich", label: "Chăm sóc" };
+  const EPISODES: Back = { href: "/dot-om", label: "Đợt ốm" };
+  const GROWTH: Back = { href: "/tang-truong", label: "Tăng trưởng" };
+  const episode = (id: string): Back => ({
+    href: `/dot-om/chi-tiet?id=${id}`,
+    label: "Đợt ốm",
+  });
+  // The ten links of R39: the page each opens, its query, the back button.
+  const ROWS: [BackPage, string, Back][] = [
+    ["/khan-cap", "tu=hom-nay", HOME],
+    ["/trieu-chung", "tu=hom-nay", HOME],
+    ["/thong-ke", "tu=hom-nay", HOME],
+    ["/dot-om/chi-tiet", "id=e1&tu=hom-nay", HOME],
+    ["/trieu-chung", "tu=dot-om&dot=e1", episode("e1")],
+    ["/bao-cao", "dot=e1&tu=dot-om", episode("e1")],
+    ["/bao-cao", "tu=tang-truong", GROWTH],
+    [
+      "/trieu-chung",
+      "tu=benh",
+      { href: "/benh-thuong-gap", label: "Bệnh thường gặp" },
+    ],
+    ["/tang-truong/chieu-cao", "tu=lon-len", GROW],
+    ["/cai-app", "tu=cai-dat", { href: "/cai-dat", label: "Cài đặt" }],
+  ];
+
+  // R38.
+  it("the eight pages under Chăm sóc go back to it by default", () => {
+    for (const page of [
+      "/khan-cap",
+      "/dot-om",
+      "/trieu-chung",
+      "/benh-thuong-gap",
+      "/bao-cao",
+      "/on-trang",
+      "/nhac",
+      "/bong-be",
+    ] as const) {
+      expect(backFor(page), page).toEqual(CARE);
+      expect(backFor(page, null), page).toEqual(CARE);
+      expect(backFor(page, q("")), page).toEqual(CARE);
+    }
+  });
+
+  // R38 and R40: "the back button the code already has".
+  it("the four other pages keep the back button they had", () => {
+    expect(backFor("/dot-om/chi-tiet", q("id=e1"))).toEqual(EPISODES);
+    expect(backFor("/thong-ke")).toEqual(GROW);
+    expect(backFor("/tang-truong/chieu-cao")).toEqual(GROWTH);
+    expect(backFor("/cai-app")).toEqual({ href: "/", label: "Quay lại" });
+  });
+
+  // R39.
+  it("each of the ten links names the place it came from", () => {
+    expect(ROWS).toHaveLength(10);
+    for (const [page, query, back] of ROWS)
+      expect(backFor(page, q(query)), `${page}?${query}`).toEqual(back);
+  });
+
+  // R40 and R89.
+  it("a tu the page has no row for gives the page's default", () => {
+    // A value that is right on another page.
+    expect(backFor("/khan-cap", q("tu=benh"))).toEqual(CARE);
+    expect(backFor("/bao-cao", q("tu=hom-nay"))).toEqual(CARE);
+    expect(backFor("/thong-ke", q("tu=lon-len"))).toEqual(GROW);
+    expect(backFor("/dot-om/chi-tiet", q("tu=dot-om&dot=e1"))).toEqual(
+      EPISODES,
+    );
+    // A page with no row at all.
+    expect(backFor("/on-trang", q("tu=hom-nay"))).toEqual(CARE);
+    expect(backFor("/dot-om", q("tu=hom-nay"))).toEqual(CARE);
+    // Not a value of the table, the names every object has among them.
+    for (const tu of [
+      "",
+      "x",
+      "HOM-NAY",
+      "hom-nay ",
+      "constructor",
+      "__proto__",
+      "toString",
+      "/cai-dat",
+      "https://example.org",
+    ])
+      expect(
+        backFor("/trieu-chung", q(`tu=${encodeURIComponent(tu)}`)),
+        tu,
+      ).toEqual(CARE);
+  });
+
+  // R40.
+  it("tu=dot-om without dot goes back to the list of episodes", () => {
+    for (const page of ["/trieu-chung", "/bao-cao"] as const)
+      for (const query of ["tu=dot-om", "tu=dot-om&dot="])
+        expect(backFor(page, q(query)), `${page}?${query}`).toEqual(EPISODES);
+  });
+
+  // R40.
+  it("dot is only ever the encoded value of id, and tu is never an address", () => {
+    const dot = "a b&tu=x/../?#";
+    expect(
+      backFor("/trieu-chung", q(`tu=dot-om&dot=${encodeURIComponent(dot)}`)),
+    ).toEqual(episode("a%20b%26tu%3Dx%2F..%2F%3F%23"));
+    // Whatever the address says, the way back is a page of the app.
+    for (const [page] of ROWS)
+      for (const query of [
+        "tu=//example.org",
+        "tu=dot-om&dot=//example.org",
+        "tu=javascript:alert(1)",
+      ])
+        expect(backFor(page, q(query)).href, `${page}?${query}`).toMatch(
+          /^\/(?!\/)/,
+        );
+  });
+
+  // R41: the tab bar reads the path alone.
+  it("the lit tab is that of the page, whatever the back button says", () => {
+    const tab: Record<BackPage, ReturnType<typeof activeTab>> = {
+      "/khan-cap": "tools",
+      "/dot-om": "tools",
+      "/dot-om/chi-tiet": "tools",
+      "/trieu-chung": "tools",
+      "/benh-thuong-gap": "tools",
+      "/bao-cao": "tools",
+      "/on-trang": "tools",
+      "/nhac": "tools",
+      "/bong-be": "tools",
+      "/thong-ke": "health",
+      "/tang-truong/chieu-cao": "health",
+      "/cai-app": null,
+    };
+    for (const [page, query, back] of ROWS) {
+      expect(activeTab(page), page).toBe(tab[page]);
+      expect(backFor(page, q(query))).toEqual(back);
+    }
+    expect(Object.keys(tab)).toHaveLength(12);
   });
 });
