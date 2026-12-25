@@ -299,31 +299,39 @@ export function useRangeLogs(
   });
 }
 
+// A new log (id null) or a change to a saved one. Resolves to the row's id,
+// so the Undo toast of a new log can delete exactly that row (spec
+// 2026-12-24 lần 2, R72).
+export async function saveLog(
+  queryClient: QueryClient,
+  input: {
+    id: string | null;
+    type: LogType;
+    patch: LogPatch;
+    babyId: string;
+    userId: string;
+  },
+): Promise<string> {
+  const { id, type, patch, babyId, userId } = input;
+  const rowId = id ?? crypto.randomUUID();
+  await enqueueLogChange(
+    queryClient,
+    id
+      ? { op: "update", rowId, babyId, userId, row: patch }
+      : { op: "insert", rowId, babyId, userId, row: { type, ...patch } },
+  );
+  return rowId;
+}
+
 export function useSaveLog(babyId: string, userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: ({
-      id,
-      type,
-      patch,
-    }: {
+    mutationFn: (input: {
       id: string | null;
       type: LogType;
       patch: LogPatch;
-    }) =>
-      enqueueLogChange(
-        queryClient,
-        id
-          ? { op: "update", rowId: id, babyId, userId, row: patch }
-          : {
-              op: "insert",
-              rowId: crypto.randomUUID(),
-              babyId,
-              userId,
-              row: { type, ...patch },
-            },
-      ),
+    }) => saveLog(queryClient, { ...input, babyId, userId }),
   });
 }
 
