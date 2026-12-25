@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { COMPACT_AFTER_PX, PageHeader, PageHeaderView } from "./PageHeader";
+import { hostElements } from "./testTree";
 
 describe("PageHeaderView", () => {
   it("shows a 34 pt large title and hides the compact bar at the top", () => {
@@ -73,6 +74,90 @@ describe("PageHeaderView", () => {
     expect(
       renderToStaticMarkup(<PageHeaderView title="Lớn lên" compact={false} />),
     ).not.toContain("<p");
+  });
+
+  // Spec 2026-12-24 (lần 2) R62: a back button that stays on the page.
+  describe("a back button with onClick in place of href", () => {
+    const TITLE = "Kiểm tra triệu chứng";
+    const classOf = (html: string, tag: string) =>
+      new RegExp(`<${tag} [^>]*class="([^"]*)"[^>]*>`).exec(
+        html.slice(html.indexOf("<header")),
+      )?.[1];
+
+    it("is a button with the look of the link, and no link", () => {
+      const html = renderToStaticMarkup(
+        <PageHeaderView
+          title={TITLE}
+          back={{ label: "Sửa câu trả lời", onClick: () => {} }}
+          compact={false}
+        />,
+      );
+      const link = renderToStaticMarkup(
+        <PageHeaderView
+          title={TITLE}
+          back={{ href: "/tien-ich", label: "Chăm sóc" }}
+          compact={false}
+        />,
+      );
+      expect(html).not.toContain("<a ");
+      expect(link).not.toContain("<button");
+      expect(html).toMatch(
+        /<header[^>]*><div class="flex items-center justify-between gap-3"><button type="button" class="[^"]*"><svg[^>]*>.*?<\/svg>Sửa câu trả lời<\/button><\/div>/,
+      );
+      expect(html).toContain(`d="${ICON_PATHS.chevronLeft}"`);
+      expect(classOf(html, "button")).toBe(classOf(link, "a"));
+      expect(classOf(html, "button")?.split(" ")).toContain("min-h-11");
+    });
+
+    it("a press calls onClick", () => {
+      const onClick = vi.fn();
+      const [button, ...rest] = hostElements(
+        PageHeaderView({
+          title: TITLE,
+          back: { label: "Sửa câu trả lời", onClick },
+          compact: false,
+        }),
+        "button",
+      );
+      expect(rest).toEqual([]);
+      expect(button.props.type).toBe("button");
+      (button.props.onClick as () => void)();
+      expect(onClick).toHaveBeenCalledOnce();
+    });
+
+    it("the pending pill stands on its row as beside a link", () => {
+      const html = renderToStaticMarkup(
+        <PageHeaderView
+          title={TITLE}
+          back={{ label: "Sửa câu trả lời", onClick: () => {} }}
+          compact={false}
+          pill={() => <p>pill</p>}
+        />,
+      );
+      expect(html).toContain("Sửa câu trả lời</button><p>pill</p></div>");
+      expect(html.match(/<p>pill<\/p>/g)).toHaveLength(1);
+    });
+  });
+
+  // Spec 2026-12-24 (lần 2) R48.
+  it("a small title is 30 px on a 36 px line; nothing else changes", () => {
+    const view = (small: boolean) =>
+      renderToStaticMarkup(
+        <PageHeaderView
+          title="Kiểm tra triệu chứng"
+          subtitle="Bun"
+          back={{ href: "/tien-ich", label: "Chăm sóc" }}
+          small={small}
+          compact={false}
+        />,
+      );
+    expect(view(true)).toContain(
+      '<h1 class="text-[30px] leading-9 font-bold text-ink">Kiểm tra triệu chứng</h1>',
+    );
+    expect(view(true)).not.toContain("text-[34px]");
+    expect(
+      view(true).replace("text-[30px] leading-9", "text-[34px] leading-[41px]"),
+    ).toBe(view(false));
   });
 
   // Spec 2026-12-24 (lần 2) R29 and R30: the pill "n mục chờ đồng bộ" sits in
