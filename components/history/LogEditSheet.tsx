@@ -81,6 +81,8 @@ export function LogEditSheet({
   // Spec 2026-12-24 (lần 2) R69: "Lưu" was pressed on a new log that had no
   // length; the line that asks for one stays until one is chosen.
   const [asked, setAsked] = useState(false);
+  // R73: the panel "Xóa bản ghi này?" is up.
+  const [deleting, setDeleting] = useState(false);
   // What the form held when it opened, to tell whether the user has changed anything.
   const [opened] = useState(() => ({
     fields: JSON.stringify({ type, values, note }),
@@ -176,8 +178,9 @@ export function LogEditSheet({
     );
   }
 
-  function confirmDelete() {
-    if (!log || !window.confirm("Xóa bản ghi này?")) return;
+  function deleteLog() {
+    setDeleting(false);
+    if (!log) return;
     remove.mutate(log.id, {
       onSuccess: onClose,
       onError: (error) => setMessage(toVietnameseError(error)),
@@ -210,6 +213,17 @@ export function LogEditSheet({
       art={category.art}
       iconColor={category.token}
       dirty={dirty}
+      ask={
+        deleting
+          ? {
+              title: "Xóa bản ghi này?",
+              confirm: "Xóa",
+              keep: "Giữ lại",
+              onConfirm: deleteLog,
+              onKeep: () => setDeleting(false),
+            }
+          : null
+      }
       footer={
         readOnly ? undefined : (
           <div className="flex flex-col gap-2">
@@ -234,7 +248,7 @@ export function LogEditSheet({
                 variant="ghost"
                 block
                 disabled={busy}
-                onClick={confirmDelete}
+                onClick={() => setDeleting(true)}
                 className="text-danger!"
               >
                 Xóa bản ghi

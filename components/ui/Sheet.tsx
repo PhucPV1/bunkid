@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { ArtIconName } from "@/lib/art/iconMarkup";
 import type { CategoryToken } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -12,6 +20,17 @@ import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 
 export type SheetVariant = "bottom" | "floating";
+
+// Spec 2026-12-24 (lần 2) R73: a question the sheet's owner asks over the
+// sheet. `confirm` is the red button; `keep` is the safe one, which Esc and
+// a tap on the dark area also mean.
+export type SheetAsk = {
+  title: string;
+  confirm: string;
+  keep: string;
+  onConfirm: () => void;
+  onKeep: () => void;
+};
 
 const CHIP: Record<CategoryToken, string> = {
   "cat-feed": "bg-cat-feed/15 text-cat-feed",
@@ -43,6 +62,7 @@ export function Sheet({
   dirty = false,
   footer,
   variant = "bottom",
+  ask = null,
   children,
 }: {
   open: boolean;
@@ -56,6 +76,7 @@ export function Sheet({
   dirty?: boolean;
   footer?: ReactNode;
   variant?: SheetVariant;
+  ask?: SheetAsk | null;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -79,7 +100,11 @@ export function Sheet({
 
   // Every way of closing goes through here; unsaved input asks first (spec §5.1).
   function requestClose() {
-    const step = closeStep(dirty, confirming);
+    const step = closeStep(dirty, confirming, ask !== null);
+    if (step === "decline") {
+      ask?.onKeep();
+      return;
+    }
     if (step === "keep") {
       setConfirming(false);
       return;
@@ -156,7 +181,7 @@ export function Sheet({
             data-sheet-handle
             className="flex cursor-grab touch-none justify-center pt-2.5 pb-1"
             onPointerDown={(event) => {
-              if (confirming) return;
+              if (confirming || ask) return;
               event.currentTarget.setPointerCapture(event.pointerId);
               setDrag({ startY: event.clientY, dy: 0 });
             }}
@@ -211,27 +236,83 @@ export function Sheet({
           <div className={cx("px-5 pt-2", BOTTOM_PAD)}>{footer}</div>
         ) : null}
       </div>
-      {confirming && (
-        <DiscardConfirm
-          onDiscard={() => {
-            setConfirming(false);
-            setClosing(true);
-          }}
-          onKeep={() => setConfirming(false)}
-        />
+      {ask ? (
+        <ConfirmPanel {...ask} />
+      ) : (
+        confirming && (
+          <DiscardConfirm
+            onDiscard={() => {
+              setConfirming(false);
+              setClosing(true);
+            }}
+            onKeep={() => setConfirming(false)}
+          />
+        )
       )}
     </dialog>
   );
 }
 
-// Spec §5.2: centred, solid and above the keyboard-free sheet, so it cannot be missed.
-export function DiscardConfirm({
-  onDiscard,
+type ConfirmPanelProps = SheetAsk & {
+  // The line under the title; a panel without one is described by nothing.
+  body?: string;
+};
+
+// The panel without its hooks, so tests can read it as a plain tree.
+export function ConfirmPanelView({
+  title,
+  body,
+  confirm,
+  keep,
+  onConfirm,
   onKeep,
-}: {
-  onDiscard: () => void;
-  onKeep: () => void;
+  titleId,
+  bodyId,
+  boxRef,
+}: ConfirmPanelProps & {
+  titleId: string;
+  bodyId: string;
+  boxRef?: Ref<HTMLDivElement>;
 }) {
+  return (
+    <div
+      className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-6 animate-[kb-fade-in_180ms_ease-out]"
+      onClick={(event: MouseEvent<HTMLDivElement>) => {
+        if (event.target === event.currentTarget) onKeep();
+      }}
+    >
+      <div
+        ref={boxRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={body ? bodyId : undefined}
+        className="w-full max-w-[300px] rounded-[28px] bg-glass-solid p-[22px_18px_16px] text-center shadow-[0_20px_60px_rgb(0_0_0/0.3)] animate-[kb-pop-in_180ms_cubic-bezier(0.32,0.72,0,1)]"
+      >
+        <h3 id={titleId} className="text-[19px] leading-6 font-bold text-ink">
+          {title}
+        </h3>
+        {body && (
+          <p id={bodyId} className="mt-2 text-[15px] leading-5 text-muted">
+            {body}
+          </p>
+        )}
+        <div className="mt-4 flex flex-col gap-2">
+          <Button variant="danger" block onClick={onConfirm}>
+            {confirm}
+          </Button>
+          <Button variant="secondary" block data-keep onClick={onKeep}>
+            {keep}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Spec §5.2: centred, solid and above the keyboard-free sheet, so it cannot be missed.
+// Focus starts on the safe button.
+export function ConfirmPanel(props: ConfirmPanelProps) {
   const titleId = useId();
   const bodyId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -243,35 +324,30 @@ export function DiscardConfirm({
   }, []);
 
   return (
-    <div
-      className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-6 animate-[kb-fade-in_180ms_ease-out]"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onKeep();
-      }}
-    >
-      <div
-        ref={box}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-        className="w-full max-w-[300px] rounded-[28px] bg-glass-solid p-[22px_18px_16px] text-center shadow-[0_20px_60px_rgb(0_0_0/0.3)] animate-[kb-pop-in_180ms_cubic-bezier(0.32,0.72,0,1)]"
-      >
-        <h3 id={titleId} className="text-[19px] leading-6 font-bold text-ink">
-          Bỏ thay đổi?
-        </h3>
-        <p id={bodyId} className="mt-2 text-[15px] leading-5 text-muted">
-          Những gì vừa nhập sẽ không được lưu.
-        </p>
-        <div className="mt-4 flex flex-col gap-2">
-          <Button variant="danger" block onClick={onDiscard}>
-            Bỏ thay đổi
-          </Button>
-          <Button variant="secondary" block data-keep onClick={onKeep}>
-            Tiếp tục nhập
-          </Button>
-        </div>
-      </div>
-    </div>
+    <ConfirmPanelView
+      {...props}
+      titleId={titleId}
+      bodyId={bodyId}
+      boxRef={box}
+    />
+  );
+}
+
+export function DiscardConfirm({
+  onDiscard,
+  onKeep,
+}: {
+  onDiscard: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <ConfirmPanel
+      title="Bỏ thay đổi?"
+      body="Những gì vừa nhập sẽ không được lưu."
+      confirm="Bỏ thay đổi"
+      keep="Tiếp tục nhập"
+      onConfirm={onDiscard}
+      onKeep={onKeep}
+    />
   );
 }
