@@ -9,14 +9,25 @@ import { Icon } from "./Icon";
 
 export const COMPACT_AFTER_PX = 40;
 
+// Spec 2026-12-24 (lần 2) R62: a back button that stays on the page has
+// `onClick` in place of `href`.
+export type HeaderBack =
+  { href: string; label: string } | { onClick: () => void; label: string };
+
 type HeaderProps = {
   title: string;
   // Spec 2026-12-24 R35: a line under the large title. The compact bar never
   // shows it.
   subtitle?: string;
-  back?: { href: string; label: string };
+  back?: HeaderBack;
   action?: ReactNode;
+  // Spec 2026-12-24 (lần 2) R48: the large title at 30 px, for a title that
+  // would not fit one line at 34.
+  small?: boolean;
 };
+
+const BACK =
+  "glass inline-flex min-h-11 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-base font-medium text-accent-text";
 
 // Spec 2026-12-24 (lần 2) R29 and R30: `pill` draws "n mục chờ đồng bộ" in
 // the head of the page, where it takes no row of its own. With a back button
@@ -28,6 +39,7 @@ export function PageHeaderView({
   subtitle,
   back,
   action,
+  small = false,
   compact,
   pill: Pill,
 }: HeaderProps & {
@@ -48,18 +60,28 @@ export function PageHeaderView({
       <header className="flex flex-col gap-1.5 pt-2">
         {back && (
           <div className="flex items-center justify-between gap-3">
-            <Link
-              href={back.href}
-              className="glass inline-flex min-h-11 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-base font-medium text-accent-text"
-            >
-              <Icon name="chevronLeft" size={18} strokeWidth={2.4} />
-              {back.label}
-            </Link>
+            {"href" in back ? (
+              <Link href={back.href} className={BACK}>
+                <Icon name="chevronLeft" size={18} strokeWidth={2.4} />
+                {back.label}
+              </Link>
+            ) : (
+              <button type="button" onClick={back.onClick} className={BACK}>
+                <Icon name="chevronLeft" size={18} strokeWidth={2.4} />
+                {back.label}
+              </button>
+            )}
             {Pill && <Pill />}
           </div>
         )}
         <div className="flex items-end justify-between gap-3 px-1">
-          <h1 className="text-[34px] leading-[41px] font-bold text-ink">
+          <h1
+            className={
+              small
+                ? "text-[30px] leading-9 font-bold text-ink"
+                : "text-[34px] leading-[41px] font-bold text-ink"
+            }
+          >
             {title}
           </h1>
           {Pill && !back ? (
