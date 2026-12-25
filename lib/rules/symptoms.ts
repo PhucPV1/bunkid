@@ -59,33 +59,6 @@ export function pickedSymptomCount(
   ).length;
 }
 
-// Spec 2026-11-19 §6: n on the result bar, the picked chips (the locked fever
-// chip included) plus the switches that are on, among those shown.
-export function triageAnswerCount(input: {
-  chips: TriageSymptom[];
-  selected: ReadonlySet<string>;
-  feverLocked: boolean;
-  questions: TriageQuestion[];
-  checked: ReadonlySet<string>;
-}): number {
-  const { chips, selected, feverLocked, questions, checked } = input;
-  return (
-    pickedSymptomCount(chips, selected, feverLocked) +
-    questions.filter((question) => checked.has(question.code)).length
-  );
-}
-
-// Spec 2026-12-24 (lần 2) R7: nothing has been answered yet, so "Xem kết quả"
-// is locked. A temperature the app filled in from the diary is not an answer;
-// `typed` is what the user typed into the field, null while they have not.
-// `answers` counts what the user picked: not a fever chip a temperature locked on.
-export function triageLocked(input: {
-  answers: number;
-  typed: string | null;
-}): boolean {
-  return input.answers === 0 && (input.typed ?? "").trim() === "";
-}
-
 // A copy of the set with the item added, or removed if it was there.
 export function toggled<T>(set: ReadonlySet<T>, item: T): Set<T> {
   const next = new Set(set);

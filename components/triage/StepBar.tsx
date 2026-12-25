@@ -63,3 +63,18 @@ export function StepBar({
     </div>
   );
 }
+
+// Spec 2026-12-24 (lần 2) R61: the bar under a red result.
+export function RedCallBar() {
+  return (
+    <div className={bar("gap-2 rounded-full p-1.5")}>
+      <a
+        href="tel:115"
+        className={`flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-danger-solid px-5 text-base font-semibold whitespace-nowrap text-on-danger ${PRESS}`}
+      >
+        <Icon name="phone" size={22} />
+        <span>Gọi cấp cứu 115</span>
+      </a>
+    </div>
+  );
+}

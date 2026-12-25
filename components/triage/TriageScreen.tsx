@@ -2,14 +2,9 @@
 
 import { useState } from "react";
 import { useHideChrome } from "@/components/actions/ChromeVisibility";
-import { Call115Button } from "@/components/emergency/CallList";
-import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
-import { Glass } from "@/components/ui/Glass";
-import { ListGroup } from "@/components/ui/ListGroup";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Switch } from "@/components/ui/Switch";
+import { type HeaderBack, PageHeader } from "@/components/ui/PageHeader";
 import { CONDITIONS } from "@/lib/content/conditions";
-import { type FirstAid, TRIAGE } from "@/lib/content/triage";
+import { TRIAGE } from "@/lib/content/triage";
 import { useEmergencyContacts } from "@/lib/data/emergency";
 import { useRecentLogs } from "@/lib/data/logs";
 import { type Back, backFor } from "@/lib/nav";
@@ -17,35 +12,40 @@ import { wetDiapersInWindow } from "@/lib/rules/ratings";
 import {
   effectiveSymptoms,
   firstAidFor,
-  type Suggestion,
   suggestConditions,
-  toggled,
-  triageAnswerCount,
-  triageLocked,
-  visibleSymptoms,
 } from "@/lib/rules/symptoms";
-import { ageDays, formatAgeVi } from "@/lib/rules/time";
+import { ageDays } from "@/lib/rules/time";
 import {
   evaluateTriage,
-  hasFever,
   parseCelsius,
-  questionText,
   recentCelsius,
-  visibleQuestions,
-  type TriageResult as Result,
 } from "@/lib/rules/triage";
+import {
+  feverLocked,
+  feverUnmeasured,
+  mainLabel,
+  skipLabel,
+  skipLocked,
+  stepCount,
+  stepTiles,
+  TEMPERATURE_STEP,
+  totalCount,
+  TRIAGE_START,
+  type TriageAction,
+  triageMove,
+  triageSteps,
+  unaskedLine,
+  unaskedSteps,
+} from "@/lib/rules/triageSteps";
 import type { Baby } from "@/lib/supabase/rows";
-import { cx } from "@/lib/ui/cx";
-import { RedCallBar, ResultBar } from "./ResultBar";
-import { SymptomChips } from "./SymptomChips";
+import { RedCallBar, StepBar } from "./StepBar";
+import { StepChips } from "./StepChips";
+import { StepQuestions } from "./StepQuestions";
+import { StepTiles } from "./StepTiles";
+import { TemperatureCard } from "./TemperatureCard";
 import { TriageResult } from "./TriageResult";
 
-type Outcome = {
-  result: Result;
-  suggestions: Suggestion[];
-  firstAid: FirstAid[];
-};
-
+// Spec 2026-12-24 (lần 2) §5.5: one group of the content per step.
 export function TriageScreen({
   baby,
   back = backFor("/trieu-chung"),
@@ -59,224 +59,160 @@ export function TriageScreen({
   const logs = useRecentLogs(baby.id);
   const contacts = useEmergencyContacts(baby.family_id);
   const logged = recentCelsius(logs.data ?? [], now);
-  const [celsius, setCelsius] = useState<string | null>(null);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [symptoms, setSymptoms] = useState<Set<string>>(new Set());
-  // Spec 2026-11-19 §6: the chip groups that are open; all closed at first.
-  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // Spec 2026-11-19 §6: the result bar takes the tab bar's place until there
-  // is a result; leaving the page shows the tab bar again.
-  // Spec 2026-12-24 (lần 2) R8: a red result keeps 115 there instead.
-  const red = outcome?.result.level === "red";
-  useHideChrome(outcome === null || red);
-  // Step 1 (spec gốc §6.6): prefilled from a temperature logged in the last 6 hours, editable.
+  const [state, setState] = useState(TRIAGE_START);
+  const steps = triageSteps({ ...TRIAGE, ageDays: age });
+  // R50: prefilled from a temperature logged in the last 6 hours, editable.
   const temperature =
-    celsius ?? (logged === null ? "" : String(logged).replace(".", ","));
-  const parsedNow = parseCelsius(temperature);
-  const feverLocked = parsedNow !== "bad" && hasFever(parsedNow);
-  const questions = visibleQuestions(TRIAGE.questions, age);
-  const chips = visibleSymptoms(TRIAGE.symptoms, age);
-  const answers = triageAnswerCount({
-    chips,
-    selected: symptoms,
-    feverLocked,
-    questions,
-    checked,
-  });
-  // Spec 2026-12-24 (lần 2) R7: nothing answered, nothing to work out. A fever
-  // chip that a temperature locked on is not an answer the user gave.
-  const given = triageAnswerCount({
-    chips,
-    selected: symptoms,
-    feverLocked: false,
-    questions,
-    checked,
-  });
-  const locked = triageLocked({ answers: given, typed: celsius });
+    state.typed ?? (logged === null ? "" : String(logged).replace(".", ","));
+  const celsius = parseCelsius(temperature);
+  const shown = state.result;
+  const result = shown
+    ? evaluateTriage({
+        questions: TRIAGE.questions,
+        checked: new Set(state.checked),
+        celsius: shown.celsius,
+        ageDays: age,
+      })
+    : null;
+  // R56, R61: a bar of the page's own takes the tab bar's place on every
+  // step and under a red result; leaving the page shows the tab bar again.
+  const red = result?.level === "red";
+  useHideChrome(result === null || red);
+
+  function press(action: TriageAction) {
+    const next = triageMove(state, action, { steps, celsius });
+    setState(next);
+    // R58: a new step, the result, or the error of R81 starts at the top.
+    if (
+      next.step !== state.step ||
+      next.result !== state.result ||
+      (next.badTemperature && !state.badTemperature)
+    )
+      window.scrollTo({ top: 0 });
+  }
+
+  // R62: on the result the back button returns to the answers.
+  const edit: HeaderBack = {
+    label: "Sửa câu trả lời",
+    onClick: () => press({ type: "edit" }),
+  };
+  const step = steps[state.step];
+  const header = (
+    <PageHeader title={TRIAGE.title} small back={result ? edit : back} />
+  );
+
+  // Bottom room for the page's bar: AuthGate gives 120 px. The red bar is
+  // 70 px and pb-4 clears it. The bar of a step is 122 px with its text
+  // button, also 44 px above the bottom on a notched phone: pb-14.
+  if (result && shown) {
+    const unasked = unaskedSteps(steps, state);
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
+        {header}
+        <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
+        <TriageResult
+          result={result}
+          suggestions={suggestConditions({
+            symptoms: TRIAGE.symptoms,
+            articles: CONDITIONS.articles,
+            selected: effectiveSymptoms(state.symptoms, shown.celsius),
+            ageDays: age,
+          })}
+          firstAid={firstAidFor({
+            blocks: TRIAGE.firstAid,
+            checked: state.checked,
+            celsius: shown.celsius,
+            ageDays: age,
+            questions: TRIAGE.questions,
+          })}
+          ageDays={age}
+          contacts={contacts.data ?? []}
+          unasked={unasked.length > 0 ? unaskedLine(unasked) : null}
+          onAnswerRest={() => press({ type: "rest" })}
+          feverUnmeasured={feverUnmeasured(state, shown.celsius)}
+          onRestart={() => press({ type: "restart" })}
+        />
+        {red && <RedCallBar />}
+      </main>
+    );
+  }
+  if (!step) return null;
+
+  const count = stepCount(step, state, celsius);
+  const locked = skipLocked(steps, state);
+  const last = state.step === steps.length - 1;
   const wet = wetDiapersInWindow(logs.data ?? [], now);
   const diapersLogged = (logs.data ?? []).some(
     (log) =>
       log.type === "diaper" &&
       now.getTime() - Date.parse(log.started_at) <= 24 * 3_600_000,
   );
-
-  function toggle(code: string, on: boolean) {
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(code);
-      else next.delete(code);
-      return next;
-    });
-  }
-
-  function toggleSymptom(code: string) {
-    setSymptoms((prev) => {
-      const next = new Set(prev);
-      if (next.has(code)) next.delete(code);
-      else next.add(code);
-      return next;
-    });
-  }
-
-  function toggleGroup(code: string) {
-    setOpenGroups((prev) => toggled(prev, code));
-  }
-
-  function submit() {
-    const parsed = parseCelsius(temperature);
-    if (parsed === "bad") {
-      setError("Nhiệt độ từ 30 đến 43°C, ví dụ 38,5.");
-      // Spec 2026-11-19 §6: the error line is in the first card.
-      window.scrollTo({ top: 0 });
-      return;
-    }
-    setError(null);
-    setOutcome({
-      result: evaluateTriage({
-        questions: TRIAGE.questions,
-        checked,
-        celsius: parsed,
-        ageDays: age,
-      }),
-      suggestions: suggestConditions({
-        symptoms: TRIAGE.symptoms,
-        articles: CONDITIONS.articles,
-        selected: effectiveSymptoms(symptoms, parsed),
-        ageDays: age,
-      }),
-      firstAid: firstAidFor({
-        blocks: TRIAGE.firstAid,
-        checked,
-        celsius: parsed,
-        ageDays: age,
-        questions: TRIAGE.questions,
-      }),
-    });
-    window.scrollTo({ top: 0 });
-  }
-
-  // Bottom room for the result bar (Spec 2026-11-19 §6): AuthGate's 120 px
-  // plus pb-4 clear its 70 px (56 px buttons, 6 px padding, 1 px border), also
-  // when it sits 44 px above the bottom on a notched phone. Locked, the bar is
-  // 122 px (a second row of 44 px and its 8 px gap) and gets pb-10.
+  const chips = (
+    <StepChips
+      name={step.name}
+      chips={step.chips}
+      selected={state.symptoms}
+      feverLocked={feverLocked(celsius)}
+      onToggle={(code) => press({ type: "chip", code })}
+    />
+  );
   return (
-    <main
-      className={cx(
-        "mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2",
-        locked && !outcome ? "pb-10" : "pb-4",
-      )}
-    >
-      <PageHeader title={TRIAGE.title} back={back} />
-      <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
-      {!outcome && <Call115Button label="Gọi cấp cứu 115" />}
-      {outcome ? (
-        <TriageResult
-          result={outcome.result}
-          suggestions={outcome.suggestions}
-          firstAid={outcome.firstAid}
-          ageDays={age}
-          contacts={contacts.data ?? []}
-          onRestart={() => {
-            setOutcome(null);
-            setChecked(new Set());
-            setSymptoms(new Set());
-            setOpenGroups(new Set());
-            setCelsius(null);
-            setError(null);
-            window.scrollTo({ top: 0 });
-          }}
-        />
+    <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-14">
+      {header}
+      <StepTiles
+        tiles={stepTiles(steps, state, celsius)}
+        onOpen={(code) => press({ type: "open", code })}
+      />
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h2 className="text-[17px] leading-[22px] font-semibold text-ink">
+          {step.name}
+        </h2>
+        <span className="text-[13px] leading-[18px] whitespace-nowrap text-muted">
+          {`Nhóm ${state.step + 1} trên ${steps.length}`}
+        </span>
+      </div>
+      {step.code === TEMPERATURE_STEP ? (
+        <TemperatureCard
+          value={temperature}
+          onChange={(text) => press({ type: "temperature", text })}
+          fromDiary={logged !== null && state.typed === null}
+          error={state.badTemperature}
+          unmeasured={feverUnmeasured(state, temperature)}
+        >
+          {chips}
+        </TemperatureCard>
       ) : (
-        <>
-          <Glass as="section" className="flex flex-col gap-3 p-4">
-            <p className="text-base text-ink">
-              Tuổi của bé: <strong>{formatAgeVi(baby.dob, now)}</strong>
-            </p>
-            <label className="flex flex-col gap-1.5">
-              <span className={FIELD_LABEL}>
-                Nhiệt độ gần nhất (°C, để trống nếu chưa đo)
-              </span>
-              <input
-                inputMode="decimal"
-                className={`${FIELD_INPUT} tabular-nums`}
-                value={temperature}
-                onChange={(event) => setCelsius(event.target.value)}
-              />
-            </label>
-            {logged !== null && celsius === null && (
-              <p className="text-[13px] text-muted">
-                Lấy từ nhật ký trong 6 giờ qua.
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="text-[15px] text-danger">
-                {error}
-              </p>
-            )}
-          </Glass>
-          <div className="flex flex-col gap-1 px-1">
-            <h2 className="text-xl leading-[26px] font-bold text-ink">
-              Bé đang có gì?
-            </h2>
-            <p className="text-sm text-muted">
-              Mở nhóm rồi chạm để chọn, chọn được nhiều.
-            </p>
-          </div>
-          <SymptomChips
-            groups={TRIAGE.groups}
-            symptoms={chips}
-            selected={symptoms}
-            feverLocked={feverLocked}
-            openGroups={openGroups}
-            onToggle={toggleSymptom}
-            onToggleGroup={toggleGroup}
-          />
-          <h2 className="px-1 text-xl leading-[26px] font-bold text-ink">
-            Có dấu hiệu nào dưới đây?
-          </h2>
-          {TRIAGE.groups.map((group) => {
-            const list = questions.filter((q) => q.group === group.code);
-            if (list.length === 0) return null;
-            return (
-              <ListGroup key={group.code} title={group.name}>
-                {list.map((question) => (
-                  <li
-                    key={question.code}
-                    className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-4 py-2 last:border-b-0"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-base text-ink">
-                        {questionText(question, age)}
-                      </span>
-                      {question.code === "few_wet_diapers" && logs.data && (
-                        <span className="text-[13px] text-muted">
-                          {diapersLogged
-                            ? `Nhật ký ghi ${wet} tã ướt trong 24 giờ qua.`
-                            : "Nhật ký chưa ghi tã nào trong 24 giờ qua."}
-                        </span>
-                      )}
-                    </span>
-                    <Switch
-                      checked={checked.has(question.code)}
-                      label={questionText(question, age)}
-                      onChange={(on) => toggle(question.code, on)}
-                    />
-                  </li>
-                ))}
-              </ListGroup>
-            );
-          })}
-          <ResultBar
-            count={answers}
-            locked={locked}
-            onSubmit={submit}
-            onNone={submit}
-          />
-        </>
+        chips
       )}
-      {red && <RedCallBar />}
+      <StepQuestions
+        questions={step.questions}
+        checked={state.checked}
+        ageDays={age}
+        notes={
+          logs.data
+            ? {
+                few_wet_diapers: diapersLogged
+                  ? `Nhật ký ghi ${wet} tã ướt trong 24 giờ qua.`
+                  : "Nhật ký chưa ghi tã nào trong 24 giờ qua.",
+              }
+            : undefined
+        }
+        onToggle={(code) => press({ type: "question", code })}
+      />
+      <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
+      <StepBar
+        main={mainLabel(steps, state.step, count)}
+        skip={
+          last
+            ? null
+            : {
+                label: skipLabel(totalCount(steps, state, celsius), locked),
+                locked,
+              }
+        }
+        onMain={() => press({ type: "next" })}
+        onSkip={() => press({ type: "result" })}
+      />
     </main>
   );
 }
