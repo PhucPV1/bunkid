@@ -517,12 +517,13 @@ describe("TriageScreen: 115 by the level of the result", () => {
     return renderScreen();
   }
 
-  it("red: the pill stays under the header, a red bar at the bottom, no tab bar", () => {
+  // Spec 2026-12-24 (lần 2) R61: the pill is inside the card now.
+  it("red: the pill is in the card, a red bar at the bottom, no tab bar", () => {
     const html = resultWith("red");
     expect(html).toContain(`>${RESULT_TITLE.red}</p>`);
     // The pill, then the bar.
     expect(html.split(PILL)).toHaveLength(3);
-    expect(html.indexOf(PILL)).toBeLessThan(html.indexOf(RESULT_TITLE.red));
+    expect(html.indexOf(PILL)).toBeGreaterThan(html.indexOf(RESULT_TITLE.red));
     expect(html.lastIndexOf(PILL)).toBeGreaterThan(html.indexOf(">Làm lại<"));
     expect(html.match(/fixed inset-x-4/g)).toHaveLength(1);
     expect(state.hideChrome).toBe(true);
@@ -542,7 +543,7 @@ describe("TriageScreen: 115 by the level of the result", () => {
 });
 
 describe("TriageResult", () => {
-  it("a solid danger card without emoji, the call list and a large Làm lại", () => {
+  it("a soft danger card without emoji, the call list and a large Làm lại", () => {
     const result = {
       level: "red",
       findings: [{ text: "Bé khó thở" }],
@@ -556,7 +557,7 @@ describe("TriageResult", () => {
       />,
     );
     expect(html).toContain('role="alert"');
-    expect(html).toContain("rounded-[28px] p-4 bg-danger-solid text-on-danger");
+    expect(html).toContain("rounded-[28px] p-4 bg-danger-soft text-danger-ink");
     expect(html).not.toMatch(/🔴|🟡|🟢/);
     expect(html).toContain(">Bé khó thở</li>");
     expect(html).toContain('href="tel:115"');
