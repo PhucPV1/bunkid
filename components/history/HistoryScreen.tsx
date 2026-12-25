@@ -221,6 +221,7 @@ export function HistoryScreen({
         rows={rows}
         now={now}
         nameOf={nameOf}
+        onSaved={actions.showUndo}
         onClose={() => setSheet(null)}
       />
     </main>

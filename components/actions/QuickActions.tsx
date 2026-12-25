@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -16,7 +17,9 @@ import { StopAtSheet } from "@/components/home/StopAtSheet";
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { useToast } from "@/components/ui/Toast";
 import { toVietnameseError } from "@/lib/data/errors";
+import { cacheHasLog } from "@/lib/data/logCache";
 import {
+  logsKey,
   toRunning,
   useDeleteLog,
   useRecentLogs,
@@ -43,13 +46,11 @@ import {
 import {
   canResume,
   instantToast,
-  RESUME_BLOCKED,
-  resumeBlocked,
-  resumePatch,
   stopToast,
   stoppedOnly,
   UNDO_LABEL,
   undoFailedMessage,
+  undoStep,
   type UndoToast,
 } from "@/lib/rules/undo";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
@@ -122,6 +123,9 @@ export type QuickActionsValue = {
   // Spec 2026-12-16 R10: opens "Quên dừng?" for a running timer, which keeps
   // running until Lưu.
   openStopAt: (log: LogRow) => void;
+  // Spec 2026-12-24 (lần 2) R72: shows a toast with its "Hoàn tác", for the
+  // sheets a page opens itself ("Thêm bản ghi", "Bản ghi").
+  showUndo: (toast: UndoToast) => void;
 };
 
 const QuickActionsContext = createContext<QuickActionsValue | null>(null);
@@ -142,6 +146,7 @@ export function QuickActionsProvider({
   const stop = useStopTimer(baby.id, userId);
   const remove = useDeleteLog(baby.id, userId);
   const resume = useSaveLog(baby.id, userId);
+  const queryClient = useQueryClient();
   const toast = useToast();
   const [sheet, setSheet] = useState<{
     type: InstantType;
@@ -167,22 +172,24 @@ export function QuickActionsProvider({
   });
 
   function showUndo(item: UndoToast) {
-    const undo = item.undo;
     toast(item.message, {
       label: UNDO_LABEL,
       onAction: () => {
         const onError = (error: unknown) =>
           toast(undoFailedMessage(toVietnameseError(error)));
-        if (undo.kind === "delete") remove.mutate(undo.id, { onError });
-        else if (resumeBlocked(runningNow.current, undo.log))
-          toast(undoFailedMessage(RESUME_BLOCKED));
+        const step = undoStep(item.undo, {
+          running: runningNow.current,
+          // Spec 2026-12-24 (lần 2) R85: any list under the logs key.
+          cached: (id) =>
+            queryClient
+              .getQueriesData({ queryKey: logsKey(baby.id) })
+              .some(([, data]) => cacheHasLog(data, id)),
+        });
+        if (step.kind === "refuse") toast(undoFailedMessage(step.reason));
+        else if (step.kind === "delete") remove.mutate(step.id, { onError });
         else
           resume.mutate(
-            {
-              id: undo.log.id,
-              type: undo.log.type as LogType,
-              patch: resumePatch(undo.log),
-            },
+            { id: step.id, type: step.type as LogType, patch: step.patch },
             { onError },
           );
       },
@@ -231,6 +238,7 @@ export function QuickActionsProvider({
     closeActionSheet: () => dispatchActionSheet({ type: "close" }),
     openLate: () => setLate(true),
     openStopAt: setStopAt,
+    showUndo,
   };
 
   return (

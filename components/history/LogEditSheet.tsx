@@ -33,6 +33,7 @@ import { changeMedicineForm } from "@/lib/rules/medicineForm";
 import type { QuickValues } from "@/lib/rules/quickEntry";
 import { formatVnTime } from "@/lib/rules/time";
 import type { TimerType } from "@/lib/rules/timerMinutes";
+import { editedToast, loggedToast, type UndoToast } from "@/lib/rules/undo";
 import type { LogRow } from "@/lib/supabase/rows";
 import { categoryOf } from "@/lib/ui/categories";
 import { MinutesField } from "./MinutesField";
@@ -45,6 +46,7 @@ export function LogEditSheet({
   who,
   recentLogs,
   ageDays = null,
+  onSaved,
   onClose,
 }: {
   babyId: string;
@@ -55,6 +57,9 @@ export function LogEditSheet({
   recentLogs: LogRow[];
   // Spec 2026-11-26 §3.5: filters the symptom chips; null shows them all.
   ageDays?: number | null;
+  // Spec 2026-12-24 (lần 2) R72: the toast of what "Lưu" just wrote, with
+  // its undo. Called right before onClose.
+  onSaved?: (toast: UndoToast) => void;
   onClose: () => void;
 }) {
   const save = useSaveLog(babyId, userId);
@@ -154,10 +159,18 @@ export function LogEditSheet({
       setMessage(built.message);
       return;
     }
+    const { patch } = built;
     save.mutate(
-      { id: log?.id ?? null, type, patch: built.patch },
+      { id: log?.id ?? null, type, patch },
       {
-        onSuccess: onClose,
+        onSuccess: (id) => {
+          onSaved?.(
+            log
+              ? editedToast(log, patch, new Date())
+              : loggedToast({ id, type, patch }),
+          );
+          onClose();
+        },
         onError: (error) => setMessage(toVietnameseError(error)),
       },
     );

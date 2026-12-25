@@ -1,6 +1,7 @@
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { canModifyLog, type HistorySheet } from "@/lib/rules/history";
 import { ageDays } from "@/lib/rules/time";
+import type { UndoToast } from "@/lib/rules/undo";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { LogEditSheet } from "./LogEditSheet";
 
@@ -14,6 +15,7 @@ export function LogSheets({
   rows,
   now,
   nameOf,
+  onSaved,
   onClose,
 }: {
   sheet: HistorySheet<LogRow> | null;
@@ -23,6 +25,9 @@ export function LogSheets({
   rows: LogRow[];
   now: Date;
   nameOf: (userId: string) => string;
+  // Spec 2026-12-24 (lần 2) R72: the toast of a log written or changed in
+  // "Thêm bản ghi" or "Bản ghi".
+  onSaved?: (toast: UndoToast) => void;
   onClose: () => void;
 }) {
   if (!sheet) return null;
@@ -47,6 +52,7 @@ export function LogSheets({
       who={log ? nameOf(log.created_by) : ""}
       recentLogs={rows}
       ageDays={ageDays(baby.dob, now)}
+      onSaved={onSaved}
       onClose={onClose}
     />
   );

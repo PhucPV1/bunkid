@@ -253,6 +253,7 @@ export function HomeScreen({
         rows={rows}
         now={now}
         nameOf={nameOf}
+        onSaved={actions.showUndo}
         onClose={() => setSheet(null)}
       />
     </HomeFrame>
