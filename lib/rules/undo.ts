@@ -107,7 +107,7 @@ export function canResume(
   return member.role === "owner" || log.created_by === userId;
 }
 
-export const RESUME_BLOCKED = "đang có timer cùng loại chạy";
+export const RESUME_BLOCKED = "đang có đồng hồ cùng loại chạy";
 
 // logs_one_running_timer: one running timer per type, so a resume would be refused.
 export function resumeBlocked(

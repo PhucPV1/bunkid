@@ -41,7 +41,7 @@ const PREF_ICON: Record<PrefKey, IconName> = {
 };
 
 export const SNOOZE_HINT =
-  "Tạm tắt nhắc bú, nhắc thức, nhắc thuốc và nhắc timer trên mọi máy của bạn. Nhắc tiêm vẫn gửi.";
+  "Tạm tắt nhắc bú, nhắc thức, nhắc thuốc và nhắc đồng hồ trên mọi máy của bạn. Nhắc tiêm vẫn gửi.";
 
 // Spec 2026-11-17 §4.4: this switch never appears without its note.
 const HOLD_FEED_LABEL = "Không nhắc bú khi bé đang ngủ";
@@ -220,7 +220,7 @@ export function QuietHoursSheet({
         <div className="glass flex flex-col gap-2 rounded-[16px] p-3 text-[13px] leading-[18px] text-muted">
           <p>
             <strong className="text-ink">Không gửi:</strong> nhắc bú, nhắc thức,
-            nhắc thuốc hằng ngày, nhắc timer.
+            nhắc thuốc hằng ngày, nhắc đồng hồ.
           </p>
           <p>
             <strong className="text-ink">Vẫn gửi:</strong> nhắc tiêm và nhắc sau

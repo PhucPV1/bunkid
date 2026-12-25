@@ -1,5 +1,8 @@
 export type PushSupport = "ok" | "needs-install" | "unsupported";
 
+// Spec 2026-12-24 (lần 2) R45: shown when the service worker is not ready.
+export const NOT_READY_TEXT = "App chưa sẵn sàng nhận thông báo. Mở lại app.";
+
 export type PushEnvironment = {
   standalone: boolean;
   isIOS: boolean;

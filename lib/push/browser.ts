@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase/client";
 import {
+  NOT_READY_TEXT,
   pushSupport,
   subscriptionBody,
   urlBase64ToUint8Array,
@@ -55,10 +56,7 @@ function registration(): Promise<ServiceWorkerRegistration> {
   return Promise.race([
     navigator.serviceWorker.ready,
     new Promise<never>((_, reject) =>
-      setTimeout(
-        () => reject(new Error("Service worker chưa sẵn sàng. Mở lại app.")),
-        5000,
-      ),
+      setTimeout(() => reject(new Error(NOT_READY_TEXT)), 5000),
     ),
   ]);
 }

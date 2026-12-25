@@ -22,7 +22,7 @@ export const PREF_OPTIONS: {
   { key: "vaccine", label: "Nhắc lịch tiêm", note: null },
   // Spec 2026-11-17 §4.4.
   { key: "medicine", label: "Nhắc thuốc", note: null },
-  { key: "timer_alert", label: "Nhắc timer chạy quá lâu", note: null },
+  { key: "timer_alert", label: "Nhắc đồng hồ chạy quá lâu", note: null },
   // Spec 2026-11-25 §8.1.
   { key: "growth_alert", label: "Cảnh báo tăng trưởng", note: null },
   { key: "growth_measure", label: "Nhắc đo định kỳ", note: null },

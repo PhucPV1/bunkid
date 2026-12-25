@@ -8,12 +8,13 @@ import { PageHeader } from "@/components/ui/PageHeader";
 
 export type Guide = { href: string; label: string };
 
+// Spec 2026-12-24 (lần 2) R43: each page under the name it has in the app.
 export const GUIDES: Guide[] = [
-  { href: "/khan-cap", label: "Thông tin khẩn cấp" },
+  { href: "/khan-cap", label: "Khẩn cấp" },
   { href: "/tiem-chung", label: "Tiêm chủng" },
-  { href: "/trieu-chung", label: "Triệu chứng" },
+  { href: "/trieu-chung", label: "Kiểm tra triệu chứng" },
   { href: "/bong-be", label: "Bồng bế" },
-  { href: "/phat-trien", label: "Phát triển" },
+  { href: "/phat-trien", label: "Mốc phát triển" },
 ];
 
 export function OfflineView({
@@ -25,7 +26,7 @@ export function OfflineView({
 }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[18px] px-4 pt-2 pb-4">
-      <PageHeader title="Bạn đang offline" />
+      <PageHeader title="Bạn đang mất mạng" />
       <Glass className="flex flex-col gap-4 p-4">
         <p className="text-base text-ink">
           Kết nối mạng rồi bấm Thử lại. Những trang đã mở trước đó vẫn xem được.
@@ -35,7 +36,7 @@ export function OfflineView({
         </Button>
       </Glass>
       {cached.length > 0 && (
-        <ListGroup title="Xem được khi offline">
+        <ListGroup title="Xem được khi mất mạng">
           {cached.map((guide) => (
             <li
               key={guide.href}

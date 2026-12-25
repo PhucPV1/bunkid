@@ -460,7 +460,7 @@ function timerReminders(baby: BabyDispatchState, now: Date): DueNotification[] {
           kind: "timer",
           refKey: `timer:${timer.id}`,
           // "quá": still true when quiet hours or snooze delayed it.
-          title: `Timer ${timerName(timer)} đã chạy quá ${limitText(TIMER_LIMIT_MIN[timer.type])}`,
+          title: `Đồng hồ ${timerName(timer)} đã chạy quá ${limitText(TIMER_LIMIT_MIN[timer.type])}`,
           body: "Nếu đã xong, mở Kim Bun để dừng.",
           url: "/",
           tag: `timer:${timer.id}`,

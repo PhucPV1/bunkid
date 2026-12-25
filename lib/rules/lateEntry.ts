@@ -343,11 +343,11 @@ export function lateSummary(input: {
   if (state.mode === "going" && blocked)
     return breast
       ? {
-          title: "Đang có timer bú chạy",
+          title: "Đang có đồng hồ bú chạy",
           sub: "Bấm Dừng ở Hôm nay khi bé bú xong",
         }
       : {
-          title: "Đang có timer ngủ chạy",
+          title: "Đang có đồng hồ ngủ chạy",
           sub: "Bấm Dừng ở Hôm nay khi bé dậy",
         };
   if (breast && state.side === null)
