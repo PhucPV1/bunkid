@@ -170,7 +170,7 @@ export function TriageScreen({
     >
       <PageHeader title={TRIAGE.title} back={back} />
       <p className="px-1 text-[13px] text-muted">{TRIAGE.disclaimer}</p>
-      {(!outcome || red) && <Call115Button label="Gọi cấp cứu 115" />}
+      {!outcome && <Call115Button label="Gọi cấp cứu 115" />}
       {outcome ? (
         <TriageResult
           result={outcome.result}

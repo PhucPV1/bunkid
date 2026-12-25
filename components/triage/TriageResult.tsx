@@ -1,4 +1,4 @@
-import { CallList } from "@/components/emergency/CallList";
+import { Call115Button, CallList } from "@/components/emergency/CallList";
 import { Button } from "@/components/ui/Button";
 import { Glass } from "@/components/ui/Glass";
 import { type FirstAid, TRIAGE } from "@/lib/content/triage";
@@ -8,11 +8,14 @@ import {
   RESULT_TITLE,
   type TriageResult as Result,
 } from "@/lib/rules/triage";
+import { FEVER_UNMEASURED } from "@/lib/rules/triageSteps";
 import type { EmergencyContactRow } from "@/lib/supabase/rows";
 import { ConditionTabs } from "./ConditionTabs";
 
+// Spec 2026-12-24 (lần 2) R61: the red card is soft, so the red 115 button
+// inside it stands out.
 const CARD = {
-  red: "bg-danger-solid text-on-danger",
+  red: "bg-danger-soft text-danger-ink",
   yellow: "bg-warn-soft text-warn-ink",
   green: "bg-good-soft text-good-ink",
 } as const;
@@ -26,6 +29,9 @@ export function TriageResult({
   onRestart,
   suggestions = [],
   firstAid = [],
+  unasked = null,
+  onAnswerRest,
+  feverUnmeasured = false,
 }: {
   result: Result;
   ageDays: number;
@@ -33,6 +39,12 @@ export function TriageResult({
   onRestart: () => void;
   suggestions?: Suggestion[];
   firstAid?: FirstAid[];
+  // Spec 2026-12-24 (lần 2) R60: the line "Chưa hỏi: …" when the result was
+  // asked for before every group was answered, and the way back to them.
+  unasked?: string | null;
+  onAnswerRest?: () => void;
+  // R52: the fever chip was on with no reading.
+  feverUnmeasured?: boolean;
 }) {
   return (
     <section className="flex flex-col gap-[18px]">
@@ -43,12 +55,34 @@ export function TriageResult({
         <p className="text-xl leading-[26px] font-bold">
           {RESULT_TITLE[result.level]}
         </p>
+        {unasked && (
+          <div className="flex flex-col items-start gap-2 pb-1">
+            <p className="text-[15px] leading-5">{unasked}</p>
+            <button
+              type="button"
+              onClick={onAnswerRest}
+              className="min-h-11 rounded-full border border-current px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97]"
+            >
+              Trả lời nốt
+            </button>
+          </div>
+        )}
         {result.findings.length > 0 && (
           <ul className="list-disc pl-5 text-base">
             {result.findings.map((finding) => (
               <li key={finding.text}>{finding.text}</li>
             ))}
           </ul>
+        )}
+        {feverUnmeasured && (
+          <p className="text-[15px] leading-5 font-semibold">
+            {FEVER_UNMEASURED}
+          </p>
+        )}
+        {result.level === "red" && (
+          <div className="flex flex-col pt-1">
+            <Call115Button label="Gọi cấp cứu 115" />
+          </div>
         )}
       </div>
       {result.level === "red" && (
