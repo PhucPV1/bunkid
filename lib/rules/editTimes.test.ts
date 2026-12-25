@@ -3,6 +3,9 @@ import {
   editLength,
   editLengthText,
   editTimes,
+  LENGTH_UNSET,
+  lengthAsk,
+  lengthUnset,
   openTimes,
   sameTimes,
   stepMinutes,
@@ -162,5 +165,99 @@ describe("stepMinutes", () => {
     expect(stepMinutes({ kind: "running", ran: 1 }, -1)).toBeNull();
     expect(stepMinutes({ kind: "unknown" }, -1)).toBeNull();
     expect(stepMinutes({ kind: "unknown" }, 1)).toBeNull();
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R69, R70 (T17): Ghi bù, a log written after the fact.
+describe("a new log", () => {
+  // Opened at 15:00:20: both fields read 15:00.
+  const NEW = openTimes(null, NOW);
+  const pick = (n: number, at: Date = NOW): EditEvent => ({
+    kind: "minutes",
+    minutes: n,
+    endBy: at,
+  });
+  const fields = (times: EditTimes) => [
+    times.startText.slice(11),
+    times.endText.slice(11),
+  ];
+
+  it("R69: has no length while its two times are the same", () => {
+    expect(lengthUnset(NEW)).toBe(true);
+    expect(LENGTH_UNSET).toBe("Chưa chọn");
+    // The length itself is still 0 minutes, so + can step up from it.
+    expect(editLength(NEW, false, NOW)).toEqual({
+      kind: "minutes",
+      minutes: 0,
+    });
+    expect(lengthUnset(run(NEW, pick(15)))).toBe(false);
+    expect(lengthUnset(run(NEW, start("14:40")))).toBe(false);
+    // Typed back onto the start: unset again.
+    expect(lengthUnset(run(NEW, pick(15), end("14:45")))).toBe(true);
+    // Not a length either, but not "the same time".
+    expect(lengthUnset(run(NEW, end("")))).toBe(false);
+    expect(lengthUnset(run(NEW, end("14:00")))).toBe(false);
+    expect(lengthUnset(run(NEW, start("")))).toBe(false);
+  });
+
+  it("R69: Lưu asks for the length, in the words of the type", () => {
+    expect(lengthAsk("breast", NEW)).toBe("Chọn bé bú bao lâu trước khi lưu");
+    expect(lengthAsk("sleep", NEW)).toBe("Chọn bé ngủ bao lâu trước khi lưu");
+    expect(lengthAsk("breast", run(NEW, pick(15)))).toBeNull();
+    expect(lengthAsk("sleep", run(NEW, start("14:40")))).toBeNull();
+    // Ghi bù offers no other timed type, and an instant log has no length.
+    for (const type of ["pump", "tummy", "diaper", "bottle"])
+      expect(lengthAsk(type, NEW), type).toBeNull();
+  });
+
+  it("R70: a length that would end after this minute ends at it, and the start moves back", () => {
+    const times = run(NEW, pick(15));
+    expect(fields(times)).toEqual(["14:45", "15:00"]);
+    expect(times.start).toEqual(vn(day("14:45:00")));
+    expect(times.end).toEqual(vn(day("15:00:00")));
+    expect(times.chosen).toBe(15);
+    expect(text(times)).toBe("15 phút");
+  });
+
+  it("R70: every later length is counted back from the minute of that press", () => {
+    const later = vn(day("15:03:59"));
+    expect(fields(run(NEW, pick(15), pick(20, later)))).toEqual([
+      "14:43",
+      "15:03",
+    ]);
+    // + from 15 minutes, still at 15:00.
+    expect(fields(run(NEW, pick(15), pick(16)))).toEqual(["14:44", "15:00"]);
+  });
+
+  it("R70: a length that ends by this minute counts from the start, as before", () => {
+    // Exactly this minute is not after it.
+    expect(fields(run(NEW, start("14:45"), pick(15)))).toEqual([
+      "14:45",
+      "15:00",
+    ]);
+    expect(fields(run(NEW, start("14:00"), pick(15)))).toEqual([
+      "14:00",
+      "14:15",
+    ]);
+    // − from 15 minutes: the start stands, the end comes back.
+    expect(fields(run(NEW, pick(15), pick(14)))).toEqual(["14:45", "14:59"]);
+    // One minute too long: counted back.
+    expect(fields(run(NEW, start("14:46"), pick(15)))).toEqual([
+      "14:45",
+      "15:00",
+    ]);
+  });
+
+  it("R70: the start field must hold a time, as before", () => {
+    const empty = run(NEW, start(""));
+    expect(run(empty, pick(15))).toBe(empty);
+  });
+
+  it("R70: a saved log is not counted back: its length runs from its start", () => {
+    const saved = openTimes(log("14:50", "14:50"), NOW);
+    expect(fields(run(saved, minutes(15)))).toEqual(["14:50", "15:05"]);
+    // A saved log of 0 minutes is not asked about either: the sheet asks
+    // only a new one.
+    expect(text(saved)).toBe("dưới 1 phút");
   });
 });
