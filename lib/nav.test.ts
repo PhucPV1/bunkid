@@ -114,7 +114,7 @@ describe("Lớn lên and Tiện ích items", () => {
     i.detail,
   ];
 
-  it("Lớn lên: the emergency card, the growth card and four sick-day rows", () => {
+  it("the emergency card and the growth card; the sick-day rows are gone", () => {
     expect(nav.HEALTH_EMERGENCY).toEqual({
       label: "Khẩn cấp",
       href: "/khan-cap",
@@ -130,43 +130,9 @@ describe("Lớn lên and Tiện ích items", () => {
     // The two cards and the stats row they replace are gone.
     expect(Object.keys(nav)).not.toContain("HEALTH_CARDS");
     expect(Object.keys(nav)).not.toContain("HEALTH_STATS");
-    // No sick-day row has an art icon (spec 2026-12-24 Non-Goals: list rows).
-    expect(nav.HEALTH_SICK.map((item) => item.art)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    expect(nav.HEALTH_SICK.map(brief)).toEqual([
-      [
-        "Đợt ốm",
-        "/dot-om",
-        "calendar",
-        "cat-temp",
-        "Gom sốt, thuốc, triệu chứng theo từng đợt",
-      ],
-      [
-        "Triệu chứng",
-        "/trieu-chung",
-        "thermo",
-        "cat-med",
-        "Hỏi từng bước, biết khi nào đi khám",
-      ],
-      [
-        "Bệnh thường gặp",
-        "/benh-thuong-gap",
-        "book",
-        "cat-feed",
-        "10 bài theo NHS",
-      ],
-      [
-        "Báo cáo cho bác sĩ",
-        "/bao-cao",
-        "doc",
-        "cat-temp",
-        "In A4 tóm tắt 14 ngày gần nhất",
-      ],
-    ]);
+    // Spec 2026-12-24 (lần 2) R36: the list of sick-day rows is deleted, and
+    // its three stale lines with it.
+    expect(Object.keys(nav)).not.toContain("HEALTH_SICK");
   });
 
   // Spec 2026-12-24 R43–R47.

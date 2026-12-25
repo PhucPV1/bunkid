@@ -2,12 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { artMark } from "@/components/ui/testTree";
 import { MILESTONES as MILESTONE_CONTENT } from "@/lib/content/milestones";
-import {
-  HEALTH_EMERGENCY,
-  HEALTH_GROWTH,
-  HEALTH_SICK,
-  HEALTH_TILES,
-} from "@/lib/nav";
+import { HEALTH_GROWTH, HEALTH_TILES } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { addDays, vnDayRange } from "@/lib/rules/days";
 import type { LogLike } from "@/lib/rules/describeLog";
@@ -233,7 +228,7 @@ describe("HealthScreen", () => {
     expect(page).not.toContain(ICON_PATHS.chevronLeft);
   });
 
-  it("has no Theo dõi title: the growth card, the four tiles, then Khi bé ốm with its four rows", () => {
+  it("has no Theo dõi title: the growth card, then the four tiles", () => {
     const page = render();
     expect(page).not.toContain("Theo dõi");
     const order = [
@@ -242,12 +237,6 @@ describe("HealthScreen", () => {
       "Mốc phát triển",
       "Sổ kỷ niệm",
       "Thống kê",
-      "Khi bé ốm",
-      "Khẩn cấp",
-      "Đợt ốm",
-      "Triệu chứng",
-      "Bệnh thường gặp",
-      "Báo cáo cho bác sĩ",
     ].map((t) => page.indexOf(`>${t}<`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -260,7 +249,7 @@ describe("HealthScreen", () => {
     expect(page.match(/min-h-\[140px\]/g)).toHaveLength(4);
   });
 
-  it("links every item, with art icons on the card and the tiles and line icons on the rows; none of the Tiện ích pages", () => {
+  it("links the card and the tiles, each with its art icon", () => {
     const page = render();
     for (const item of [HEALTH_GROWTH, ...HEALTH_TILES]) {
       expect(page).toContain(`href="${item.href}"`);
@@ -269,12 +258,30 @@ describe("HealthScreen", () => {
     expect(
       page.match(/viewBox="0 0 64 64" width="44" height="44"/g),
     ).toHaveLength(5);
-    for (const item of HEALTH_SICK) {
-      expect(page).toContain(`href="${item.href}"`);
-      expect(page).toContain(`d="${ICON_PATHS[item.icon]}"`);
-    }
-    for (const href of ["/tien-ich", "/on-trang", "/nhac", "/bong-be"])
-      expect(page).not.toContain(`href="${href}"`);
+  });
+
+  // Spec 2026-12-24 (lần 2) R36: "Khi bé ốm" moved to the Chăm sóc tab, the
+  // red emergency card with it. The page ends with the grid of tiles.
+  it("has no Khi bé ốm section and links none of the Chăm sóc pages", () => {
+    const page = render();
+    expect(page).not.toContain("Khi bé ốm");
+    expect(page).not.toContain("<h2");
+    for (const href of [
+      "/tien-ich",
+      "/khan-cap",
+      "/trieu-chung",
+      "/dot-om",
+      "/benh-thuong-gap",
+      "/bao-cao",
+      "/on-trang",
+      "/nhac",
+      "/bong-be",
+    ])
+      expect(page, href).not.toContain(`href="${href}"`);
+    expect(page).not.toContain("bg-danger-solid");
+    for (const name of ["phone", "calendar", "thermo", "book", "doc"] as const)
+      expect(page, name).not.toContain(`d="${ICON_PATHS[name]}"`);
+    expect(page.endsWith("</a></div></div></main>")).toBe(true);
   });
 
   it("has neither the two old cards nor the Thống kê row", () => {
@@ -286,15 +293,6 @@ describe("HealthScreen", () => {
     for (const name of ["ruler", "syringe", "star", "chart"] as const)
       expect(page, name).not.toContain(`d="${ICON_PATHS[name]}"`);
     expect(page.match(/href="\/thong-ke"/g)).toHaveLength(1);
-  });
-
-  it("keeps the red emergency card", () => {
-    const page = render();
-    expect(link(page, HEALTH_EMERGENCY.href)).toContain(
-      HEALTH_EMERGENCY.detail,
-    );
-    expect(page).toContain("bg-danger-solid text-on-danger");
-    expect(page).toContain(`d="${ICON_PATHS.phone}"`);
   });
 
   it("reads the growth, the vaccine doses, the milestone marks and the photos of this baby", () => {
