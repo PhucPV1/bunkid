@@ -11,6 +11,7 @@ import {
   NEXT_SIDE_LABEL,
   QUICK_ACTIONS,
   sheetGroups,
+  tileLabel,
   type QuickAction,
   type QuickActionGroup,
 } from "@/lib/rules/quickActions";
@@ -40,7 +41,8 @@ export function QuickActionGrid({
   // Spec 2026-12-13 R34: opens "Ghi sau"; the button sits beside "Bấm giờ".
   onLate?: () => void;
 }) {
-  // Like TimerButtons: "Dừng …" is only read out, the label keeps the name.
+  // Like TimerButtons: a running timer's label is "Dừng" (spec 2026-12-24
+  // lần 2, R71); "Dừng …" with its name is read out.
   const roundButton = (action: QuickAction) => {
     const on = isActionRunning(action, running);
     const category = CATEGORIES[action.category];
@@ -78,7 +80,7 @@ export function QuickActionGrid({
             "whitespace-nowrap text-ink",
           )}
         >
-          {action.label}
+          {tileLabel(action, running)}
         </span>
       </button>
     );

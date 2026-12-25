@@ -217,6 +217,15 @@ export function actionLabel(
     : action.label;
 }
 
+// Spec 2026-12-24 (lần 2) R71: what a timer button shows under its tile.
+// While its timer runs that is the one word "Dừng": "Dừng nằm sấp" does not
+// fit under a 58 px tile. `actionLabel` is what is read out.
+export const STOP_LABEL = "Dừng";
+
+export function tileLabel(action: QuickAction, running: RunningLog[]): string {
+  return isActionRunning(action, running) ? STOP_LABEL : action.label;
+}
+
 // Only whoever may edit the log is asked for ml (RLS: the owner or the log's creator).
 export function shouldAskPumpAmounts(
   log: { type: string; created_by: string },

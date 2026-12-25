@@ -6,6 +6,7 @@ import {
   isSuggestedSide,
   NEXT_SIDE_LABEL,
   QUICK_ACTIONS,
+  tileLabel,
   type QuickAction,
 } from "@/lib/rules/quickActions";
 import type { BreastSide, RunningLog, TimerButton } from "@/lib/rules/timer";
@@ -84,8 +85,14 @@ export function TimerButtons({
                   </HintBadge>
                 )}
               </span>
-              <span className="text-xs leading-4 font-medium text-ink">
-                {action.label}
+              <span
+                className={cx(
+                  "text-xs leading-4",
+                  on ? "font-bold" : "font-medium",
+                  "text-ink",
+                )}
+              >
+                {tileLabel(action, running)}
               </span>
             </button>
           );
