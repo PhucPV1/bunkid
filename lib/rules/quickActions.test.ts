@@ -10,6 +10,7 @@ import {
   QUICK_ACTIONS,
   sheetGroups,
   shouldAskPumpAmounts,
+  tileLabel,
   type QuickActionGroup,
 } from "./quickActions";
 import type { RunningLog } from "./timer";
@@ -187,6 +188,20 @@ describe("running state", () => {
     expect(
       actionLabel(byKey("tummy"), [{ id: "t", type: "tummy", details: {} }]),
     ).toBe("Dừng nằm sấp");
+  });
+
+  // Spec 2026-12-24 (lần 2) R71: "Dừng nằm sấp" does not fit under a 58 px
+  // tile, so the tile says the one word and the name is read out.
+  it("under its tile a running timer shows Dừng, the others their name", () => {
+    expect(tileLabel(byKey("breast-left"), [leftFeed])).toBe("Dừng");
+    expect(tileLabel(byKey("breast-right"), [leftFeed])).toBe("Bú phải");
+    expect(tileLabel(byKey("sleep"), [leftFeed])).toBe("Ngủ");
+    expect(
+      tileLabel(byKey("tummy"), [{ id: "t", type: "tummy", details: {} }]),
+    ).toBe("Dừng");
+    expect(tileLabel(byKey("diaper"), [leftFeed])).toBe("Thay tã");
+    for (const action of QUICK_ACTIONS)
+      expect(tileLabel(action, []), action.key).toBe(action.label);
   });
 });
 

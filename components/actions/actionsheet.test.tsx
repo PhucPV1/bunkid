@@ -114,21 +114,24 @@ describe("QuickActionGrid", () => {
     expect(html).not.toContain("bấm giờ");
   });
 
-  it("a running timer rings its circle and bolds its label; Dừng … is only read out", () => {
+  // Spec 2026-12-24 (lần 2) R71 (T18): the label is "Dừng"; the name of
+  // the timer is read out.
+  it("a running timer rings its circle and reads Dừng in bold; Dừng … is read out", () => {
     const running = renderToStaticMarkup(
       <QuickActionGrid running={[leftFeed]} onPick={() => {}} />,
     );
     expect(running.match(/aria-label="Dừng /g)).toHaveLength(1);
     expect(running).toContain('aria-label="Dừng bú trái"');
     expect(running).toContain('aria-label="Bú phải"');
-    expect(running).not.toContain(">Dừng");
     expect(running).toContain(
       "rounded-full bg-cat-feed/15 text-cat-feed ring-[3px] ring-cat-feed/45",
     );
     expect(running.match(/ring-\[3px\]/g)).toHaveLength(1);
     expect(running).toContain(
-      '<span class="text-xs leading-4 font-bold whitespace-nowrap text-ink">Bú trái</span>',
+      '<span class="text-xs leading-4 font-bold whitespace-nowrap text-ink">Dừng</span>',
     );
+    expect(running).not.toContain(">Bú trái<");
+    expect(running.match(/>Dừng</g)).toHaveLength(1);
     expect(running.match(/font-bold whitespace-nowrap text-ink/g)).toHaveLength(
       1,
     );

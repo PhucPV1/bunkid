@@ -59,6 +59,28 @@ describe("TimerButtons", () => {
     expect(html).toContain('aria-label="Bú phải"');
   });
 
+  // Spec 2026-12-24 (lần 2) R71 (T18).
+  it("writes Dừng in bold under the running timer; the name is still read out", () => {
+    const html = renderToStaticMarkup(
+      <TimerButtons running={[leftFeed]} busy={false} onTimer={() => {}} />,
+    );
+    const labels = [
+      ...html.matchAll(
+        /<span class="text-xs leading-4 (font-[a-z]+) text-ink">([^<]+)</g,
+      ),
+    ].map((m) => [m[2], m[1]]);
+    expect(labels).toEqual([
+      ["Dừng", "font-bold"],
+      ["Bú phải", "font-medium"],
+      ["Ngủ", "font-medium"],
+      ["Hút sữa", "font-medium"],
+      ["Nằm sấp", "font-medium"],
+    ]);
+    expect(html).not.toContain(">Bú trái<");
+    expect(html).toContain('aria-label="Dừng bú trái"');
+    expect(html.match(/<button/g)).toHaveLength(5);
+  });
+
   it("presses the timer's button, and is disabled while busy", () => {
     const onTimer = vi.fn();
     const buttons = findElements(
