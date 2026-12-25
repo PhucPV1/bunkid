@@ -176,6 +176,66 @@ export function applyToCache(
   return data;
 }
 
+// The pages of an infinite query's data, or null for anything else.
+function pagesOf(data: unknown): LogRow[][] | null {
+  return typeof data === "object" &&
+    data !== null &&
+    "pages" in data &&
+    Array.isArray(data.pages)
+    ? (data.pages as LogRow[][])
+    : null;
+}
+
+// Spec 2026-12-24 (lần 2) R76: where a log row sits in what React Query holds
+// under logsKey, with the row itself. Kept while the row's delete is held, so
+// that "Hoàn tác" can put the row back as it was, without asking the server.
+// `page` is null in a plain list.
+export type LogPlace = {
+  key: readonly unknown[];
+  page: number | null;
+  row: LogRow;
+};
+
+export function logPlaces(
+  queries: readonly (readonly [readonly unknown[], unknown])[],
+  id: string,
+): LogPlace[] {
+  const places: LogPlace[] = [];
+  const look = (
+    key: readonly unknown[],
+    rows: LogRow[],
+    page: number | null,
+  ) => {
+    const row = rows.find((r) => r.id === id);
+    if (row) places.push({ key, page, row });
+  };
+  for (const [key, data] of queries) {
+    if (Array.isArray(data)) look(key, data as LogRow[], null);
+    else pagesOf(data)?.forEach((rows, page) => look(key, rows, page));
+  }
+  return places;
+}
+
+// R76: puts the row back where logPlaces found it, in started_at order. Data
+// that already holds the row, or no longer has that place (another shape,
+// fewer pages), is returned as it is.
+export function putLogBack(
+  data: unknown,
+  place: Pick<LogPlace, "page" | "row">,
+): unknown {
+  const { page, row } = place;
+  const back = (rows: LogRow[]) =>
+    rows.some((r) => r.id === row.id) ? rows : [...rows, row].sort(byNewest);
+  if (Array.isArray(data)) return page === null ? back(data as LogRow[]) : data;
+  const pages = pagesOf(data);
+  if (!pages || page === null || page >= pages.length) return data;
+  if (pages[page].some((r) => r.id === row.id)) return data;
+  return {
+    ...(data as object),
+    pages: pages.map((rows, index) => (index === page ? back(rows) : rows)),
+  };
+}
+
 // Re-applies changes still waiting in the outbox on top of fresh server rows,
 // so a refetch never hides them. Inserts are kept only when `inRange` accepts them.
 export function overlayPending(
