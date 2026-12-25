@@ -163,8 +163,9 @@ describe("LogEditSheet", () => {
     } as LogRow;
     expect(render({ log: breast })).toContain("Bú bao lâu?");
     expect(render({ log: breast, canModify: false })).not.toContain("bao lâu?");
-    // Ghi bù opens at this minute, 0 minutes long.
-    expect(render({})).toContain(">dưới 1 phút</span>");
+    // Ghi bù opens at this minute, with no length yet (spec 2026-12-24 lần
+    // 2, R69).
+    expect(render({})).toContain(">Chưa chọn</span>");
   });
 
   it("own log: description, switches for the diaper, Lưu and Xóa bản ghi", () => {
