@@ -42,11 +42,11 @@ describe("TabBarView", () => {
     );
     expect(html).toContain("print:hidden");
     expect(html.match(/<a /g)).toHaveLength(4);
-    for (const name of ["home", "list", "sprout", "grid"] as const)
+    for (const name of ["home", "list", "sprout", "hands"] as const)
       expect(html).toContain(`d="${ICON_PATHS[name]}"`);
     expect(html).toContain(">Hôm nay</a>");
     expect(html).toContain(">Lớn lên</a>");
-    expect(html).toContain(">Tiện ích</a>");
+    expect(html).toContain(">Chăm sóc</a>");
     expect(html).not.toContain("Sức khỏe");
     expect(html).not.toContain(`d="${ICON_PATHS.pulse}"`);
     expect(html).not.toContain("Khám phá");
@@ -182,7 +182,7 @@ describe("TabBarView timer tile", () => {
     expect(history).toContain("bg-accent-tint text-accent-text");
     expect(history).toContain(">Nhật ký</a>");
     expect(html).toContain(">Lớn lên</a>");
-    expect(html).toContain(">Tiện ích</a>");
+    expect(html).toContain(">Chăm sóc</a>");
     // Nothing stops the timer from here: the only button is "+".
     expect(html).not.toContain("Dừng");
     expect(html.match(/<button/g)).toHaveLength(1);
@@ -310,6 +310,33 @@ describe("TabBarView timer tile", () => {
     ]);
     expect(anchors[0]).toContain("bg-cat-feed/15");
     expect(anchors.join("")).not.toContain("bg-accent-tint");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R34: "Chăm sóc" is 10 px wider than "Tiện ích" was.
+// Beside the timer tile on a 375 px phone a tab is narrower than that name; a
+// name that may wrap then takes two lines, and one that may not keeps its tab
+// as wide as itself.
+describe("TabBarView tab names", () => {
+  const open = (anchor: string) => anchor.slice(0, anchor.indexOf(">"));
+
+  it("never wrap, with or without the timer tile", () => {
+    const plain = anchorsOf(
+      renderToStaticMarkup(<TabBarView current="tools" />),
+    );
+    expect(plain).toHaveLength(4);
+    for (const tab of plain) expect(open(tab)).toContain("whitespace-nowrap");
+    const [tile, ...rest] = anchorsOf(
+      renderToStaticMarkup(
+        <TabBarView current="tools" timer={{ log: row({}), more: 0 }} />,
+      ),
+    );
+    expect(rest).toHaveLength(3);
+    for (const tab of rest) expect(open(tab)).toContain("whitespace-nowrap");
+    expect(rest[2]).toContain(">Chăm sóc</a>");
+    // The tile's own two lines were already kept on one line each.
+    expect(open(tile)).not.toContain("whitespace-nowrap");
+    expect(tile.match(/whitespace-nowrap/g)).toHaveLength(2);
   });
 });
 

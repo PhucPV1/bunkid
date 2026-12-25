@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { CONDITIONS } from "@/lib/content/conditions";
 import * as nav from "./nav";
 import { activeTab, showsTabTimer, TABS } from "./nav";
 
-const HEALTH_PAGES = [
-  nav.HEALTH_EMERGENCY,
-  nav.HEALTH_GROWTH,
-  ...nav.HEALTH_TILES,
-  ...nav.HEALTH_SICK,
-];
+const HEALTH_PAGES = [nav.HEALTH_GROWTH, ...nav.HEALTH_TILES];
 
 // Spec 2026-11-25 §3.1.
 describe("nav", () => {
@@ -17,7 +13,8 @@ describe("nav", () => {
       { key: "history", href: "/nhat-ky", label: "Nhật ký", icon: "list" },
       // Spec 2026-12-24 R31: a new name and icon, the same key and address.
       { key: "health", href: "/suc-khoe", label: "Lớn lên", icon: "sprout" },
-      { key: "tools", href: "/tien-ich", label: "Tiện ích", icon: "grid" },
+      // Spec 2026-12-24 (lần 2) R34: again a new name and icon only.
+      { key: "tools", href: "/tien-ich", label: "Chăm sóc", icon: "hands" },
     ]);
   });
 
@@ -34,23 +31,15 @@ describe("nav", () => {
       "/kham-pha",
       "/cam-nang",
       "/tang-truong/chieu-cao",
-      // Spec 2026-11-26 §6.1: the list of illness episodes and one episode.
-      "/dot-om",
-      "/dot-om/chi-tiet",
       ...HEALTH_PAGES.map((item) => item.href),
     ])
       expect(activeTab(path), path).toBe("health");
     expect(HEALTH_PAGES.map((item) => item.href)).toEqual([
-      "/khan-cap",
       "/tang-truong",
       "/tiem-chung",
       "/phat-trien",
       "/anh",
       "/thong-ke",
-      "/dot-om",
-      "/trieu-chung",
-      "/benh-thuong-gap",
-      "/bao-cao",
     ]);
   });
 
@@ -61,10 +50,23 @@ describe("nav", () => {
     expect(activeTab("/anh-cu")).toBeNull();
   });
 
-  it("Tiện ích lights up on its page and its three sub-pages", () => {
-    for (const path of ["/tien-ich", ...nav.TOOLS.map((item) => item.href)])
+  // Spec 2026-12-24 (lần 2) R37: the five sick-day pages moved here from
+  // Lớn lên; the three soothing pages were here before.
+  it("Chăm sóc lights up on its page, the sick-day pages and the soothing pages", () => {
+    // What the Chăm sóc page links to (R35).
+    const pages = [
+      nav.HEALTH_EMERGENCY,
+      ...nav.CARE_SICK,
+      ...nav.CARE_SOOTHE,
+    ].map((item) => item.href);
+    for (const path of ["/tien-ich", "/dot-om/chi-tiet", ...pages])
       expect(activeTab(path), path).toBe("tools");
-    expect(nav.TOOLS.map((item) => item.href)).toEqual([
+    expect(pages).toEqual([
+      "/khan-cap",
+      "/trieu-chung",
+      "/dot-om",
+      "/benh-thuong-gap",
+      "/bao-cao",
       "/on-trang",
       "/nhac",
       "/bong-be",
@@ -75,6 +77,7 @@ describe("nav", () => {
     expect(activeTab("/nhat-ky-cu")).toBeNull();
     expect(activeTab("/suc-khoe-cu")).toBeNull();
     expect(activeTab("/dot-om-cu")).toBeNull();
+    expect(activeTab("/khan-cap-cu")).toBeNull();
     expect(activeTab("/dang-nhap")).toBeNull();
     expect(activeTab("/cai-app")).toBeNull();
   });
@@ -218,6 +221,68 @@ describe("Lớn lên and Tiện ích items", () => {
       "noise",
       "music",
       "holding",
+    ]);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R35.
+describe("Chăm sóc tiles", () => {
+  it("Khi bé ốm: four tiles in order, two with an art icon and two with a line icon", () => {
+    expect(nav.CARE_SICK).toEqual([
+      {
+        label: "Kiểm tra triệu chứng",
+        href: "/trieu-chung",
+        detail: "Biết khi nào cần đi khám",
+        icon: { art: "symptom" },
+      },
+      {
+        label: "Đợt ốm",
+        href: "/dot-om",
+        detail: "Sốt, thuốc, triệu chứng theo ngày",
+        icon: { art: "temp" },
+      },
+      {
+        label: "Bệnh thường gặp",
+        href: "/benh-thuong-gap",
+        detail: `${nav.CONDITION_ARTICLES} bài`,
+        icon: { line: "book" },
+      },
+      {
+        label: "Báo cáo cho bác sĩ",
+        href: "/bao-cao",
+        detail: "In A4, 7 hoặc 14 ngày",
+        icon: { line: "doc" },
+      },
+    ]);
+  });
+
+  // The number is written in nav.ts, so the tab bar does not load the
+  // articles; this is what keeps it true.
+  it("the number of articles is the number the content holds", () => {
+    expect(nav.CONDITION_ARTICLES).toBe(CONDITIONS.articles.length);
+    expect(nav.CARE_SICK[2].detail).toBe("19 bài");
+  });
+
+  it("Dỗ bé: three tiles in order, each with its art icon", () => {
+    expect(nav.CARE_SOOTHE).toEqual([
+      {
+        label: "Ồn trắng",
+        href: "/on-trang",
+        detail: "Dễ ngủ",
+        icon: { art: "noise" },
+      },
+      {
+        label: "Nhạc",
+        href: "/nhac",
+        detail: "Ru ngủ",
+        icon: { art: "music" },
+      },
+      {
+        label: "Bồng bế",
+        href: "/bong-be",
+        detail: "Tư thế",
+        icon: { art: "holding" },
+      },
     ]);
   });
 });
