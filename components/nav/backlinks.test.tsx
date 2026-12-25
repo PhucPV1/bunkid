@@ -5,23 +5,37 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(path, "utf8");
 
 const HEALTH = [
-  "components/illness/EpisodeListScreen.tsx",
-  "components/emergency/EmergencyScreen.tsx",
-  "components/stats/StatsScreen.tsx",
   "components/growth/GrowthScreen.tsx",
   "components/vaccines/VaccineScreen.tsx",
   "components/milestones/MilestonesScreen.tsx",
-  "components/triage/TriageScreen.tsx",
-  "components/conditions/ConditionsScreen.tsx",
-  "components/report/ReportScreen.tsx",
   // Spec 2026-12-24 R33, R62: the photos belong to Lớn lên.
   "components/photos/PhotosScreen.tsx",
 ];
-const TOOLS = [
-  "components/noise/NoiseScreen.tsx",
-  "components/music/MusicScreen.tsx",
-  "components/holding/HoldingScreen.tsx",
+// Spec 2026-12-24 (lần 2) R38, R39: the screens whose back button is a row of
+// backFor, and the page each one is.
+const BACK_FOR = [
+  ["components/emergency/EmergencyScreen.tsx", "/khan-cap"],
+  ["components/illness/EpisodeListScreen.tsx", "/dot-om"],
+  ["components/illness/EpisodeScreen.tsx", "/dot-om/chi-tiet"],
+  ["components/triage/TriageScreen.tsx", "/trieu-chung"],
+  ["components/conditions/ConditionsScreen.tsx", "/benh-thuong-gap"],
+  ["components/report/ReportScreen.tsx", "/bao-cao"],
+  ["components/noise/NoiseScreen.tsx", "/on-trang"],
+  ["components/music/MusicScreen.tsx", "/nhac"],
+  ["components/holding/HoldingScreen.tsx", "/bong-be"],
+  ["components/stats/StatsScreen.tsx", "/thong-ke"],
+  ["components/height/HeightScreen.tsx", "/tang-truong/chieu-cao"],
+  ["components/install/InstallGuide.tsx", "/cai-app"],
 ];
+
+// Comments may still tell the history; nothing that is drawn may. Only
+// whole-line comments are dropped: a "/*" inside a line of code, as in
+// accept="image/*", is not the start of one.
+const code = (path: string) =>
+  read(path)
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
+    .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
+    .replace(/^\s*\/\/.*$/gm, "");
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -40,25 +54,28 @@ describe("back links after the Khám phá tab was split", () => {
     );
   });
 
-  // Comments may still tell the history; nothing that is drawn may. Only
-  // whole-line comments are dropped: a "/*" inside a line of code, as in
-  // accept="image/*", is not the start of one.
   it("no page or component draws the old name Sức khỏe any more", () => {
-    const code = (path: string) =>
-      read(path)
-        .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-        .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
-        .replace(/^\s*\/\/.*$/gm, "");
     const stale = [...sources("app"), ...sources("components")].filter((path) =>
       code(path).includes("Sức khỏe"),
     );
     expect(stale).toEqual([]);
   });
 
-  it.each(TOOLS)("%s goes back to Tiện ích", (path) => {
-    expect(read(path)).toContain(
-      'back={{ href: "/tien-ich", label: "Tiện ích" }}',
+  it.each(BACK_FOR)(
+    "%s takes its back button from backFor(%s)",
+    (path, page) => {
+      const source = read(path);
+      expect(source).toContain(`backFor("${page}")`);
+      // No back button is written out in these screens any more.
+      expect(source).not.toMatch(/back=\{\{/);
+    },
+  );
+
+  it("no page or component draws the old name Tiện ích any more", () => {
+    const stale = [...sources("app"), ...sources("components")].filter((path) =>
+      code(path).includes("Tiện ích"),
     );
+    expect(stale).toEqual([]);
   });
 
   it("no component links to Khám phá or names it any more", () => {

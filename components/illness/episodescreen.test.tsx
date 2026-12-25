@@ -445,4 +445,19 @@ describe("EpisodeDetailPage", () => {
       ">Không tìm thấy đợt ốm này</p>",
     );
   });
+
+  // Spec 2026-12-24 (lần 2) R38, R39.
+  it("takes the back button from the tu of the address", () => {
+    state.episodes = loaded([open, past]);
+    state.logs = loaded(LOGS);
+    const back = (search: string) => {
+      state.search = search;
+      return renderToStaticMarkup(<EpisodeDetailPage />)
+        .match(/<a[^>]*href="([^"]*)"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/a>/)
+        ?.slice(1);
+    };
+    expect(back("id=open&tu=hom-nay")).toEqual(["/", "Hôm nay"]);
+    expect(back("id=open")).toEqual(["/dot-om", "Đợt ốm"]);
+    expect(back("id=open&tu=benh")).toEqual(["/dot-om", "Đợt ốm"]);
+  });
 });

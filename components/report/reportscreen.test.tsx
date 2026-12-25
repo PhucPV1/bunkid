@@ -466,4 +466,24 @@ describe("ReportPage", () => {
       "7 ngày, từ 20/11 đến 26/11",
     );
   });
+
+  // Spec 2026-12-24 (lần 2) R38, R39.
+  it("takes the back button from the tu of the address", () => {
+    state.stats = loaded([]);
+    state.range = loaded([]);
+    state.episodes = loaded([OPEN, PAST]);
+    const back = (search: string) => {
+      state.search = search;
+      return renderToStaticMarkup(<ReportPage />)
+        .match(/<a[^>]*href="([^"]*)"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/a>/)
+        ?.slice(1);
+    };
+    expect(back("dot=past&tu=dot-om")).toEqual([
+      "/dot-om/chi-tiet?id=past",
+      "Đợt ốm",
+    ]);
+    expect(back("tu=tang-truong")).toEqual(["/tang-truong", "Tăng trưởng"]);
+    expect(back("dot=past")).toEqual(["/tien-ich", "Chăm sóc"]);
+    expect(back("")).toEqual(["/tien-ich", "Chăm sóc"]);
+  });
 });

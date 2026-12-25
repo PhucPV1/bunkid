@@ -22,7 +22,9 @@ describe("ReportScreen", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain("print:hidden");
-    expect(html).toContain('href="/suc-khoe"');
+    // Spec 2026-12-24 (lần 2) R38.
+    expect(html).toMatch(/<a[^>]*href="\/tien-ich"[^>]*>.*Chăm sóc<\/a>/);
+    expect(html).not.toContain('href="/suc-khoe"');
     expect(html).toContain(">Báo cáo cho bác sĩ</h1>");
     expect(html).toContain('aria-label="Khoảng thời gian"');
     expect(html).toMatch(/aria-pressed="true"[^>]*>7 ngày<\/button>/);

@@ -132,6 +132,21 @@ describe("HeightScreen", () => {
     expect(html).toMatch(/href="\/tang-truong"[^>]*>.*Tăng trưởng<\/a>/);
   });
 
+  // Spec 2026-12-24 (lần 2) R39: opened from the Lớn lên page.
+  it("draws the back button it is given", () => {
+    render();
+    const html = renderToStaticMarkup(
+      <HeightScreen
+        baby={baby()}
+        isOwner
+        userId="u1"
+        back={{ href: "/suc-khoe", label: "Lớn lên" }}
+      />,
+    );
+    expect(html).toMatch(/href="\/suc-khoe"[^>]*>.*Lớn lên<\/a>/);
+    expect(html).not.toMatch(/href="\/tang-truong"[^>]*>.*Tăng trưởng<\/a>/);
+  });
+
   it("reads the measurements of this baby and the length table of the baby's sex", () => {
     useGrowth.mockClear();
     useWhoTable.mockClear();

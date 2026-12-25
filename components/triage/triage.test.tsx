@@ -154,13 +154,32 @@ function loggedTemperature(celsius: number): LogRow {
 }
 
 describe("TriageScreen", () => {
+  // Spec 2026-12-24 (lần 2) R39.
+  it("draws the back button it is given", () => {
+    keptState.rewind();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <TriageScreen
+          baby={baby}
+          back={{ href: "/dot-om/chi-tiet?id=e1", label: "Đợt ốm" }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toMatch(
+      /<a[^>]*href="\/dot-om\/chi-tiet\?id=e1"[^>]*>.*Đợt ốm<\/a>/,
+    );
+    expect(html).not.toContain('href="/tien-ich"');
+  });
+
   it("a glass temperature card, one switch per visible question and the 115 pill", () => {
     const html = renderScreen();
     const visible = visibleQuestions(
       TRIAGE.questions,
       ageDays(baby.dob, new Date()),
     );
-    expect(html).toContain('href="/suc-khoe"');
+    // Spec 2026-12-24 (lần 2) R38.
+    expect(html).toMatch(/<a[^>]*href="\/tien-ich"[^>]*>.*Chăm sóc<\/a>/);
+    expect(html).not.toContain('href="/suc-khoe"');
     expect(html.match(/role="switch"/g)).toHaveLength(visible.length);
     expect(html).not.toContain('type="checkbox"');
     expect(html).toContain('inputMode="decimal"');

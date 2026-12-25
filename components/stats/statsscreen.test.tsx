@@ -63,6 +63,26 @@ beforeEach(() => {
 
 // Spec 2026-11-19 §8.
 describe("StatsScreen", () => {
+  // Spec 2026-12-24 (lần 2) R38, R39.
+  it("goes back to Lớn lên by default, and draws the back button it is given", () => {
+    const back = (html: string) =>
+      html
+        .match(/<a[^>]*href="([^"]*)"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/a>/)
+        ?.slice(1);
+    expect(back(render("2026-08-16", []))).toEqual(["/suc-khoe", "Lớn lên"]);
+    state.logs = { data: [], isPending: false, isError: false, error: null };
+    expect(
+      back(
+        renderToStaticMarkup(
+          <StatsScreen
+            baby={baby("2026-08-16")}
+            back={{ href: "/", label: "Hôm nay" }}
+          />,
+        ),
+      ),
+    ).toEqual(["/", "Hôm nay"]);
+  });
+
   it("gives the chart the tab's unit and the norm for the baby's age at now", () => {
     // 90 days old on 14/11, the last day of the 14–17 hour band.
     render("2026-08-16", [SLEEP]);

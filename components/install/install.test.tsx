@@ -18,6 +18,18 @@ describe("InstallGuideView", () => {
     expect(html).not.toContain("1. Mở trang");
   });
 
+  // Spec 2026-12-24 (lần 2) R39.
+  it("draws the back button it is given", () => {
+    const html = renderToStaticMarkup(
+      <InstallGuideView
+        standalone={false}
+        back={{ href: "/cai-dat", label: "Cài đặt" }}
+      />,
+    );
+    expect(html).toMatch(/<a[^>]*href="\/cai-dat"[^>]*>.*Cài đặt<\/a>/);
+    expect(html).not.toContain("Quay lại</a>");
+  });
+
   it("before the check runs: only the header and the brand", () => {
     const html = renderToStaticMarkup(<InstallGuideView standalone={null} />);
     expect(html).toContain(">Cài Kim Bun</h1>");
