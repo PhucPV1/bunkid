@@ -1,9 +1,15 @@
 import { readFileSync } from "node:fs";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ICON_PATHS } from "@/lib/ui/icons";
-import { DiscardConfirm, markAutofocus, Sheet } from "./Sheet";
-import { artMark } from "./testTree";
+import {
+  ConfirmPanelView,
+  DiscardConfirm,
+  markAutofocus,
+  Sheet,
+} from "./Sheet";
+import { artMark, findElements, type TreeProps } from "./testTree";
 
 const noop = () => {};
 
@@ -189,6 +195,126 @@ describe("DiscardConfirm", () => {
       "animate-[kb-pop-in_180ms_cubic-bezier(0.32,0.72,0,1)]",
     );
     expect(html).not.toContain("glass-strong");
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R73: a question of the sheet's owner, drawn over
+// the sheet in the look of "Bỏ thay đổi?".
+describe("Sheet with a question (ask)", () => {
+  const ask = {
+    title: "Xóa bản ghi này?",
+    confirm: "Xóa",
+    keep: "Giữ lại",
+    onConfirm: noop,
+    onKeep: noop,
+  };
+  const html = renderToStaticMarkup(
+    <Sheet open title="Bản ghi" onClose={noop} ask={ask}>
+      <p>Thân</p>
+    </Sheet>,
+  );
+  const panel = html.slice(html.indexOf('<div class="fixed inset-0 z-10'));
+
+  it("draws the question inside the dialog, over the sheet, as a modal alert dialog named by its title", () => {
+    expect(html.match(/role="alertdialog"/g)).toHaveLength(1);
+    expect(html.indexOf("</dialog>")).toBeGreaterThan(
+      html.indexOf('role="alertdialog"'),
+    );
+    expect(panel).toContain('aria-modal="true"');
+    const labelledBy = /aria-labelledby="([^"]+)"/.exec(panel)?.[1];
+    expect(panel).toContain(
+      `<h3 id="${labelledBy}" class="text-[19px] leading-6 font-bold text-ink">Xóa bản ghi này?</h3>`,
+    );
+    // No line under the title, so nothing to be described by.
+    expect(panel).not.toContain("aria-describedby");
+    expect(panel).not.toContain("<p");
+    expect(panel).not.toContain("Bỏ thay đổi");
+  });
+
+  it("puts Xóa (danger) above Giữ lại (secondary), each 44 px tall or more", () => {
+    const buttons = [
+      ...panel.matchAll(/<button([^>]*)>([^<]+)<\/button>/g),
+    ].map((m) => [m[2], m[1]]);
+    expect(buttons.map(([label]) => label)).toEqual(["Xóa", "Giữ lại"]);
+    expect(buttons[0][1]).toContain("bg-danger-solid text-on-danger");
+    expect(buttons[1][1]).toContain("glass text-ink");
+    expect(buttons[1][1]).toContain("data-keep");
+    for (const [, attrs] of buttons) expect(attrs).toContain("min-h-[50px]");
+  });
+
+  it("has the look of Bỏ thay đổi?: a solid box in the middle of a dimmed layer", () => {
+    const discard = renderToStaticMarkup(
+      <DiscardConfirm onDiscard={noop} onKeep={noop} />,
+    );
+    const classes = (text: string) =>
+      [...text.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
+    // The same classes, but for the line under the title it does not have.
+    expect(classes(panel)).toEqual(
+      classes(discard).filter((c) => !c.includes("text-muted")),
+    );
+  });
+
+  it("no question: the sheet is as before", () => {
+    const plain = renderToStaticMarkup(
+      <Sheet open title="Bản ghi" onClose={noop} ask={null}>
+        <p>Thân</p>
+      </Sheet>,
+    );
+    expect(plain).not.toContain('role="alertdialog"');
+  });
+
+  // R73: "Esc … đóng bảng, không xóa". Esc reaches the sheet as the cancel
+  // event of its dialog; the close button asks the same way.
+  it("Esc and the close button mean Giữ lại: the question is declined and the sheet is not closed", () => {
+    const onKeep = vi.fn();
+    const onClose = vi.fn();
+    let drawn: ReactElement<TreeProps> | null = null;
+    function Probe() {
+      drawn = Sheet({
+        open: true,
+        title: "Bản ghi",
+        onClose,
+        ask: { ...ask, onKeep },
+        children: null,
+      }) as ReactElement<TreeProps>;
+      return drawn;
+    }
+    renderToStaticMarkup(<Probe />);
+    const dialog = drawn as unknown as ReactElement<TreeProps>;
+    (dialog.props.onCancel as (event: unknown) => void)({
+      preventDefault() {},
+    });
+    expect(onKeep).toHaveBeenCalledOnce();
+    const [close] = findElements(dialog, (el) => el.props.label === "Đóng");
+    (close.props.onClick as () => void)();
+    expect(onKeep).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("the buttons answer; a tap on the dark area keeps, a tap in the box does nothing", () => {
+    const onConfirm = vi.fn();
+    const onKeep = vi.fn();
+    const tree = ConfirmPanelView({
+      ...ask,
+      onConfirm,
+      onKeep,
+      titleId: "t",
+      bodyId: "b",
+    });
+    const button = (label: string) =>
+      findElements(tree, (el) => el.props.children === label)[0];
+    (button("Xóa").props.onClick as () => void)();
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onKeep).not.toHaveBeenCalled();
+    (button("Giữ lại").props.onClick as () => void)();
+    expect(onKeep).toHaveBeenCalledOnce();
+    const click = tree.props.onClick as (event: unknown) => void;
+    const layer = {};
+    click({ target: {}, currentTarget: layer });
+    expect(onKeep).toHaveBeenCalledOnce();
+    click({ target: layer, currentTarget: layer });
+    expect(onKeep).toHaveBeenCalledTimes(2);
+    expect(onConfirm).toHaveBeenCalledOnce();
   });
 });
 

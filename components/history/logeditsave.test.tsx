@@ -309,3 +309,82 @@ describe("LogEditSheet: the toast after Lưu", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
+
+// Spec 2026-12-24 (lần 2) R73 (T19): "Xóa bản ghi" asks in the app.
+describe("LogEditSheet: Xóa bản ghi asks in a panel of the app", () => {
+  const confirm = vi.fn(() => true);
+  const log = feed("14:30:00", "14:40:00");
+  const pressDelete = () =>
+    (
+      findElements(
+        seen.sheet?.footer,
+        (el) => el.props.children === "Xóa bản ghi",
+      )[0].props.onClick as () => void
+    )();
+
+  beforeEach(() => {
+    confirm.mockClear();
+    vi.stubGlobal("window", { confirm });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("opens Xóa bản ghi này? over the sheet and deletes nothing yet", () => {
+    const onClose = vi.fn();
+    const show = () => render({ log, onClose });
+    expect(show()).not.toContain('role="alertdialog"');
+    expect(seen.sheet?.ask ?? null).toBeNull();
+    pressDelete();
+    const html = show();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(seen.sheet?.ask).toMatchObject({
+      title: "Xóa bản ghi này?",
+      confirm: "Xóa",
+      keep: "Giữ lại",
+    });
+    expect(html).toMatch(/<h3[^>]*>Xóa bản ghi này\?<\/h3>/);
+    expect(writes.remove).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Giữ lại closes the panel: nothing is deleted and the sheet stays", () => {
+    const onClose = vi.fn();
+    const show = () => render({ log, onClose });
+    show();
+    pressDelete();
+    show();
+    seen.sheet?.ask?.onKeep();
+    expect(show()).not.toContain('role="alertdialog"');
+    expect(seen.sheet?.ask ?? null).toBeNull();
+    expect(writes.remove).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Xóa deletes the log, then the sheet closes", () => {
+    writes.remove.mockImplementation(
+      (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
+    );
+    const onClose = vi.fn();
+    const show = () => render({ log, onClose });
+    show();
+    pressDelete();
+    show();
+    seen.sheet?.ask?.onConfirm();
+    expect(writes.remove.mock.calls.map(([id]) => id)).toEqual(["f1"]);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(show()).not.toContain('role="alertdialog"');
+  });
+
+  it("a new log has nothing to delete", () => {
+    render();
+    expect(
+      findElements(
+        seen.sheet?.footer,
+        (el) => el.props.children === "Xóa bản ghi",
+      ),
+    ).toHaveLength(0);
+    expect(seen.sheet?.ask ?? null).toBeNull();
+  });
+});
