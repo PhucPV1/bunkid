@@ -4,6 +4,7 @@ import {
   applyLogChange,
   applyToCache,
   classifyFailure,
+  isHeld,
   overlayPending,
   pendingRowIds,
   type OutboxEntry,
@@ -207,5 +208,37 @@ describe("pendingRowIds", () => {
       entry("delete", "b", null, 3),
     ]);
     expect([...ids].sort()).toEqual(["a", "b"]);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R74, R75, R84 (T19).
+describe("a held delete", () => {
+  const rows = [
+    row("a", "2026-11-15T02:00:00.000Z", "2026-11-15T02:30:00.000Z"),
+    row("b", "2026-11-15T01:00:00.000Z", "2026-11-15T01:30:00.000Z"),
+  ];
+  const held: OutboxEntry = { ...entry("delete", "a", null), holdUntil: 5000 };
+
+  it("R75, R84: is held until its time; an entry without the field never is", () => {
+    expect(isHeld(held, 4999)).toBe(true);
+    expect(isHeld(held, 5000)).toBe(false);
+    expect(isHeld(held, 9000)).toBe(false);
+    expect(isHeld(entry("delete", "a", null), 0)).toBe(false);
+  });
+
+  it("R74: hides its row at once, and again over every fresh load while it waits", () => {
+    expect(applyToCache(rows, held, NOW)).toEqual([rows[1]]);
+    expect(
+      applyToCache(
+        { pages: [[rows[0]], [rows[1]]], pageParams: [0, 1] },
+        held,
+        NOW,
+      ),
+    ).toEqual({ pages: [[], [rows[1]]], pageParams: [0, 1] });
+    // A reload (a realtime event, another entry just sent) brings the row
+    // back from the server; the overlay takes it out again.
+    expect(overlayPending(rows, [held], () => true, NOW)).toEqual([rows[1]]);
+    // Once the entry has left the outbox, sent or taken back, nothing hides it.
+    expect(overlayPending(rows, [], () => true, NOW)).toEqual(rows);
   });
 });
