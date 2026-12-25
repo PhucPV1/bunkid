@@ -153,7 +153,8 @@ describe("undo toasts", () => {
     expect(resumeBlocked([left], breastLog)).toBe(true);
     expect(resumeBlocked([sleep], breastLog)).toBe(false);
     expect(resumeBlocked([], breastLog)).toBe(false);
-    expect(RESUME_BLOCKED).toBe("đang có timer cùng loại chạy");
+    // Spec 2026-12-24 (lần 2) R45.
+    expect(RESUME_BLOCKED).toBe("đang có đồng hồ cùng loại chạy");
   });
 
   it("texts", () => {

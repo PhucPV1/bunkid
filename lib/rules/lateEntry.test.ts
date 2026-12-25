@@ -533,13 +533,14 @@ describe("lateSummary and lateCta (R11, R26)", () => {
   it("says a running timer blocks 'still going', before anything else", () => {
     const going = run(initialLateState(null), { kind: "mode", mode: "going" });
     expect(summary(going, none, true)).toEqual({
-      title: "Đang có timer bú chạy",
+      // Spec 2026-12-24 (lần 2) R45.
+      title: "Đang có đồng hồ bú chạy",
       sub: "Bấm Dừng ở Hôm nay khi bé bú xong",
     });
     expect(
       summary(run(going, { kind: "type", type: "sleep" }), none, true),
     ).toEqual({
-      title: "Đang có timer ngủ chạy",
+      title: "Đang có đồng hồ ngủ chạy",
       sub: "Bấm Dừng ở Hôm nay khi bé dậy",
     });
     // Not while a finished entry is being made.

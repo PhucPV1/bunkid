@@ -126,7 +126,8 @@ describe("PREF_OPTIONS (spec 2026-11-17 §4.4, spec 2026-11-25 §8.1)", () => {
       ["wake_window", "Nhắc khi bé thức quá lâu"],
       ["vaccine", "Nhắc lịch tiêm"],
       ["medicine", "Nhắc thuốc"],
-      ["timer_alert", "Nhắc timer chạy quá lâu"],
+      // Spec 2026-12-24 (lần 2) R45: the words change, the key does not.
+      ["timer_alert", "Nhắc đồng hồ chạy quá lâu"],
       ["growth_alert", "Cảnh báo tăng trưởng"],
       ["growth_measure", "Nhắc đo định kỳ"],
     ]);

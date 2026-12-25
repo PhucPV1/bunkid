@@ -56,7 +56,7 @@ describe("NotificationsGroupView", () => {
       "Nhắc khi bé thức quá lâu",
       "Nhắc lịch tiêm",
       "Nhắc thuốc",
-      "Nhắc timer chạy quá lâu",
+      "Nhắc đồng hồ chạy quá lâu",
       "Cảnh báo tăng trưởng",
       "Nhắc đo định kỳ",
       "Không nhắc bú khi bé đang ngủ",
@@ -110,7 +110,7 @@ describe("NotificationsGroupView — spec 2026-11-17 §4.4", () => {
       "Nhắc khi bé thức quá lâu",
       "Nhắc lịch tiêm",
       "Nhắc thuốc",
-      "Nhắc timer chạy quá lâu",
+      "Nhắc đồng hồ chạy quá lâu",
       "Cảnh báo tăng trưởng",
       "Nhắc đo định kỳ",
       "Không nhắc bú khi bé đang ngủ",
@@ -179,9 +179,10 @@ describe("NotificationsGroupView — spec 2026-11-17 §4.4", () => {
     expect(loading).not.toContain("thuốc</span><svg");
   });
 
+  // Spec 2026-12-24 (lần 2) R45: "đồng hồ", not "timer".
   it("the snooze hint names the four reminders it pauses", () => {
     expect(SNOOZE_HINT).toBe(
-      "Tạm tắt nhắc bú, nhắc thức, nhắc thuốc và nhắc timer trên mọi máy của bạn. Nhắc tiêm vẫn gửi.",
+      "Tạm tắt nhắc bú, nhắc thức, nhắc thuốc và nhắc đồng hồ trên mọi máy của bạn. Nhắc tiêm vẫn gửi.",
     );
   });
 });
@@ -208,9 +209,11 @@ describe("QuietHoursSheet", () => {
     expect(html).toContain('value="06:00"');
     expect(html).toContain(">Từ</label>");
     expect(html).toContain(">Đến</label>");
+    // Spec 2026-12-24 (lần 2) R45.
     expect(html).toContain(
-      "nhắc bú, nhắc thức, nhắc thuốc hằng ngày, nhắc timer.",
+      "nhắc bú, nhắc thức, nhắc thuốc hằng ngày, nhắc đồng hồ.",
     );
+    expect(html).not.toMatch(/timer/i);
     expect(html).toContain("nhắc tiêm và nhắc sau liều hạ sốt.");
     expect(html).toContain(
       "Hết giờ yên lặng mà vẫn quá giờ bú thì nhắc ngay lúc đó.",

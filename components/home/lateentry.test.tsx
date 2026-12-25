@@ -442,7 +442,7 @@ describe("LateEntrySheetView: still going", () => {
       logs: [runningRow],
     });
     expect(markup).toContain(">Bé bắt đầu bú từ lúc nào?</span>");
-    expect(markup).toContain(">Đang có timer bú chạy</span>");
+    expect(markup).toContain(">Đang có đồng hồ bú chạy</span>");
     expect(markup).toContain(">Bấm Dừng ở Hôm nay khi bé bú xong</span>");
     expect(markup).not.toContain('role="status"');
     expect(buttonTag(markup, "Bấm giờ từ 14:22")).toContain('disabled=""');

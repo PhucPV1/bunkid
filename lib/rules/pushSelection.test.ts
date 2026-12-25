@@ -901,10 +901,12 @@ describe("selectDueNotifications — a timer left running (spec 2026-11-17 §4.3
       now,
     );
     expect(due.map((d) => [d.kind, d.refKey, d.title])).toEqual([
-      ["timer", "timer:T-breast", "Timer Bú phải đã chạy quá 60 phút"],
-      ["timer", "timer:T-pump", "Timer Hút sữa đã chạy quá 60 phút"],
-      ["timer", "timer:T-tummy", "Timer Nằm sấp đã chạy quá 30 phút"],
-      ["timer", "timer:T-sleep", "Timer Ngủ đã chạy quá 14 giờ"],
+      // Spec 2026-12-24 (lần 2) R45: the title says "Đồng hồ"; the kind, the
+      // refKey and the tag keep the word of the code.
+      ["timer", "timer:T-breast", "Đồng hồ Bú phải đã chạy quá 60 phút"],
+      ["timer", "timer:T-pump", "Đồng hồ Hút sữa đã chạy quá 60 phút"],
+      ["timer", "timer:T-tummy", "Đồng hồ Nằm sấp đã chạy quá 30 phút"],
+      ["timer", "timer:T-sleep", "Đồng hồ Ngủ đã chạy quá 14 giờ"],
     ]);
     expect(due[0]).toMatchObject({
       body: "Nếu đã xong, mở Kim Bun để dừng.",
