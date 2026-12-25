@@ -113,7 +113,9 @@ export function TabBarView({
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-3 font-semibold",
+                    // whitespace-nowrap: the name keeps its tab as wide as
+                    // itself beside the timer tile ("Chăm sóc" at 375 px).
+                    "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-3 font-semibold whitespace-nowrap",
                     active ? "bg-accent-tint text-accent-text" : "text-ink/80",
                   )}
                 >
