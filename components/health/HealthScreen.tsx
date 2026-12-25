@@ -14,13 +14,7 @@ import { useStatsLogs } from "@/lib/data/logs";
 import { useMilestones } from "@/lib/data/milestones";
 import { usePhotos } from "@/lib/data/photos";
 import { useVaccineDoses } from "@/lib/data/vaccines";
-import {
-  type GrowTileKey,
-  HEALTH_EMERGENCY,
-  HEALTH_GROWTH,
-  HEALTH_SICK,
-  HEALTH_TILES,
-} from "@/lib/nav";
+import { type GrowTileKey, HEALTH_GROWTH, HEALTH_TILES } from "@/lib/nav";
 import { type AttentionItem, attentionItems } from "@/lib/rules/attention";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { formatDayShort, vnDayRange } from "@/lib/rules/days";
@@ -294,37 +288,6 @@ export function HealthScreen({ baby }: { baby: Baby }) {
           ))}
         </div>
       </div>
-
-      <section className="flex flex-col gap-2.5">
-        <SectionTitle>Khi bé ốm</SectionTitle>
-        <Link
-          href={HEALTH_EMERGENCY.href}
-          className="flex items-center gap-3.5 rounded-[26px] border border-danger/30 bg-danger-soft/75 p-4 text-danger-ink backdrop-blur-xl"
-        >
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger-solid text-on-danger">
-            <Icon name="phone" size={22} />
-          </span>
-          <span className="flex flex-1 flex-col gap-0.5">
-            <span className="text-[17px] font-bold">
-              {HEALTH_EMERGENCY.label}
-            </span>
-            <span className="text-[13px]">{HEALTH_EMERGENCY.detail}</span>
-          </span>
-          <Icon name="chevronRight" size={18} />
-        </Link>
-        <ListGroup>
-          {HEALTH_SICK.map((item) => (
-            <ListRow
-              key={item.href}
-              label={item.label}
-              detail={item.detail}
-              icon={item.icon}
-              iconColor={item.color}
-              href={item.href}
-            />
-          ))}
-        </ListGroup>
-      </section>
     </main>
   );
 }

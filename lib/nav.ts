@@ -84,39 +84,6 @@ export const HEALTH_TILES: GrowTileItem[] = [
   },
 ];
 
-export const HEALTH_SICK: NavItem[] = [
-  // Spec 2026-11-26 §6.1: first of "Khi bé ốm". /dot-om/chi-tiet lights the
-  // Lớn lên tab through this prefix.
-  {
-    label: "Đợt ốm",
-    href: "/dot-om",
-    icon: "calendar",
-    color: "cat-temp",
-    detail: "Gom sốt, thuốc, triệu chứng theo từng đợt",
-  },
-  {
-    label: "Triệu chứng",
-    href: "/trieu-chung",
-    icon: "thermo",
-    color: "cat-med",
-    detail: "Hỏi từng bước, biết khi nào đi khám",
-  },
-  {
-    label: "Bệnh thường gặp",
-    href: "/benh-thuong-gap",
-    icon: "book",
-    color: "cat-feed",
-    detail: "10 bài theo NHS",
-  },
-  {
-    label: "Báo cáo cho bác sĩ",
-    href: "/bao-cao",
-    icon: "doc",
-    color: "cat-temp",
-    detail: "In A4 tóm tắt 14 ngày gần nhất",
-  },
-];
-
 // Spec 2026-12-24 (lần 2) R35: a tile of the Chăm sóc page, with an art icon
 // or a line icon.
 export type CareItem = {
