@@ -7,13 +7,25 @@ import {
 } from "./settingsText";
 
 describe("settings text", () => {
-  it("babySubtitle shows sex, birth date and birth weight in kg", () => {
+  // Spec 2026-12-24 (lần 2) R46: the weight is the one at birth, and says so.
+  it("babySubtitle shows sex, birth date and the weight at birth in kg", () => {
     expect(
       babySubtitle({ sex: "male", dob: "2026-09-10", birth_weight_g: 3200 }),
-    ).toBe("Bé trai · sinh 10/09/2026 · 3,2 kg");
+    ).toBe("Bé trai · sinh 10/09/2026 · lúc sinh 3,2 kg");
     expect(
       babySubtitle({ sex: "female", dob: "2026-01-01", birth_weight_g: 3400 }),
-    ).toBe("Bé gái · sinh 01/01/2026 · 3,4 kg");
+    ).toBe("Bé gái · sinh 01/01/2026 · lúc sinh 3,4 kg");
+  });
+
+  // The same weight reads the same on Khẩn cấp and on Tăng trưởng.
+  it("babySubtitle writes the weight as the Tăng trưởng page does", () => {
+    const weight = (g: number) =>
+      babySubtitle({ sex: "male", dob: "2026-09-10", birth_weight_g: g })
+        .split(" · ")
+        .at(-1);
+    expect(weight(3000)).toBe("lúc sinh 3 kg");
+    expect(weight(3250)).toBe("lúc sinh 3,25 kg");
+    expect(weight(3180)).toBe("lúc sinh 3,18 kg");
   });
 
   it("babySubtitle leaves out an unknown birth weight", () => {

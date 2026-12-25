@@ -95,8 +95,21 @@ describe("profileLines (spec §6.7)", () => {
       { label: "Tuổi", value: "2 tháng" },
       { label: "Nhóm máu", value: "Chưa ghi" },
       { label: "Dị ứng", value: "Chưa ghi" },
-      { label: "Cân nặng gần nhất", value: "3.200 g (lúc sinh)" },
+      { label: "Cân nặng gần nhất", value: "3,2 kg (lúc sinh)" },
     ]);
+  });
+
+  // Spec 2026-12-24 (lần 2) R46: in kg, written as the Tăng trưởng page
+  // writes a weight.
+  it("writes the weight in kg, with up to two decimals", () => {
+    const weight = (latest: number | null, birth: number | null = null) =>
+      profileLines({ ...baby, birth_weight_g: birth }, latest, now)[4].value;
+    expect(weight(6000)).toBe("6 kg");
+    expect(weight(7250)).toBe("7,25 kg");
+    expect(weight(6004)).toBe("6 kg");
+    expect(weight(12345)).toBe("12,35 kg");
+    expect(weight(null, 3180)).toBe("3,18 kg (lúc sinh)");
+    expect(weight(6000, 3180)).toBe("6 kg");
   });
 
   it("prefers the latest measured weight", () => {
@@ -113,7 +126,7 @@ describe("profileLines (spec §6.7)", () => {
     expect(lines.slice(2)).toEqual([
       { label: "Nhóm máu", value: "O+" },
       { label: "Dị ứng", value: "Đạm sữa bò" },
-      { label: "Cân nặng gần nhất", value: "5.150 g" },
+      { label: "Cân nặng gần nhất", value: "5,15 kg" },
     ]);
     expect(
       profileLines({ ...baby, birth_weight_g: null }, null, now)[4].value,

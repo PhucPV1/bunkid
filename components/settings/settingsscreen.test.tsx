@@ -36,6 +36,13 @@ describe("SettingsScreen", () => {
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*>.*Hôm nay<\/a>/);
   });
 
+  // Spec 2026-12-24 (lần 2) R46.
+  it("the baby's card says the weight is the one at birth", () => {
+    expect(page()).toContain(
+      ">Bé trai · sinh 10/09/2026 · lúc sinh 3,2 kg</span>",
+    );
+  });
+
   // Spec 2026-12-24 (lần 2) R39: the install guide comes back here.
   it("the install row says it was opened from Cài đặt", () => {
     const html = page();
