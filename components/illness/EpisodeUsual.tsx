@@ -48,7 +48,7 @@ export function EpisodeUsual({
         href={`/trieu-chung?tu=dot-om&dot=${episodeId}`}
         className="flex min-h-11 items-center gap-2 border-t border-line text-[15px] font-semibold text-accent-text"
       >
-        <span className="flex-1">Phân loại triệu chứng</span>
+        <span className="flex-1">Kiểm tra triệu chứng</span>
         <Icon name="chevronRight" size={18} />
       </Link>
     </section>

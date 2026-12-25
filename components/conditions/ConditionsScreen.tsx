@@ -25,7 +25,7 @@ export function ConditionsScreen() {
             block: true,
           })}
         >
-          Phân loại triệu chứng
+          Kiểm tra triệu chứng
         </Link>
         <a
           href="tel:115"

@@ -1,5 +1,5 @@
 {
-  "title": "Phân loại triệu chứng",
+  "title": "Kiểm tra triệu chứng",
   "disclaimer": "Thông tin tham khảo, không thay thế bác sĩ.",
   "reviewedAt": "2026-11-17",
   "groups": [
@@ -15,7 +15,7 @@
     "Mặc thoáng cho bé, không ủ ấm quá mức, không lau người bằng nước lạnh hay cồn.",
     "Theo dõi bé thường xuyên, kể cả ban đêm; ghi nhiệt độ và số tã ướt vào nhật ký.",
     "Không tự cho bé uống thuốc khi chưa hỏi bác sĩ hoặc dược sĩ về loại thuốc và liều theo cân nặng.",
-    "Làm lại phân loại này khi bé có thêm dấu hiệu mới."
+    "Làm lại kiểm tra này khi bé có thêm dấu hiệu mới."
   ],
   "homeCareSource": "https://www.nhs.uk/conditions/fever-in-children/",
   "symptoms": [

@@ -75,7 +75,7 @@ export function AlertBanners({
                 href="/trieu-chung?tu=hom-nay"
                 className={`${PILL} border border-on-danger`}
               >
-                Phân loại triệu chứng
+                Kiểm tra triệu chứng
               </Link>
             </div>
             {invite?.alertKey === alert.key && (
@@ -94,7 +94,7 @@ export function AlertBanners({
                 href="/trieu-chung?tu=hom-nay"
                 className={`${PILL} mt-3 border border-warn`}
               >
-                Phân loại triệu chứng
+                Kiểm tra triệu chứng
               </Link>
             )}
             {invite?.alertKey === alert.key && (

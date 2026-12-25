@@ -76,7 +76,7 @@ function temperatureAlert(
       key: "fever",
       level: "yellow",
       message: triageAvailable
-        ? "Bé đang sốt — xem Phân loại triệu chứng."
+        ? "Bé đang sốt — xem Kiểm tra triệu chứng."
         : "Bé đang sốt — theo dõi sát, hỏi bác sĩ nếu sốt kéo dài.",
     };
   return null;
