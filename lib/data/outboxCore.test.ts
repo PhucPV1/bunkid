@@ -5,8 +5,10 @@ import {
   applyToCache,
   classifyFailure,
   isHeld,
+  logPlaces,
   overlayPending,
   pendingRowIds,
+  putLogBack,
   type OutboxEntry,
 } from "./outboxCore";
 
@@ -240,5 +242,69 @@ describe("a held delete", () => {
     expect(overlayPending(rows, [held], () => true, NOW)).toEqual([rows[1]]);
     // Once the entry has left the outbox, sent or taken back, nothing hides it.
     expect(overlayPending(rows, [], () => true, NOW)).toEqual(rows);
+  });
+});
+
+// Spec 2026-12-24 (lần 2) R76 (T19): "Hoàn tác" puts the very row back where
+// it was, without asking the server.
+describe("logPlaces and putLogBack", () => {
+  const a = row("a", "2026-11-15T02:00:00.000Z", "2026-11-15T02:30:00.000Z");
+  const b = row("b", "2026-11-15T01:00:00.000Z", "2026-11-15T01:30:00.000Z");
+  const c = row("c", "2026-11-15T03:00:00.000Z", "2026-11-15T03:30:00.000Z");
+  const old = row("o", "2026-11-01T01:00:00.000Z", "2026-11-01T01:30:00.000Z");
+  const recent = ["logs", "b1"] as const;
+  const history = ["logs", "b1", "history"] as const;
+  const paged = (...pages: LogRow[][]) => ({
+    pages,
+    pageParams: pages.map((_, i) => i),
+  });
+
+  it("finds the row in every list and page that holds it, as the very object", () => {
+    const places = logPlaces(
+      [
+        [recent, [a, b]],
+        [history, paged([a, b], [old])],
+        [["logs", "b1", "stats", "x"], [b]],
+        [["logs", "b1", "range", "x", "open"], undefined],
+      ],
+      "a",
+    );
+    expect(places).toEqual([
+      { key: recent, page: null, row: a },
+      { key: history, page: 0, row: a },
+    ]);
+    expect(places[0].row).toBe(a);
+    expect(logPlaces([[history, paged([b], [old])]], "o")).toEqual([
+      { key: history, page: 1, row: old },
+    ]);
+    expect(logPlaces([[recent, [b]]], "a")).toEqual([]);
+    expect(logPlaces([], "a")).toEqual([]);
+  });
+
+  it("puts it back into a plain list, in started_at order, as the same object", () => {
+    const back = putLogBack([c, b], { page: null, row: a }) as LogRow[];
+    expect(back.map((r) => r.id)).toEqual(["c", "a", "b"]);
+    expect(back[1]).toBe(a);
+    expect(putLogBack([], { page: null, row: a })).toEqual([a]);
+  });
+
+  it("puts it back into the page it was on, and into no other", () => {
+    const data = paged([b], [old]);
+    expect(putLogBack(data, { page: 0, row: a })).toEqual(paged([a, b], [old]));
+    expect(putLogBack(data, { page: 1, row: a })).toEqual(paged([b], [a, old]));
+  });
+
+  it("leaves alone what already holds the row, or no longer has that place", () => {
+    const list = [a, b];
+    expect(putLogBack(list, { page: null, row: a })).toBe(list);
+    const data = paged([a], [old]);
+    expect(putLogBack(data, { page: 0, row: a })).toEqual(data);
+    // One page now, where there were two.
+    const short = paged([b]);
+    expect(putLogBack(short, { page: 1, row: old })).toBe(short);
+    // The place was a page, the data is a list, and the other way round.
+    expect(putLogBack(list, { page: 0, row: c })).toBe(list);
+    expect(putLogBack(short, { page: null, row: c })).toBe(short);
+    expect(putLogBack(undefined, { page: null, row: a })).toBeUndefined();
   });
 });
