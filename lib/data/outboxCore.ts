@@ -33,7 +33,18 @@ export type OutboxEntry = {
   row: Record<string, unknown> | null;
   createdAt: number;
   attempts: number;
+  // Spec 2026-12-24 (lần 2) R75: a delete the user can still take back. The
+  // flush leaves the entry alone until this time (epoch ms). An entry saved
+  // before this field existed has none and is sent as before (R84).
+  holdUntil?: number;
 };
+
+export function isHeld(
+  entry: OutboxEntry,
+  now: number,
+): entry is OutboxEntry & { holdUntil: number } {
+  return entry.holdUntil !== undefined && entry.holdUntil > now;
+}
 
 export type Failure =
   { zeroRows: true } | { status: number; code: string | null; message: string };

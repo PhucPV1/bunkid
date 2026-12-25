@@ -326,6 +326,7 @@ export function outboxDeps(): FlushDeps {
       const { data } = await supabase().auth.getSession();
       return data.session?.user.id ?? null;
     },
+    now: () => Date.now(),
     pending: (userId) =>
       localDb().outbox.where("userId").equals(userId).sortBy("createdAt"),
     send,
