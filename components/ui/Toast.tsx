@@ -6,17 +6,24 @@ import {
   useContext,
   useEffect,
   useReducer,
+  useRef,
   type ReactNode,
 } from "react";
 import {
   INITIAL_TOAST,
-  TOAST_MS,
+  replacedToast,
+  toastDelay,
   toastReducer,
   type ToastAction,
   type ToastItem,
+  type ToastOptions,
 } from "@/lib/ui/toast";
 
-type ShowToast = (message: string, action?: ToastAction) => void;
+export type ShowToast = (
+  message: string,
+  action?: ToastAction,
+  options?: ToastOptions,
+) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -59,17 +66,36 @@ export function ToastView({
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(toastReducer, INITIAL_TOAST);
   const show = useCallback<ShowToast>(
-    (message, action) => dispatch({ type: "show", message, action }),
+    (message, action, options) =>
+      dispatch({ type: "show", message, action, ...options }),
     [],
   );
   const current = state.current;
+  // Spec 2026-12-24 (lần 2) R75: tells a toast that another took its place.
+  const last = useRef<ToastItem | null>(null);
+  useEffect(() => {
+    const before = last.current;
+    last.current = current;
+    replacedToast(before, current)?.onReplaced?.();
+  }, [current]);
   useEffect(() => {
     if (!current) return;
-    const timer = window.setTimeout(
-      () => dispatch({ type: "dismiss", id: current.id }),
-      TOAST_MS,
-    );
-    return () => window.clearTimeout(timer);
+    const close = () => dispatch({ type: "dismiss", id: current.id });
+    let timer = window.setTimeout(close, toastDelay(current, Date.now()));
+    // R75: a page that was hidden may not have counted its timers down. Back
+    // in front, a toast with a closing time is timed anew, and one whose
+    // time has passed closes at once.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (current.until === undefined) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(close, toastDelay(current, Date.now()));
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [current]);
   return (
     <ToastContext.Provider value={show}>
