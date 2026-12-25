@@ -88,6 +88,19 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
     expect(contrastRatio(t.warn, tile)).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Spec 2026-12-24 (lần 2) R49, R53: the symptom check. On the page colour
+  // itself the tile's pair would read at 4.2:1 in Hồng dịu, so the tint lies
+  // over the opaque surface colour.
+  it("a group tile with signs (accent-text on the accent tint over the solid surface) reads at ≥ 4.5:1", () => {
+    const tile = mixOver(t["accent-tint"], t["glass-solid"]);
+    expect(contrastRatio(t["accent-text"], tile)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("a picked sign and its note (ink on the accent tint over glass) read at ≥ 4.5:1", () => {
+    const row = mixOver(t["accent-tint"], glassOverBg);
+    expect(contrastRatio(t.ink, row)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("the switch's on colour stands out from the page at ≥ 3:1", () => {
     expect(contrastRatio(t["switch-on"], t.bg)).toBeGreaterThanOrEqual(3);
   });
