@@ -78,6 +78,18 @@ describe("back links after the Khám phá tab was split", () => {
     expect(stale).toEqual([]);
   });
 
+  // Spec 2026-12-24 (lần 2) R42: one name for the screen, everywhere.
+  it("nothing that is drawn says Phân loại triệu chứng or phân loại này any more", () => {
+    const drawn = [
+      ...["app", "components", "lib"].flatMap(sources).map(code),
+      ...["triage", "conditions"].map((name) =>
+        read(`content/${name}.vi.json`),
+      ),
+    ];
+    expect(drawn.length).toBeGreaterThan(300);
+    expect(drawn.filter((text) => /phân loại/i.test(text))).toEqual([]);
+  });
+
   it("no component links to Khám phá or names it any more", () => {
     const stale = sources("components").filter((path) =>
       /kham-pha|Khám phá/.test(read(path)),

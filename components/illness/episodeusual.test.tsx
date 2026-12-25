@@ -58,7 +58,7 @@ describe("EpisodeUsual", () => {
   it("ends with the way to symptom triage, a touch target of 44 px", () => {
     const html = card(ROWS);
     expect(html).toMatch(
-      /<a class="[^"]*min-h-11[^"]*" href="\/trieu-chung\?tu=dot-om&amp;dot=ep-1">.*Phân loại triệu chứng.*<\/a><\/section>$/,
+      /<a class="[^"]*min-h-11[^"]*" href="\/trieu-chung\?tu=dot-om&amp;dot=ep-1">.*>Kiểm tra triệu chứng<.*<\/a><\/section>$/,
     );
     expect(html).toContain(`d="${ICON_PATHS.chevronRight}"`);
   });

@@ -12,6 +12,13 @@ describe("ConditionsScreen", () => {
     expect(html).toContain(`>${CONDITIONS.title}</h1>`);
     // Spec 2026-12-24 (lần 2) R39: triage comes back to this page.
     expect(html).toContain('href="/trieu-chung?tu=benh"');
+    // Spec 2026-12-24 (lần 2) R42: the button and the sentence above it.
+    expect(html).toMatch(
+      /<a [^>]*href="\/trieu-chung\?tu=benh"[^>]*>Kiểm tra triệu chứng<\/a>/,
+    );
+    expect(html).toContain(
+      "Khi bé có dấu hiệu lạ, dùng Kiểm tra triệu chứng hoặc hỏi bác sĩ.</p>",
+    );
     expect(html).toContain('href="tel:115"');
     expect(html).toContain("bg-danger-solid");
     expect(html.match(/<details[^>]*class="group glass/g)).toHaveLength(

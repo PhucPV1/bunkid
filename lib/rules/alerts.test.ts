@@ -88,7 +88,7 @@ describe("homeAlerts — temperature", () => {
       },
     ]);
     expect(alerts([temp(2, 38.5)], 100, NO_DATA, true)[0].message).toBe(
-      "Bé đang sốt — xem Phân loại triệu chứng.",
+      "Bé đang sốt — xem Kiểm tra triệu chứng.",
     );
   });
   it("prefers very high fever and low temperature messages", () => {

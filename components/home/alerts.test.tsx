@@ -84,12 +84,13 @@ describe("AlertBanners with the invite", () => {
       .slice(1)
       .find((part) => part.includes(text)) ?? "";
 
-  it("yellow: the question and two buttons after Phân loại triệu chứng", () => {
+  // Spec 2026-12-24 (lần 2) R42: the screen is called Kiểm tra triệu chứng.
+  it("yellow: the question and two buttons after Kiểm tra triệu chứng", () => {
     const html = render([fever, pale], invite("fever"));
     const banner = bannerWith(html, ">Bé sốt nhẹ</p>");
     const order = [
       ">Bé sốt nhẹ</p>",
-      ">Phân loại triệu chứng</a>",
+      ">Kiểm tra triệu chứng</a>",
       `>${QUESTION}</p>`,
       ">Bắt đầu đợt ốm</button>",
       ">Không</button>",
@@ -102,15 +103,15 @@ describe("AlertBanners with the invite", () => {
     expect(bannerWith(html, ">Phân bạc màu</p>")).not.toContain(QUESTION);
   });
 
-  it("red: after Gọi 115 and Phân loại triệu chứng, in the banner's own colours", () => {
+  it("red: after Gọi 115 and Kiểm tra triệu chứng, in the banner's own colours", () => {
     const html = render([feverHigh, red], invite("fever-high"));
     const banner = bannerWith(html, "Sốt rất cao");
     expect(banner.indexOf("Gọi 115</a>")).toBeLessThan(
       banner.indexOf(QUESTION),
     );
-    expect(banner.indexOf(">Phân loại triệu chứng</a>")).toBeLessThan(
-      banner.indexOf(QUESTION),
-    );
+    const triage = banner.indexOf(">Kiểm tra triệu chứng</a>");
+    expect(triage).toBeGreaterThan(-1);
+    expect(triage).toBeLessThan(banner.indexOf(QUESTION));
     expect(banner).toMatch(
       /<button[^>]*min-h-11[^>]*border-on-danger[^>]*>Bắt đầu đợt ốm/,
     );

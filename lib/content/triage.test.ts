@@ -3,6 +3,14 @@ import { CONDITIONS } from "./conditions";
 import { TRIAGE } from "./triage";
 
 describe("content/triage.vi.json (spec §6.6, §10.2)", () => {
+  // Spec 2026-12-24 (lần 2) R42.
+  it("is called Kiểm tra triệu chứng, also in its last home-care line", () => {
+    expect(TRIAGE.title).toBe("Kiểm tra triệu chứng");
+    expect(TRIAGE.homeCare.at(-1)).toBe(
+      "Làm lại kiểm tra này khi bé có thêm dấu hiệu mới.",
+    );
+  });
+
   it("every question has a source, a review date, a known group and a unique code", () => {
     const groups = new Set(TRIAGE.groups.map((g) => g.code));
     const codes = TRIAGE.questions.map((q) => q.code);
