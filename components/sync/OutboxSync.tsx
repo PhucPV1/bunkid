@@ -6,6 +6,7 @@ import { REFRESH_AFTER_FLUSH } from "@/lib/data/outbox";
 import { outboxDeps } from "@/lib/data/outboxDeps";
 import { flushRequests } from "@/lib/data/outboxEvents";
 import { flushOutbox } from "@/lib/data/outboxFlush";
+import { outboxRunner } from "@/lib/data/outboxRunner";
 
 const FLUSH_EVERY_MS = 30_000;
 
@@ -21,50 +22,35 @@ async function withOutboxLock<T>(fn: () => Promise<T>): Promise<T | null> {
 }
 
 // Sends queued writes at start-up, when the network comes back, every 30 s
-// while online, and right after each new write (spec §9).
+// while online, and right after each new write (spec §9); and once more when
+// the hold of a delete ends (spec 2026-12-24 lần 2, R75: outboxRunner).
 export function OutboxSync() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
     const deps = outboxDeps();
-    let running = false;
-    let again = false;
+    const runner = outboxRunner({
+      online: () => navigator.onLine,
+      flush: () => withOutboxLock(() => flushOutbox(deps)),
+      onChanged: () => {
+        for (const queryKey of REFRESH_AFTER_FLUSH)
+          void queryClient.invalidateQueries({ queryKey });
+      },
+      onError: (error) =>
+        console.warn("Không gửi được dữ liệu chờ đồng bộ", error),
+      now: () => Date.now(),
+    });
+    const run = () => void runner.run();
 
-    async function run() {
-      if (!navigator.onLine) return;
-      // A write queued during a flush is not in that flush's snapshot: run again after.
-      if (running) {
-        again = true;
-        return;
-      }
-      running = true;
-      let blocked = false;
-      try {
-        const result = await withOutboxLock(() => flushOutbox(deps));
-        blocked = result?.blocked ?? false;
-        if (result && result.sent + result.dropped > 0) {
-          for (const queryKey of REFRESH_AFTER_FLUSH)
-            void queryClient.invalidateQueries({ queryKey });
-        }
-      } catch (error) {
-        console.warn("Không gửi được dữ liệu chờ đồng bộ", error);
-      } finally {
-        running = false;
-        const rerun = again && !blocked;
-        again = false;
-        if (rerun) void run();
-      }
-    }
-
-    void run();
-    const timer = window.setInterval(() => void run(), FLUSH_EVERY_MS);
-    const onOnline = () => void run();
-    window.addEventListener("online", onOnline);
-    const stopListening = flushRequests.listen(() => void run());
+    run();
+    const timer = window.setInterval(run, FLUSH_EVERY_MS);
+    window.addEventListener("online", run);
+    const stopListening = flushRequests.listen(run);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("online", onOnline);
+      window.removeEventListener("online", run);
       stopListening();
+      runner.stop();
     };
   }, [queryClient]);
 
