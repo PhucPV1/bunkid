@@ -3,6 +3,7 @@ import { StepRow } from "@/components/quick/StepRow";
 import { FIELD_LABEL } from "@/components/quick/styles";
 import {
   editLengthText,
+  LENGTH_UNSET,
   stepMinutes,
   type EditLength,
 } from "@/lib/rules/editTimes";
@@ -21,12 +22,15 @@ const QUESTION: Record<TimerType, string> = {
 export function MinutesField({
   type,
   length,
+  unset = false,
   disabled,
   onMinutes,
   onStep,
 }: {
   type: TimerType;
   length: EditLength;
+  // Spec 2026-12-24 (lần 2) R69: a new log whose length was not chosen yet.
+  unset?: boolean;
   // True while the start field holds no valid time (R26).
   disabled: boolean;
   onMinutes: (minutes: number) => void;
@@ -68,7 +72,7 @@ export function MinutesField({
         }}
       >
         <span className="text-base font-bold text-ink">
-          {editLengthText(length)}
+          {unset ? LENGTH_UNSET : editLengthText(length)}
         </span>
       </StepRow>
     </div>

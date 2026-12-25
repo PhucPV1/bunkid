@@ -13,6 +13,8 @@ import { describeLog } from "@/lib/rules/describeLog";
 import {
   editLength,
   editTimes,
+  lengthAsk,
+  lengthUnset,
   openTimes,
   sameTimes,
   stepMinutes,
@@ -71,6 +73,9 @@ export function LogEditSheet({
   const latest = useRef(times);
   const [note, setNote] = useState(log?.note ?? "");
   const [message, setMessage] = useState<string | null>(null);
+  // Spec 2026-12-24 (lần 2) R69: "Lưu" was pressed on a new log that had no
+  // length; the line that asks for one stays until one is chosen.
+  const [asked, setAsked] = useState(false);
   // What the form held when it opened, to tell whether the user has changed anything.
   const [opened] = useState(() => ({
     fields: JSON.stringify({ type, values, note }),
@@ -92,6 +97,7 @@ export function LogEditSheet({
     (JSON.stringify({ type, values, note }) !== opened.fields ||
       !sameTimes(times, opened.times));
   const category = categoryOf(type);
+  const lengthLine = asked && !log ? lengthAsk(type, times) : null;
 
   function changeValues(next: QuickValues) {
     if (type !== "medicine") {
@@ -108,18 +114,33 @@ export function LogEditSheet({
     setTimes(latest.current);
   }
 
+  // R70: on a new log the length is counted back from this minute when it
+  // would end after it; a saved log keeps its start.
+  function chooseMinutes(minutes: number) {
+    edit(
+      log
+        ? { kind: "minutes", minutes }
+        : { kind: "minutes", minutes, endBy: new Date() },
+    );
+  }
+
   function step(dir: -1 | 1): boolean {
     const minutes = stepMinutes(
       editLength(latest.current, allowOpenEnd, new Date()),
       dir,
     );
     if (minutes === null) return false;
-    edit({ kind: "minutes", minutes });
+    chooseMinutes(minutes);
     return true;
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!log && lengthAsk(type, times) !== null) {
+      setAsked(true);
+      setMessage(null);
+      return;
+    }
     const built = buildLogPatch({
       type,
       values,
@@ -180,9 +201,9 @@ export function LogEditSheet({
         readOnly ? undefined : (
           <div className="flex flex-col gap-2">
             <MedicineWarnings warnings={warnings} />
-            {message && (
+            {(lengthLine ?? message) && (
               <p role="alert" className="text-[15px] text-danger">
-                {message}
+                {lengthLine ?? message}
               </p>
             )}
             <Button
@@ -267,8 +288,9 @@ export function LogEditSheet({
               <MinutesField
                 type={type as TimerType}
                 length={editLength(times, allowOpenEnd, new Date())}
+                unset={!log && lengthUnset(times)}
                 disabled={!startValid}
-                onMinutes={(minutes) => edit({ kind: "minutes", minutes })}
+                onMinutes={chooseMinutes}
                 onStep={step}
               />
             )}
