@@ -10,7 +10,8 @@ describe("ConditionsScreen", () => {
     expect(html).toMatch(/<a[^>]*href="\/tien-ich"[^>]*>.*Chăm sóc<\/a>/);
     expect(html).not.toContain('href="/suc-khoe"');
     expect(html).toContain(`>${CONDITIONS.title}</h1>`);
-    expect(html).toContain('href="/trieu-chung"');
+    // Spec 2026-12-24 (lần 2) R39: triage comes back to this page.
+    expect(html).toContain('href="/trieu-chung?tu=benh"');
     expect(html).toContain('href="tel:115"');
     expect(html).toContain("bg-danger-solid");
     expect(html.match(/<details[^>]*class="group glass/g)).toHaveLength(

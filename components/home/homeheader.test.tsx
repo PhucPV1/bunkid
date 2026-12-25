@@ -48,8 +48,9 @@ describe("HomeHeaderView", () => {
     expect(day).not.toContain("Xin chào");
   });
 
-  it("has an emergency button that opens /khan-cap", () => {
-    expect(day).toContain('href="/khan-cap"');
+  // Spec 2026-12-24 (lần 2) R39: the page comes back to Hôm nay.
+  it("has an emergency button that opens /khan-cap, saying it came from Hôm nay", () => {
+    expect(day).toContain('href="/khan-cap?tu=hom-nay"');
     expect(day).toContain('aria-label="Khẩn cấp"');
     expect(day).toContain("text-danger");
     expect(day).toContain(`d="${ICON_PATHS.phone}"`);

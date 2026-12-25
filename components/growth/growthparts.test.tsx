@@ -380,7 +380,8 @@ describe("GrowthAlertCard", () => {
     const onWhy = vi.fn();
     const card = <GrowthAlertCard alert={alert()} onWhy={onWhy} />;
     const html = renderToStaticMarkup(card);
-    expect(html).toContain('href="/bao-cao"');
+    // Spec 2026-12-24 (lần 2) R39: the report comes back to Tăng trưởng.
+    expect(html).toContain('href="/bao-cao?tu=tang-truong"');
     expect(html).toContain(">Báo cáo cho bác sĩ</a>");
     expect(html.match(/min-h-11/g)).toHaveLength(2);
     const [why] = findElements(

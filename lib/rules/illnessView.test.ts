@@ -280,9 +280,10 @@ describe("homeEpisodeCard", () => {
   const card = (logs: LogLike[] | undefined, at = now) =>
     homeEpisodeCard({ episode: open, logs, now: at });
 
+  // Spec 2026-12-24 (lần 2) R39: the episode's page comes back to Hôm nay.
   it("leads to the episode's page and names the day it is on", () => {
     expect(card([])).toEqual({
-      href: "/dot-om/chi-tiet?id=ab-12",
+      href: "/dot-om/chi-tiet?id=ab-12&tu=hom-nay",
       title: "Đang ốm · ngày 3",
       sub: "Chưa đo nhiệt độ",
     });
@@ -315,7 +316,7 @@ describe("homeEpisodeCard", () => {
 
   it("has no line under the title until the episode's logs have loaded", () => {
     expect(card(undefined)).toEqual({
-      href: "/dot-om/chi-tiet?id=ab-12",
+      href: "/dot-om/chi-tiet?id=ab-12&tu=hom-nay",
       title: "Đang ốm · ngày 3",
       sub: null,
     });

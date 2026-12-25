@@ -66,7 +66,9 @@ describe("StatsSection", () => {
     const html = renderToStaticMarkup(
       <StatsSection tiles={tiles} totals={null} vitaminD={null} />,
     );
-    const link = html.match(/<a [^>]*href="\/thong-ke"[^>]*>/)?.[0] ?? "";
+    // Spec 2026-12-24 (lần 2) R39: the page comes back to Hôm nay.
+    const link =
+      html.match(/<a [^>]*href="\/thong-ke\?tu=hom-nay"[^>]*>/)?.[0] ?? "";
     expect(link).toContain("min-h-11");
     expect(link).toContain("text-[13px]");
     expect(link).toContain("font-semibold");

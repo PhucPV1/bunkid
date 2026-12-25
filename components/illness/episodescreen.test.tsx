@@ -294,7 +294,7 @@ describe("EpisodeScreen", () => {
     expect(html).toContain(">Chưa có lần đo nào trong đợt này.</p>");
     expect(html).toContain(">So với thường ngày</h2>");
     expect(html).toMatch(
-      /<a[^>]*href="\/bao-cao\?dot=past"[^>]*>.*Báo cáo cho bác sĩ<\/a>/,
+      /<a[^>]*href="\/bao-cao\?dot=past&amp;tu=dot-om"[^>]*>.*Báo cáo cho bác sĩ<\/a>/,
     );
     expect(html).not.toContain("Bé đã khỏi");
     expect(html).not.toContain(">Triệu chứng</button>");
@@ -376,11 +376,13 @@ describe("EpisodeBody", () => {
 
   // Spec §6.3 item 7 and §9 (board "Đợt ốm · A"): a full-width link styled
   // as the main button, with the document icon, above "Bé đã khỏi".
+  // Spec 2026-12-24 (lần 2) R39: both links say which episode they left.
   it("Báo cáo cho bác sĩ opens the report on this episode", () => {
     const html = renderToStaticMarkup(body(false));
     expect(html).toMatch(
-      /<a class="[^"]*bg-accent[^"]*min-h-\[50px\][^"]*w-full[^"]*" href="\/bao-cao\?dot=open">/,
+      /<a class="[^"]*bg-accent[^"]*min-h-\[50px\][^"]*w-full[^"]*" href="\/bao-cao\?dot=open&amp;tu=dot-om">/,
     );
+    expect(html).toContain('href="/trieu-chung?tu=dot-om&amp;dot=open"');
     expect(html).toMatch(
       new RegExp(`d="${ICON_PATHS.doc}".*Báo cáo cho bác sĩ</a>`),
     );

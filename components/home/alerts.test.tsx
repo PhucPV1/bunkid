@@ -39,7 +39,8 @@ describe("AlertBanners", () => {
     expect(html).toContain(`d="${ICON_PATHS.phone}"`);
     expect(html).toContain("Gọi 115</a>");
     expect(html).toContain("border-on-danger");
-    expect(html).toContain('href="/trieu-chung"');
+    // Spec 2026-12-24 (lần 2) R39: the page comes back to Hôm nay.
+    expect(html).toContain('href="/trieu-chung?tu=hom-nay"');
   });
 
   it("yellow: glass card with a warn border; triage only for fever", () => {
@@ -47,7 +48,8 @@ describe("AlertBanners", () => {
     expect(html.match(/border-warn!/g)).toHaveLength(2);
     expect(html).toContain("text-warn-ink");
     expect(html).toContain(">Bé sốt nhẹ</p>");
-    expect(html.match(/href="\/trieu-chung"/g)).toHaveLength(1);
+    expect(html.match(/href="\/trieu-chung\?tu=hom-nay"/g)).toHaveLength(1);
+    expect(html).not.toContain('href="/trieu-chung"');
     expect(html).not.toContain("tel:115");
   });
 

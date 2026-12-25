@@ -398,7 +398,7 @@ describe("HealthScreen: habits in Cần chú ý", () => {
 
   it("tummy time short: a warn row that opens the Chiều cao page", () => {
     const page = render({ logs: loaded(everyDay("tummy", 15)) });
-    const row = link(page, "/tang-truong/chieu-cao");
+    const row = link(page, "/tang-truong/chieu-cao?tu=lon-len");
     expect(row).toContain(">Nằm sấp còn ít</span>");
     expect(row).toContain(
       '<span class="text-[13px] font-semibold text-warn">15 phút mỗi ngày · nên từ 30 phút</span>',

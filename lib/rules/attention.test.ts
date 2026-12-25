@@ -213,7 +213,8 @@ describe("habitAttention", () => {
         title: "Nằm sấp còn ít",
         detail: TUMMY,
         tone: "warn",
-        href: "/tang-truong/chieu-cao",
+        // Spec 2026-12-24 (lần 2) R39: the page comes back to Lớn lên.
+        href: "/tang-truong/chieu-cao?tu=lon-len",
       },
     ]);
   });

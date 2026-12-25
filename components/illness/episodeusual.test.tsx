@@ -26,7 +26,7 @@ const ROWS: UsualView = {
   ],
 };
 const card = (view: UsualView) =>
-  renderToStaticMarkup(<EpisodeUsual view={view} />);
+  renderToStaticMarkup(<EpisodeUsual view={view} episodeId="ep-1" />);
 
 // Spec 2026-11-26 §5.4 and §6.3 item 5 (board "Đợt ốm · A").
 describe("EpisodeUsual", () => {
@@ -54,10 +54,11 @@ describe("EpisodeUsual", () => {
     expect(order[0]).toBeGreaterThan(-1);
   });
 
+  // Spec 2026-12-24 (lần 2) R39: the link names the episode it was on.
   it("ends with the way to symptom triage, a touch target of 44 px", () => {
     const html = card(ROWS);
     expect(html).toMatch(
-      /<a class="[^"]*min-h-11[^"]*" href="\/trieu-chung">.*Phân loại triệu chứng.*<\/a><\/section>$/,
+      /<a class="[^"]*min-h-11[^"]*" href="\/trieu-chung\?tu=dot-om&amp;dot=ep-1">.*Phân loại triệu chứng.*<\/a><\/section>$/,
     );
     expect(html).toContain(`d="${ICON_PATHS.chevronRight}"`);
   });
@@ -71,6 +72,6 @@ describe("EpisodeUsual", () => {
     expect(html).toMatch(/<p[^>]*>Chưa đủ dữ liệu trước khi ốm để so\.<\/p>/);
     expect(html).not.toContain("so với trung bình");
     expect(html).not.toContain("rounded-full");
-    expect(html).toContain('href="/trieu-chung"');
+    expect(html).toContain('href="/trieu-chung?tu=dot-om&amp;dot=ep-1"');
   });
 });

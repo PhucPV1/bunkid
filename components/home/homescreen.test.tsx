@@ -636,7 +636,7 @@ describe("HomeScreen with an open illness episode", () => {
       "Đang sốt · 38,5°C\u00a0lúc\u00a011:50",
       ">Đang ngủ<",
     ]);
-    expect(html).toContain('href="/dot-om/chi-tiet?id=ep1"');
+    expect(html).toContain('href="/dot-om/chi-tiet?id=ep1&amp;tu=hom-nay"');
     expect(html).not.toContain(QUESTION);
     expect(useRangeLogs).toHaveBeenLastCalledWith(
       "b1",
