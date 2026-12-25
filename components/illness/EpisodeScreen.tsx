@@ -87,13 +87,17 @@ export function EpisodeBody({
       />
       <FeverChartCard chart={feverChartModel(logs, episode, now, visitTimes)} />
       <EpisodeDayList rows={dayRows(logs, episode, now)} onEdit={onEditDay} />
-      <EpisodeUsual view={usualView(logs, episode, now)} />
+      <EpisodeUsual
+        view={usualView(logs, episode, now)}
+        episodeId={episode.id}
+      />
       {visits}
       {/* Spec §6.3 item 7: the report of this episode (§9), then, while it
-          is open, "Bé đã khỏi". */}
+          is open, "Bé đã khỏi". Spec 2026-12-24 (lần 2) R39: tu makes the
+          report come back to this episode. */}
       <div className="flex flex-col gap-2.5">
         <Link
-          href={`/bao-cao?dot=${episode.id}`}
+          href={`/bao-cao?dot=${episode.id}&tu=dot-om`}
           className={buttonClass({ block: true })}
         >
           <Icon name="doc" size={20} />

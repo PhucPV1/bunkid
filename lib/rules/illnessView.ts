@@ -287,7 +287,8 @@ export function homeEpisodeCard(input: {
     }
   }
   return {
-    href: episodeHref(episode.id),
+    // Spec 2026-12-24 (lần 2) R39: the episode's page comes back to Hôm nay.
+    href: `${episodeHref(episode.id)}&tu=hom-nay`,
     title: `Đang ốm · ngày ${episodeDayCount(episode, now)}`,
     sub,
   };

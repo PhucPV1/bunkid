@@ -14,7 +14,8 @@ const TONE: Record<GrowthAlertLevel, { card: string; solid: string }> = {
   },
 };
 
-// Spec 2026-11-25 §5.3: one growth alert at the top of the page.
+// Spec 2026-11-25 §5.3: one growth alert at the top of the page. Spec
+// 2026-12-24 (lần 2) R39: the report it opens comes back to Tăng trưởng.
 export function GrowthAlertCard({
   alert,
   onWhy,
@@ -45,7 +46,7 @@ export function GrowthAlertCard({
       <p className="text-[15px] leading-5 font-bold">{alert.advice}</p>
       <div className="flex flex-wrap gap-2">
         <Link
-          href="/bao-cao"
+          href="/bao-cao?tu=tang-truong"
           className={cx(
             "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold",
             tone.solid,

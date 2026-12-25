@@ -18,7 +18,7 @@ export function ConditionsScreen() {
       <p className="px-1 text-base text-ink">{CONDITIONS.intro}</p>
       <div className="flex flex-col gap-2.5">
         <Link
-          href="/trieu-chung"
+          href="/trieu-chung?tu=benh"
           className={buttonClass({
             variant: "secondary",
             size: "md",

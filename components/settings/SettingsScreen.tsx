@@ -100,7 +100,7 @@ export function SettingsScreen({
           label="Cài Kim Bun lên màn hình chính"
           icon="phoneApp"
           iconColor="cat-temp"
-          href="/cai-app"
+          href="/cai-app?tu=cai-dat"
         />
       </ListGroup>
 

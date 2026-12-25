@@ -49,8 +49,9 @@ export function HomeHeaderView({
         >
           <Icon name="sliders" size={20} />
         </Link>
+        {/* Spec 2026-12-24 (lần 2) R39: tu makes the page come back here. */}
         <Link
-          href="/khan-cap"
+          href="/khan-cap?tu=hom-nay"
           aria-label="Khẩn cấp"
           className="glass inline-flex size-11 items-center justify-center rounded-full text-danger"
         >

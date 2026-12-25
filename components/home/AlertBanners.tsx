@@ -69,9 +69,10 @@ export function AlertBanners({
                 <Icon name="phone" size={18} />
                 Gọi 115
               </a>
-              {/* Spec §7.4 (spec gốc): red banners also open symptom triage. */}
+              {/* Spec §7.4 (spec gốc): red banners also open symptom triage.
+                  Spec 2026-12-24 (lần 2) R39: tu makes it come back here. */}
               <Link
-                href="/trieu-chung"
+                href="/trieu-chung?tu=hom-nay"
                 className={`${PILL} border border-on-danger`}
               >
                 Phân loại triệu chứng
@@ -90,7 +91,7 @@ export function AlertBanners({
             <p className="text-base font-semibold">{alert.message}</p>
             {alert.key === "fever" && (
               <Link
-                href="/trieu-chung"
+                href="/trieu-chung?tu=hom-nay"
                 className={`${PILL} mt-3 border border-warn`}
               >
                 Phân loại triệu chứng

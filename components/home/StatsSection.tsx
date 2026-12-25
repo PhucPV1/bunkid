@@ -10,6 +10,7 @@ const LINE = "px-1 text-[13px] leading-[18px] text-muted tabular-nums";
 // Spec 2026-11-19 §3.5: the tiles, then one sentence per yellow or red rating
 // (in tile order), then the totals line when there is something to total.
 // Spec 2026-12-24 (lần 2) R23: the time of today's Vitamin D comes last.
+// R39: the link to Thống kê says it came from Hôm nay.
 export function StatsSection({
   tiles,
   totals,
@@ -25,7 +26,7 @@ export function StatsSection({
       <div className="flex items-center justify-between">
         <h2 className={GROUP_LABEL}>24 giờ qua</h2>
         <Link
-          href="/thong-ke"
+          href="/thong-ke?tu=hom-nay"
           className="inline-flex min-h-11 items-center gap-0.5 px-1 text-[13px] font-semibold text-accent-text"
         >
           Thống kê
