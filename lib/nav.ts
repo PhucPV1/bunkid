@@ -178,3 +178,70 @@ export function activeTab(pathname: string): TabKey | null {
 export function showsTabTimer(pathname: string): boolean {
   return pathname !== "/";
 }
+
+// Spec 2026-12-24 (lần 2) R38–R40: the back button of a page.
+export type Back = { href: string; label: string };
+
+const BACK_HOME: Back = { href: "/", label: "Hôm nay" };
+const BACK_GROW: Back = { href: "/suc-khoe", label: "Lớn lên" };
+const BACK_CARE: Back = { href: "/tien-ich", label: "Chăm sóc" };
+const BACK_EPISODES: Back = { href: "/dot-om", label: "Đợt ốm" };
+const BACK_GROWTH: Back = { href: "/tang-truong", label: "Tăng trưởng" };
+
+// R38: where a page goes back to when the address does not say where the
+// user came from. The last three pages keep the button they had.
+const BACK_DEFAULT = {
+  "/khan-cap": BACK_CARE,
+  "/dot-om": BACK_CARE,
+  "/trieu-chung": BACK_CARE,
+  "/benh-thuong-gap": BACK_CARE,
+  "/bao-cao": BACK_CARE,
+  "/on-trang": BACK_CARE,
+  "/nhac": BACK_CARE,
+  "/bong-be": BACK_CARE,
+  "/dot-om/chi-tiet": BACK_EPISODES,
+  "/thong-ke": BACK_GROW,
+  "/tang-truong/chieu-cao": BACK_GROWTH,
+  "/cai-app": { href: "/", label: "Quay lại" },
+} satisfies Record<string, Back>;
+
+export type BackPage = keyof typeof BACK_DEFAULT;
+
+// R39: the values of `tu` each page knows. "episode" is the episode the
+// address names in `dot`.
+const BACK_FROM: Partial<Record<BackPage, Record<string, Back | "episode">>> = {
+  "/khan-cap": { "hom-nay": BACK_HOME },
+  "/trieu-chung": {
+    "hom-nay": BACK_HOME,
+    "dot-om": "episode",
+    benh: { href: "/benh-thuong-gap", label: "Bệnh thường gặp" },
+  },
+  "/thong-ke": { "hom-nay": BACK_HOME },
+  "/dot-om/chi-tiet": { "hom-nay": BACK_HOME },
+  "/bao-cao": { "dot-om": "episode", "tang-truong": BACK_GROWTH },
+  "/tang-truong/chieu-cao": { "lon-len": BACK_GROW },
+  "/cai-app": { "cai-dat": { href: "/cai-dat", label: "Cài đặt" } },
+};
+
+// R40. `params` is the query of the address (useSearchParams); without it,
+// or with a `tu` the page has no row for, the page's default comes back.
+// `tu` only picks a row of the table and is never used as an address; `dot`
+// is only ever the encoded value of `id`.
+export function backFor(
+  page: BackPage,
+  params?: { get(name: string): string | null } | null,
+): Back {
+  const rows = BACK_FROM[page];
+  const from = params?.get("tu");
+  // hasOwn: "constructor" and the like are not rows.
+  if (!rows || !from || !Object.hasOwn(rows, from)) return BACK_DEFAULT[page];
+  const back = rows[from];
+  if (back !== "episode") return back;
+  const dot = params?.get("dot");
+  return dot
+    ? {
+        href: `/dot-om/chi-tiet?id=${encodeURIComponent(dot)}`,
+        label: BACK_EPISODES.label,
+      }
+    : BACK_EPISODES;
+}
