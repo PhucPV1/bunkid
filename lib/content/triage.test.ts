@@ -33,6 +33,19 @@ describe("content/triage.vi.json (spec §6.6, §10.2)", () => {
     ]);
   });
 
+  // Spec 2026-12-24 (lần 2) R49: where the room is small a group goes by its
+  // short name. Only the one long name has one.
+  it("Hành vi, ăn bú has the short name Hành vi; the other groups have none", () => {
+    expect(TRIAGE.groups.map((g) => [g.code, g.short])).toEqual([
+      ["fever", undefined],
+      ["breathing", undefined],
+      ["digestion", undefined],
+      ["skin", undefined],
+      ["behaviour", "Hành vi"],
+      ["other", undefined],
+    ]);
+  });
+
   it("has a red question for every mandatory danger sign that is not a temperature", () => {
     const red = new Set(
       TRIAGE.questions.filter((q) => q.level === "red").map((q) => q.code),
