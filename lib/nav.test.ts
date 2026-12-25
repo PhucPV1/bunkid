@@ -204,24 +204,9 @@ describe("Lớn lên and Tiện ích items", () => {
     ]);
   });
 
-  // Spec 2026-12-24 R33, R34: no photos card; every card has its art icon.
-  it("Tiện ích: three cards with a one-line description and an art icon each", () => {
-    expect(nav.TOOLS.map(brief)).toEqual([
-      [
-        "Ồn trắng",
-        "/on-trang",
-        "wave",
-        "cat-sleep",
-        "Tiếng ồn đều giúp bé dễ ngủ",
-      ],
-      ["Nhạc", "/nhac", "music", "cat-feed", "Danh sách nhạc cho bé"],
-      ["Bồng bế", "/bong-be", "hands", "cat-tummy", "Tư thế bế, ợ hơi, cho bú"],
-    ]);
-    expect(nav.TOOLS.map((item) => item.art)).toEqual([
-      "noise",
-      "music",
-      "holding",
-    ]);
+  // Spec 2026-12-24 (lần 2) R35: the three cards became the Dỗ bé tiles.
+  it("the list of the old Tiện ích cards is gone", () => {
+    expect(Object.keys(nav)).not.toContain("TOOLS");
   });
 });
 
