@@ -19,6 +19,11 @@ import { useToast } from "@/components/ui/Toast";
 import { toVietnameseError } from "@/lib/data/errors";
 import { cacheHasLog } from "@/lib/data/logCache";
 import {
+  cancelHeldDelete,
+  releaseHold,
+  type HeldDelete,
+} from "@/lib/data/outbox";
+import {
   logsKey,
   toRunning,
   useDeleteLog,
@@ -45,6 +50,7 @@ import {
 } from "@/lib/rules/timer";
 import {
   canResume,
+  DELETE_SENT,
   instantToast,
   stopToast,
   stoppedOnly,
@@ -126,6 +132,10 @@ export type QuickActionsValue = {
   // Spec 2026-12-24 (lần 2) R72: shows a toast with its "Hoàn tác", for the
   // sheets a page opens itself ("Thêm bản ghi", "Bản ghi").
   showUndo: (toast: UndoToast) => void;
+  // R74–R77: the toast of a deleted log. With `held` it carries "Hoàn tác"
+  // and closes when the hold ends; without (a timer that was running) it
+  // only says what was deleted.
+  showDeleted: (message: string, held: HeldDelete | null) => void;
 };
 
 const QuickActionsContext = createContext<QuickActionsValue | null>(null);
@@ -196,6 +206,37 @@ export function QuickActionsProvider({
     });
   }
 
+  function showDeleted(message: string, held: HeldDelete | null) {
+    if (!held) {
+      toast(message);
+      return;
+    }
+    toast(
+      message,
+      {
+        label: UNDO_LABEL,
+        onAction: () => {
+          cancelHeldDelete(queryClient, held).then(
+            (taken) => {
+              // R76: its time had come; it may have been sent already.
+              if (!taken) toast(undoFailedMessage(DELETE_SENT));
+            },
+            (error: unknown) =>
+              toast(undoFailedMessage(toVietnameseError(error))),
+          );
+        },
+      },
+      {
+        // R75: the toast closes when the hold ends. Another toast in its
+        // place takes "Hoàn tác" away, so the delete goes out then.
+        until: held.holdUntil,
+        onReplaced: () => {
+          releaseHold(held.entryId).catch(() => {});
+        },
+      },
+    );
+  }
+
   function afterStop(log: LogRow, endedAt: Date) {
     const item = stopToast(log, endedAt);
     if (shouldAskPumpAmounts(log, member, userId)) {
@@ -239,6 +280,7 @@ export function QuickActionsProvider({
     openLate: () => setLate(true),
     openStopAt: setStopAt,
     showUndo,
+    showDeleted,
   };
 
   return (

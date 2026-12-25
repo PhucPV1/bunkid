@@ -18,7 +18,7 @@ import {
 } from "@/lib/rules/timer";
 import { supabase } from "@/lib/supabase/client";
 import type { LogRow } from "@/lib/supabase/rows";
-import { enqueueLogChange, withPending } from "./outbox";
+import { enqueueHeldDelete, enqueueLogChange, withPending } from "./outbox";
 
 export const logsKey = (babyId: string) => ["logs", babyId] as const;
 
@@ -347,6 +347,17 @@ export function useDeleteLog(babyId: string, userId: string) {
         userId,
         row: null,
       }),
+  });
+}
+
+// Spec 2026-12-24 (lần 2) R74, R75: a delete that waits in the outbox and can
+// be taken back meanwhile. Resolves to what cancelHeldDelete needs.
+export function useHoldDelete(babyId: string, userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (id: string) =>
+      enqueueHeldDelete(queryClient, { rowId: id, babyId, userId }),
   });
 }
 

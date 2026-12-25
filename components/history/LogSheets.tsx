@@ -1,4 +1,5 @@
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
+import type { HeldDelete } from "@/lib/data/outbox";
 import { canModifyLog, type HistorySheet } from "@/lib/rules/history";
 import { ageDays } from "@/lib/rules/time";
 import type { UndoToast } from "@/lib/rules/undo";
@@ -16,6 +17,7 @@ export function LogSheets({
   now,
   nameOf,
   onSaved,
+  onDeleted,
   onClose,
 }: {
   sheet: HistorySheet<LogRow> | null;
@@ -28,6 +30,8 @@ export function LogSheets({
   // Spec 2026-12-24 (lần 2) R72: the toast of a log written or changed in
   // "Thêm bản ghi" or "Bản ghi".
   onSaved?: (toast: UndoToast) => void;
+  // R74, R77: the toast of a log deleted in "Bản ghi".
+  onDeleted?: (message: string, held: HeldDelete | null) => void;
   onClose: () => void;
 }) {
   if (!sheet) return null;
@@ -53,6 +57,7 @@ export function LogSheets({
       recentLogs={rows}
       ageDays={ageDays(baby.dob, now)}
       onSaved={onSaved}
+      onDeleted={onDeleted}
       onClose={onClose}
     />
   );

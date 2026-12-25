@@ -7,7 +7,8 @@ import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
-import { useDeleteLog, useSaveLog } from "@/lib/data/logs";
+import { useDeleteLog, useHoldDelete, useSaveLog } from "@/lib/data/logs";
+import type { HeldDelete } from "@/lib/data/outbox";
 import { medicineWarnings } from "@/lib/rules/alerts";
 import { describeLog } from "@/lib/rules/describeLog";
 import {
@@ -33,7 +34,13 @@ import { changeMedicineForm } from "@/lib/rules/medicineForm";
 import type { QuickValues } from "@/lib/rules/quickEntry";
 import { formatVnTime } from "@/lib/rules/time";
 import type { TimerType } from "@/lib/rules/timerMinutes";
-import { editedToast, loggedToast, type UndoToast } from "@/lib/rules/undo";
+import {
+  deletedMessage,
+  deleteHeld,
+  editedToast,
+  loggedToast,
+  type UndoToast,
+} from "@/lib/rules/undo";
 import type { LogRow } from "@/lib/supabase/rows";
 import { categoryOf } from "@/lib/ui/categories";
 import { MinutesField } from "./MinutesField";
@@ -47,6 +54,7 @@ export function LogEditSheet({
   recentLogs,
   ageDays = null,
   onSaved,
+  onDeleted,
   onClose,
 }: {
   babyId: string;
@@ -60,10 +68,14 @@ export function LogEditSheet({
   // Spec 2026-12-24 (lần 2) R72: the toast of what "Lưu" just wrote, with
   // its undo. Called right before onClose.
   onSaved?: (toast: UndoToast) => void;
+  // R74, R77: the words of the toast of a delete, and what takes the delete
+  // back; null for a timer that was running, which cannot come back.
+  onDeleted?: (message: string, held: HeldDelete | null) => void;
   onClose: () => void;
 }) {
   const save = useSaveLog(babyId, userId);
   const remove = useDeleteLog(babyId, userId);
+  const hold = useHoldDelete(babyId, userId);
   const formId = useId();
   const [type, setType] = useState<LogType>(
     () => (log?.type as LogType | undefined) ?? "breast",
@@ -98,7 +110,8 @@ export function LogEditSheet({
     !log && type === "medicine" && values.antipyretic === true && startValid
       ? medicineWarnings({ logs: recentLogs, at: startAt })
       : [];
-  const busy = save.isPending || remove.isPending;
+  const deletePending = remove.isPending || hold.isPending;
+  const busy = save.isPending || deletePending;
   const dirty =
     !readOnly &&
     (JSON.stringify({ type, values, note }) !== opened.fields ||
@@ -181,10 +194,26 @@ export function LogEditSheet({
   function deleteLog() {
     setDeleting(false);
     if (!log) return;
-    remove.mutate(log.id, {
-      onSuccess: onClose,
-      onError: (error) => setMessage(toVietnameseError(error)),
-    });
+    const message = deletedMessage(log, new Date());
+    const onError = (error: unknown) => setMessage(toVietnameseError(error));
+    // R74: the delete waits in the outbox and can be taken back meanwhile.
+    // R77: a running timer goes at once.
+    if (deleteHeld(log))
+      hold.mutate(log.id, {
+        onSuccess: (held) => {
+          onDeleted?.(message, held);
+          onClose();
+        },
+        onError,
+      });
+    else
+      remove.mutate(log.id, {
+        onSuccess: () => {
+          onDeleted?.(message, null);
+          onClose();
+        },
+        onError,
+      });
   }
 
   const dateField = (
@@ -238,7 +267,7 @@ export function LogEditSheet({
               form={formId}
               block
               busy={save.isPending}
-              disabled={remove.isPending}
+              disabled={deletePending}
               className="min-h-14!"
             >
               Lưu

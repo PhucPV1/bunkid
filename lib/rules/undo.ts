@@ -131,6 +131,21 @@ export function editedToast(
   };
 }
 
+// Spec 2026-12-24 (lần 2) R74, R77: the toast of a deleted log. A timer that
+// was still running is described as of `now`.
+export function deletedMessage(log: LogLike, now: Date): string {
+  return `Đã xóa ${toastText(describeLog(log, now))}`;
+}
+
+// R74, R77: the delete of a running timer goes out at once and cannot be
+// taken back; that of any other log waits.
+export function deleteHeld(log: { ended_at: string | null }): boolean {
+  return log.ended_at !== null;
+}
+
+// R76: "Hoàn tác" came after the delete had gone out.
+export const DELETE_SENT = "bản ghi đã xóa";
+
 export function stopToast(log: StoppedLog, at: Date): UndoToast {
   return {
     message: savedMessage({ ...log, ended_at: at.toISOString() }, at),
