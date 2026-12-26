@@ -3,6 +3,7 @@ import type {
   Persister,
 } from "@tanstack/react-query-persist-client";
 import { localDb, type KvRow } from "./localDb";
+import { tidyRestored } from "./restoredCache";
 
 export const PERSIST_KEY = "react-query";
 export const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,8 +42,9 @@ export function createDexiePersister(
     },
     restoreClient: async () => {
       try {
-        return (await table().get(PERSIST_KEY))?.value as
+        const saved = (await table().get(PERSIST_KEY))?.value as
           PersistedClient | undefined;
+        return saved && tidyRestored(saved, Date.now());
       } catch (error) {
         warn(error);
         return undefined;

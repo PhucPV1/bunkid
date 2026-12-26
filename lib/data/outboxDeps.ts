@@ -6,6 +6,7 @@ import { localDb } from "./localDb";
 import type { Failure, OutboxEntry } from "./outboxCore";
 import { droppedWrites } from "./outboxEvents";
 import type { FlushDeps, SendOutcome } from "./outboxFlush";
+import { ownWrites } from "./ownWrites";
 
 type Result = {
   error: { code?: string; message: string } | null;
@@ -317,7 +318,22 @@ function send(entry: OutboxEntry): Promise<SendOutcome> {
   if (entry.table === "vaccine_doses") return sendDose(entry);
   if (entry.table === "growth") return sendGrowth(entry);
   if (entry.table === "illness_episodes") return sendEpisode(entry);
-  return sendLog(entry);
+  // A delete needs no mark: its echo is about a row no list shows any more.
+  return entry.op === "delete" ? sendLog(entry) : sendMarkedLog(entry);
+}
+
+// Spec 2026-12-26 (tăng tốc) R16, R17: lib/data/realtime.ts passes over the
+// echo of what is sent here.
+async function sendMarkedLog(entry: OutboxEntry): Promise<SendOutcome> {
+  ownWrites.sending(entry.rowId);
+  let ok = false;
+  try {
+    const outcome = await sendLog(entry);
+    ok = outcome.ok;
+    return outcome;
+  } finally {
+    ownWrites.sent(entry.rowId, ok);
+  }
 }
 
 export function outboxDeps(): FlushDeps {

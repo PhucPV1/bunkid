@@ -103,6 +103,10 @@ export function dailyStats(
   return result;
 }
 
+// The windows, in days, any screen asks a stats list for. A list of another
+// window is thrown away when the app starts (lib/data/restoredCache.ts).
+export const STATS_WINDOWS = [7, 14] as const;
+
 export function statsFetchSince(days: string[]): string {
   return new Date(vnDayStartMs(days[0]) - 86_400_000).toISOString();
 }

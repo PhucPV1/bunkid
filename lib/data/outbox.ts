@@ -1,6 +1,6 @@
 "use client";
 
-import type { QueryClient } from "@tanstack/react-query";
+import { notifyManager, type QueryClient } from "@tanstack/react-query";
 import type {
   EpisodeRow,
   GrowthRow,
@@ -63,9 +63,16 @@ async function queueLogEntry(
     entry.rowId,
   );
   const nowIso = new Date().toISOString();
-  queryClient.setQueriesData({ queryKey }, (data) =>
-    applyToCache(data, entry, nowIso),
-  );
+  // Spec 2026-12-26 (tăng tốc) R13: a change made here is not a load, so each
+  // list keeps the time the server last answered for it.
+  notifyManager.batch(() => {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey }))
+      queryClient.setQueryData(
+        query.queryKey,
+        (data: unknown) => applyToCache(data, entry, nowIso),
+        { updatedAt: query.state.dataUpdatedAt },
+      );
+  });
   flushRequests.emit();
   return places;
 }

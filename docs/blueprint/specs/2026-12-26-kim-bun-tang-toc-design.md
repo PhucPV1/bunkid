@@ -72,8 +72,8 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 
 **Cache log**
 
-- **R9.** `useStatsLogs(babyId, days, enabled)` dùng khóa `["logs", bé, "stats", <số ngày>]`; mốc bắt đầu vẫn là `statsFetchSince(days)`, tính lúc tải.
-- **R10.** Khi mở app, dữ liệu khôi phục bỏ mọi khóa `stats` kiểu cũ (phần tử thứ tư là chuỗi).
+- ~~**R9.** Khóa cố định theo số ngày cho `useStatsLogs`.~~ Bỏ 2026-12-26: danh sách tải từ hôm trước thiếu những ngày gần đây, sẽ hiện như ngày trống và làm cảnh báo thói quen báo oan. Khóa vẫn theo ngày như hôm nay.
+- **R10.** Khi mở app, khóa `stats` chỉ được giữ khi mốc của nó đúng là mốc 7 ngày hoặc 14 ngày của hôm nay (giờ Việt Nam); khóa của những ngày trước không màn nào hỏi tới nữa nên bị bỏ.
 - **R11.** Khi mở app, khóa `range` có lần tải gần nhất từ máy chủ quá 7 ngày bị bỏ; khóa mới hơn được giữ.
 - **R12.** Khi mở app, khóa `history` chỉ còn trang đầu.
 - **R13.** Áp một thay đổi đang chờ gửi vào các danh sách không làm mới `dataUpdatedAt` của chúng.
@@ -92,7 +92,7 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 - **T2** (unit, `scripts/sw.test.ts`) R2, R3, R4, R5.
 - **T3** (unit, `scripts/sw.test.ts`) R6: lần hai không gọi mạng; hai địa chỉ `_rsc` khác nhau không lẫn.
 - **T4** (unit, `scripts/sw.test.ts`) R7, R8, R19, R20; `scripts/build-sw.test.ts`: R21.
-- **T5** (unit) R9: khóa không đổi khi sang ngày; mốc tải đổi theo ngày. Các màn gọi hook truyền đúng dãy ngày.
+- ~~**T5** (unit) R9.~~ Bỏ cùng R9.
 - **T6** (unit) R10, R11, R12, R14 trên một bản lưu giả.
 - **T7** (unit) R13 với `QueryClient` thật.
 - **T8** (unit) R15.
@@ -108,3 +108,4 @@ None.
 ## Revisions
 
 - 2026-12-26: thêm R19, R20, R21 (phát hiện lúc làm R2–R8; không đổi hành vi nào đã duyệt trên bản đã deploy).
+- 2026-12-26: bỏ R9 và T5, viết lại R10 (lý do ghi ở R9). Hệ quả: lần đầu mở Thống kê mỗi ngày vẫn chờ tải như trước.

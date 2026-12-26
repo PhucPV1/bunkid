@@ -46,6 +46,28 @@ describe("createDexiePersister", () => {
     expect(await persister.restoreClient()).toBeUndefined();
   });
 
+  // Spec 2026-12-26 (tăng tốc) R10: tidied before React Query sees it.
+  it("restores without the lists no screen asks for any more", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T03:00:00.000Z"));
+    const memory = memoryTable();
+    const stats = (since: string) => ({
+      queryKey: ["logs", "b1", "stats", since],
+      queryHash: since,
+      state: { data: [], dataUpdatedAt: Date.now() },
+    });
+    const today = stats("2026-12-18T17:00:00.000Z");
+    memory.rows.set(PERSIST_KEY, {
+      ...snapshot(1),
+      clientState: {
+        queries: [stats("2026-12-01T17:00:00.000Z"), today],
+        mutations: [],
+      },
+    });
+    const restored = await createDexiePersister(memory.table).restoreClient();
+    expect(restored?.clientState.queries).toEqual([today]);
+  });
+
   it("never throws when IndexedDB fails", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const broken = () => ({

@@ -41,15 +41,18 @@ export async function fetchLogsSince(
   );
 }
 
-export async function fetchRecentLogs(
-  babyId: string,
-  now: Date = new Date(),
-  hours = 72,
-): Promise<LogRow[]> {
-  return fetchLogsSince(
-    babyId,
-    new Date(now.getTime() - hours * 3_600_000).toISOString(),
-  );
+const HOUR_MS = 3_600_000;
+
+// Spec 2026-12-26 (tăng tốc) R15: 72 hours back, down to the start of the hour.
+// The time is part of the address, and a browser asks the server's leave
+// (OPTIONS) once per address: to the millisecond, that was once per load.
+export function recentSince(now: Date): string {
+  const hour = Math.floor(now.getTime() / HOUR_MS);
+  return new Date((hour - 72) * HOUR_MS).toISOString();
+}
+
+export async function fetchRecentLogs(babyId: string): Promise<LogRow[]> {
+  return fetchLogsSince(babyId, recentSince(new Date()));
 }
 
 export function useRecentLogs(babyId: string) {
