@@ -16,10 +16,12 @@ function pageHtml(url: string): string {
 // `failing`: the URLs cache.add() rejects, as a file that cannot be fetched.
 function fakeCaches(failing: ReadonlySet<string>) {
   const stores = new Map<string, Map<string, Response>>();
-  const keyOf = (input: string | Request) =>
-    typeof input === "string"
-      ? new URL(input, ORIGIN).pathname
-      : new URL(input.url).pathname;
+  // Path and query, like the real Cache: "/a" and "/a?x=1" are two entries.
+  const keyOf = (input: string | Request) => {
+    const url =
+      typeof input === "string" ? new URL(input, ORIGIN) : new URL(input.url);
+    return url.pathname + url.search;
+  };
   const open = async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
     const store = stores.get(name)!;
@@ -43,6 +45,14 @@ function fakeCaches(failing: ReadonlySet<string>) {
     stores,
     api: {
       open,
+      // The real caches.match looks through every cache, oldest first.
+      match: async (input: string | Request) => {
+        for (const store of stores.values()) {
+          const found = store.get(keyOf(input));
+          if (found) return found.clone();
+        }
+        return undefined;
+      },
       keys: async () => [...stores.keys()],
       delete: async (name: string) => stores.delete(name),
     },
@@ -52,6 +62,7 @@ function fakeCaches(failing: ReadonlySet<string>) {
 function loadWorker(
   fetchImpl: (request: Request) => Promise<Response>,
   failing: ReadonlySet<string> = new Set(),
+  version = "test",
 ) {
   const listeners: Record<string, Listener> = {};
   const caches = fakeCaches(failing);
@@ -74,7 +85,7 @@ function loadWorker(
   };
   const source = buildServiceWorker(
     readFileSync("sw/sw.template.js", "utf8"),
-    "test",
+    version,
   );
   new Function("self", "caches", "fetch", source)(self, caches.api, fetchImpl);
   return { listeners, caches, self, windowClient };
@@ -126,42 +137,208 @@ describe("service worker", () => {
     expect(self.skipWaiting).toHaveBeenCalled();
   });
 
-  it("activate deletes caches of older versions", async () => {
+  // Spec 2026-12-26 R7: a page of the version before may still be open.
+  it("activate keeps this version and the one before it, and deletes the rest", async () => {
     const { listeners, caches, self } = loadWorker(async () => new Response());
+    await caches.api.open("be-yeu-older");
     await caches.api.open("be-yeu-old");
     await caches.api.open("be-yeu-test");
     await dispatch(listeners.activate, {});
-    expect([...caches.stores.keys()]).toEqual(["be-yeu-test"]);
+    expect([...caches.stores.keys()]).toEqual(["be-yeu-old", "be-yeu-test"]);
     expect(self.clients.claim).toHaveBeenCalled();
   });
 
-  it("navigations are network-first and fall back to the cache, then /offline", async () => {
-    let online = true;
-    const { listeners } = loadWorker(async () => {
-      if (!online) throw new TypeError("Failed to fetch");
-      return new Response("fresh nhat-ky", { status: 200 });
+  it("activate on a first install has nothing to delete", async () => {
+    const { listeners, caches } = loadWorker(async () => new Response());
+    await caches.api.open("be-yeu-test");
+    await dispatch(listeners.activate, {});
+    expect([...caches.stores.keys()]).toEqual(["be-yeu-test"]);
+  });
+
+  const navigate = (listeners: Record<string, Listener>, path: string) =>
+    dispatch(listeners.fetch, {
+      request: { method: "GET", url: `${ORIGIN}${path}`, mode: "navigate" },
     });
+
+  // Spec 2026-12-26 R2, R3.
+  it("a kept page opens at once, without the network", async () => {
+    // A network that never answers.
+    const network = vi.fn(() => new Promise<Response>(() => {}));
+    const { listeners } = loadWorker(network);
     await dispatch(listeners.install, {});
-    const nav = (path: string) =>
+    expect(await (await navigate(listeners, "/nhat-ky"))!.text()).toContain(
+      "chunks/nhat-ky.js",
+    );
+    expect(await (await navigate(listeners, "/nhat-ky?x=1"))!.text()).toContain(
+      "chunks/nhat-ky.js",
+    );
+    // Spec 2026-11-26 §6.1: an episode's page opens whatever its id.
+    expect(
+      await (await navigate(listeners, "/dot-om/chi-tiet?id=abc"))!.text(),
+    ).toContain("chunks/dot-om/chi-tiet.js");
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  // Spec 2026-12-26 R4.
+  it("a page that is not kept goes to the network, is kept, and falls back to /offline", async () => {
+    let online = true;
+    const network = vi.fn(async () => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return new Response("fresh page", { status: 200 });
+    });
+    const { listeners } = loadWorker(network);
+    await dispatch(listeners.install, {});
+    expect(await (await navigate(listeners, "/trang-moi?a=1"))!.text()).toBe(
+      "fresh page",
+    );
+    online = false;
+    expect(await (await navigate(listeners, "/trang-moi?a=2"))!.text()).toBe(
+      "fresh page",
+    );
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(await (await navigate(listeners, "/xem-them"))!.text()).toContain(
+      "chunks/offline.js",
+    );
+  });
+
+  it("a page that failed or was redirected is not kept", async () => {
+    const answers = [
+      new Response("not found", { status: 404 }),
+      Object.defineProperty(new Response("moved"), "redirected", {
+        value: true,
+      }),
+      new Response("fresh page"),
+    ];
+    const network = vi.fn(async () => answers.shift()!);
+    const { listeners } = loadWorker(network);
+    const text = async () => (await navigate(listeners, "/trang-moi"))!.text();
+    expect(await text()).toBe("not found");
+    expect(await text()).toBe("moved");
+    expect(await text()).toBe("fresh page");
+    expect(network).toHaveBeenCalledTimes(3);
+  });
+
+  // Spec 2026-12-26 R19: `bun run build` on this computer always writes the
+  // version "dev", so a kept page would never be replaced.
+  it("a build made on this computer asks the network first", async () => {
+    let online = true;
+    const network = vi.fn(async (request: Request) => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return new Response(`fresh ${new URL(request.url).pathname}`);
+    });
+    const { listeners } = loadWorker(network, new Set(), "dev");
+    await dispatch(listeners.install, {});
+    expect(await (await navigate(listeners, "/nhat-ky"))!.text()).toBe(
+      "fresh /nhat-ky",
+    );
+    expect(
+      await dispatch(listeners.fetch, {
+        request: {
+          method: "GET",
+          url: `${ORIGIN}/nhat-ky?_rsc=a1`,
+          mode: "cors",
+        },
+      }),
+    ).toBeUndefined();
+    online = false;
+    expect(await (await navigate(listeners, "/nhat-ky"))!.text()).toBe(
+      "fresh /nhat-ky",
+    );
+    expect(await (await navigate(listeners, "/thong-ke"))!.text()).toContain(
+      "chunks/thong-ke.js",
+    );
+  });
+
+  // Spec 2026-12-26 R20.
+  it("a full disk does not turn a good answer into a failure", async () => {
+    const { listeners, caches } = loadWorker(
+      async (request) => new Response(`net ${new URL(request.url).pathname}`),
+    );
+    await dispatch(listeners.install, {});
+    const open = caches.api.open;
+    caches.api.open = async (name) => ({
+      ...(await open(name)),
+      put: async () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    });
+    expect(await (await navigate(listeners, "/trang-moi"))!.text()).toBe(
+      "net /trang-moi",
+    );
+    for (const path of ["/moi?_rsc=a1", "/_next/static/chunks/new.js"])
+      expect(
+        await (await dispatch(listeners.fetch, {
+          request: { method: "GET", url: `${ORIGIN}${path}`, mode: "cors" },
+        }))!.text(),
+      ).toBe(`net ${path.split("?")[0]}`);
+  });
+
+  // Spec 2026-12-26 R5: the address carries a one-time code.
+  it("/auth/ always goes to the network and is never kept", async () => {
+    let online = true;
+    const network = vi.fn(async () => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return new Response("signed in", { status: 200 });
+    });
+    const { listeners, caches } = loadWorker(network);
+    await dispatch(listeners.install, {});
+    const callback = () => navigate(listeners, "/auth/callback?code=abc");
+    expect(await (await callback())!.text()).toBe("signed in");
+    expect(await (await callback())!.text()).toBe("signed in");
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(
+      [...caches.stores.get("be-yeu-test")!.keys()].some((key) =>
+        key.startsWith("/auth/"),
+      ),
+    ).toBe(false);
+    online = false;
+    expect(await (await callback())!.text()).toContain("chunks/offline.js");
+  });
+
+  // Spec 2026-12-26 R3, R6: what a tab switch asks Next for.
+  it("page data is kept per address, and never answers for a page", async () => {
+    let online = true;
+    const network = vi.fn(async (request: Request) => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return new Response(`data ${new URL(request.url).search}`);
+    });
+    const { listeners } = loadWorker(network);
+    await dispatch(listeners.install, {});
+    const data = (path: string) =>
       dispatch(listeners.fetch, {
-        request: { method: "GET", url: `${ORIGIN}${path}`, mode: "navigate" },
+        request: { method: "GET", url: `${ORIGIN}${path}`, mode: "cors" },
       });
-    expect(await (await nav("/nhat-ky"))!.text()).toBe("fresh nhat-ky");
+    expect(await (await data("/moi?_rsc=a1"))!.text()).toBe("data ?_rsc=a1");
+    expect(await (await data("/moi?_rsc=a1"))!.text()).toBe("data ?_rsc=a1");
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(await (await data("/moi?_rsc=b2"))!.text()).toBe("data ?_rsc=b2");
     online = false;
-    expect(await (await nav("/nhat-ky?x=1"))!.text()).toBe("fresh nhat-ky");
-    // Spec 2026-11-26 §6.1: an episode's page opens offline whatever its id,
-    // from the shell kept at install.
-    expect(await (await nav("/dot-om/chi-tiet?id=abc"))!.text()).toContain(
-      "chunks/dot-om/chi-tiet.js",
-    );
-    expect(await (await nav("/xem-them"))!.text()).toContain(
+    expect(await (await data("/moi?_rsc=a1"))!.text()).toBe("data ?_rsc=a1");
+    // Not kept and no network: the request fails, and Next loads the page.
+    await expect(data("/moi?_rsc=c3")).rejects.toThrow("Failed to fetch");
+    expect(await (await navigate(listeners, "/moi"))!.text()).toContain(
       "chunks/offline.js",
     );
-    online = true;
-    await nav("/auth/callback?code=abc");
-    online = false;
-    expect(await (await nav("/auth/callback?code=abc"))!.text()).toContain(
-      "chunks/offline.js",
+  });
+
+  // Spec 2026-12-26 R7, R8: only files named by their content cross versions.
+  it("static files are also found in the cache of the version before; page data is not", async () => {
+    const network = vi.fn(async () => new Response("from the network"));
+    const { listeners, caches } = loadWorker(network);
+    const before = await caches.api.open("be-yeu-old");
+    await before.put("/_next/static/chunks/old.js", new Response("old chunk"));
+    await before.put("/nhat-ky?_rsc=a1", new Response("old data"));
+    await caches.api.open("be-yeu-test");
+    const get = (path: string) =>
+      dispatch(listeners.fetch, {
+        request: { method: "GET", url: `${ORIGIN}${path}`, mode: "cors" },
+      });
+    expect(await (await get("/_next/static/chunks/old.js"))!.text()).toBe(
+      "old chunk",
+    );
+    expect(network).not.toHaveBeenCalled();
+    expect(await (await get("/nhat-ky?_rsc=a1"))!.text()).toBe(
+      "from the network",
     );
   });
 

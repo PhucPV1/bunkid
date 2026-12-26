@@ -1,6 +1,9 @@
 // Source of public/sw.js. scripts/build-sw.ts fills in the cache version.
 const CACHE_VERSION = "__CACHE_VERSION__";
 const CACHE = `be-yeu-${CACHE_VERSION}`;
+// Spec 2026-12-26 R19: scripts/build-sw.ts names every build made off Vercel
+// "dev". A page kept under a name that never changes would never be replaced.
+const LOCAL = CACHE_VERSION === "dev";
 const SHELL = [
   "/",
   "/offline",
@@ -104,39 +107,62 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keys = await caches.keys();
-      await Promise.all(
-        keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
-      );
+      // Spec 2026-12-26 R7: the version before stays, oldest first in keys(),
+      // because the page on screen may still be of that version.
+      const others = (await caches.keys()).filter((key) => key !== CACHE);
+      await Promise.all(others.slice(0, -1).map((key) => caches.delete(key)));
       await self.clients.claim();
     })(),
   );
 });
 
-async function networkFirst(request) {
+// Spec 2026-12-26 R20: a copy that cannot be kept (full disk) must not cost
+// the page its good answer.
+async function keepCopy(cache, key, response) {
+  if (response.status !== 200 || response.redirected) return;
+  await cache.put(key, response.clone()).catch(() => {});
+}
+
+// Spec 2026-12-26 R2–R5: a page is a static shell of this version, so the kept
+// one opens at once and the network is not asked. A new version arrives as a
+// new service worker and shows the next time the app is opened. Pages are kept
+// by path alone: the shell is the same whatever follows the "?".
+async function page(request) {
   const cache = await caches.open(CACHE);
+  const { pathname } = new URL(request.url);
   // The OAuth callback URL carries a one-time code; never keep it.
-  const keep = !new URL(request.url).pathname.startsWith("/auth/");
+  const keep = !pathname.startsWith("/auth/");
+  const kept = keep ? await cache.match(pathname) : undefined;
+  if (kept && !LOCAL) return kept;
   try {
     const response = await fetch(request);
-    if (keep && response.status === 200 && !response.redirected)
-      await cache.put(request, response.clone());
+    if (keep) await keepCopy(cache, pathname, response);
     return response;
   } catch {
-    return (
-      (await cache.match(request, { ignoreSearch: true })) ||
-      (await cache.match("/offline")) ||
-      Response.error()
-    );
+    return kept || (await cache.match("/offline")) || Response.error();
   }
 }
 
+// Spec 2026-12-26 R6: what Next loads for a tab switch. Kept for this version
+// only, so an open page of the version before gets the new data and Next then
+// loads the new page. `_rsc` is a hash of the headers Next varies on.
+async function pageData(request) {
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(request, { ignoreVary: true });
+  if (kept) return kept;
+  const response = await fetch(request);
+  await keepCopy(cache, request, response);
+  return response;
+}
+
+// Static files and scenes. R8: a file this version does not hold may be one
+// that a page of the version before, still on screen, asks for.
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await caches.match(request));
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.status === 200) await cache.put(request, response.clone());
+  await keepCopy(cache, request, response);
   return response;
 }
 
@@ -146,8 +172,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Supabase and every other host go straight to the network.
   if (url.origin !== self.location.origin) return;
-  if (request.mode === "navigate") event.respondWith(networkFirst(request));
-  else if (
+  if (request.mode === "navigate") event.respondWith(page(request));
+  else if (url.searchParams.has("_rsc")) {
+    if (!LOCAL) event.respondWith(pageData(request));
+  } else if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/art/")
   )
