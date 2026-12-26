@@ -854,3 +854,24 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 46 — Tăng tốc (spec 2026-12-26)
+
+Từ bản này app mở bằng trang đã lưu trong máy, nên sau mỗi lần deploy, lần mở đầu tiên vẫn là bản cũ; bản mới có từ lần mở kế tiếp. Mục 1 làm ngay sau lần deploy đầu tiên của spec này. Mục 5 có ghi dữ liệu thật: làm xong thì xóa.
+
+1. Mở `https://bunkid.vercel.app/sw.js` trên máy tính. Kỳ vọng: dòng `CACHE_VERSION` có mã commit, dấu gạch, rồi mã lần deploy (`dpl_…`). Nếu chỉ có mã commit thì ghi lại: khi đó bấm "Redeploy" cùng một commit sẽ không ra bản mới trên điện thoại.
+2. Mở app đã cài ra màn hình chính, đợi khoảng 30 giây, đóng hẳn app, mở lại. Kỳ vọng: từ lần này app hiện nội dung gần như ngay.
+3. Bật chế độ máy bay, đóng hẳn app, mở lại. Kỳ vọng: Hôm nay hiện ngay; cả bốn tab đều mở được. Tắt chế độ máy bay.
+4. Để app ở nền hơn 5 phút, mở lại rồi bấm qua cả bốn tab. Kỳ vọng: tab đổi ngay, không khựng.
+5. Bấm giờ "Nằm sấp" rồi dừng. Kỳ vọng: nút ăn ngay. Trên máy thứ hai ghi một "Thay tã". Kỳ vọng: máy thứ nhất thấy bản ghi đó sau vài giây mà không phải tải lại. Sửa giờ của chính bản ghi đó trên máy thứ hai. Kỳ vọng: máy thứ nhất thấy giờ mới. Dọn: xóa hai bản ghi thử.
+6. Nhật ký → "Xem thêm 7 ngày trước" ba lần, sang tab khác rồi quay lại. Kỳ vọng: vẫn còn đủ các tuần đã mở. Đóng hẳn app, mở lại, vào Nhật ký. Kỳ vọng: chỉ còn 7 ngày gần nhất.
+7. Lần deploy kế tiếp (bất kỳ): mở app, đợi khoảng 30 giây, bấm qua vài tab và Thống kê. Kỳ vọng: không trang nào trắng hay báo lỗi. Đóng hẳn app, mở lại. Kỳ vọng: bản mới.
+8. Đăng xuất rồi đăng nhập lại bằng Google. Kỳ vọng: về Hôm nay như trước.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |

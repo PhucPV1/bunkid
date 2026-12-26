@@ -1,6 +1,6 @@
 # Kim Bun tăng tốc (gói nhanh) — Design
 
-**Status:** approved 2026-12-26
+**Status:** implemented 2026-12-26 (M1, M2 chờ kiểm trên iPhone)
 **Date:** 2026-12-26
 **Source:** audit tốc độ ngày 2026-12-26; người dùng chọn "Làm gói nhanh" (mục 1–5). Thay phần "điều hướng HTML dùng network-first" của [spec gốc](2026-11-13-baby-tracker-web-design.md) §8.4.
 
@@ -12,6 +12,7 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 
 - Ảnh thu nhỏ, lưu ảnh trong máy, bỏ zod, bớt vẽ lại mỗi giây, đổi vùng chạy hàm, dọn `cron.job_run_details`: để sau.
 - Giãn nhịp hỏi lại 30 giây của danh sách 72 giờ.
+- Lưu sẵn tệp biểu đồ và bảng WHO lúc cài service worker: vẫn tải ở lần mở đầu như hôm nay.
 - Bớt lượt tải của Nhật ký khi app đang mở và đã bấm "Xem thêm": giữ như hôm nay.
 
 ## Context
@@ -66,6 +67,7 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 - **R7.** `activate` giữ cache hiện tại và một cache liền trước, xóa các cache còn lại.
 - **R8.** Tệp `/_next/static/…` và `/art/…` không có trong cache hiện tại thì tìm tiếp trong cache liền trước rồi mới đi mạng.
 
+- **R22.** Dữ liệu `_rsc` chưa về sau 2 giây mà trang đó đã có trong cache thì yêu cầu lỗi, và Next mở trang đã lưu; dữ liệu về muộn vẫn được lưu cho lần sau. Trang chưa có trong cache thì chờ như hôm nay.
 - **R19.** Bản dựng trên máy tính (phiên bản `dev`) đi mạng trước, mất mạng mới dùng bản đã lưu, và không lưu dữ liệu `_rsc`; nếu không, `localhost` kẹt ở bản cũ vì tên phiên bản không bao giờ đổi.
 - **R20.** Không lưu được vào cache (hết chỗ) thì trả lời của mạng vẫn được dùng.
 - **R21.** Tên phiên bản cache gồm mã commit và mã lần deploy (`VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`), nên deploy lại cùng một commit vẫn ra bản mới; thiếu cả hai thì là `dev`.
@@ -90,7 +92,7 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 
 - **T1** (unit) `next.config` có giá trị ở R1.
 - **T2** (unit, `scripts/sw.test.ts`) R2, R3, R4, R5.
-- **T3** (unit, `scripts/sw.test.ts`) R6: lần hai không gọi mạng; hai địa chỉ `_rsc` khác nhau không lẫn.
+- **T3** (unit, `scripts/sw.test.ts`) R6: lần hai không gọi mạng; hai địa chỉ `_rsc` khác nhau không lẫn. R22.
 - **T4** (unit, `scripts/sw.test.ts`) R7, R8, R19, R20; `scripts/build-sw.test.ts`: R21.
 - ~~**T5** (unit) R9.~~ Bỏ cùng R9.
 - **T6** (unit) R10, R11, R12, R14 trên một bản lưu giả.
@@ -101,11 +103,21 @@ Mở app và đổi tab không còn chờ mạng cho những thứ máy đã có
 - **M1** (Chrome hoặc iPhone) mở app khi mạng treo: trang hiện ngay. Deploy hai bản liên tiếp: lần mở đầu là bản cũ, lần sau là bản mới, đổi tab ở cả hai lần đều được.
 - **M2** (iPhone 11, iOS 16.3) mở app ở chế độ máy bay, đi qua cả bốn tab và Thống kê.
 
+## Check results
+
+2026-12-26, bản build production, dữ liệu giả, khung Browser 375 px trên máy tính.
+
+- Đổi tab khi dữ liệu trang đã cũ 3 giờ, mạng trễ 3 giây: 6–20 ms, không gọi mạng (trước: 3014 ms).
+- Bấm nút hẹn giờ với bộ nhớ 90 ngày, đo 4 lần: không nhịp nào từ 8 ms trở lên (trước: ba nhịp khoảng 43 ms). Sau khi mở app còn 1 khóa `stats`, Nhật ký còn 1 trang.
+- Một lần ghi: 1 lượt tải danh sách 72 giờ, 0 OPTIONS khi địa chỉ đã được hỏi trong giờ đó (trước: 2 và 2).
+- Service worker không đăng ký được trong khung Browser, nên mã thật của nó được chạy trong một server đứng giữa trình duyệt và hai bản build: mở app khi mạng treo 29–50 ms; dữ liệu trang chưa lưu thì đổi tab mất khoảng 2 giây (R22); deploy bản B khi trang của bản A đang mở thì lần đổi tab kế tiếp nạp trang của bản B (202 ms); service worker chưa cập nhật thì mỗi lần đổi tab là một lần nạp trang (khoảng 140 ms), không lặp vòng.
+- Chưa chạy trên service worker thật của Safari hay Chrome.
+
 ## Open Questions
 
 None.
 
 ## Revisions
 
-- 2026-12-26: thêm R19, R20, R21 (phát hiện lúc làm R2–R8; không đổi hành vi nào đã duyệt trên bản đã deploy).
+- 2026-12-26: thêm R19, R20, R21, R22 (phát hiện lúc làm và lúc thử R2–R8; không đổi hành vi nào đã duyệt trên bản đã deploy).
 - 2026-12-26: bỏ R9 và T5, viết lại R10 (lý do ghi ở R9). Hệ quả: lần đầu mở Thống kê mỗi ngày vẫn chờ tải như trước.

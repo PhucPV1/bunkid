@@ -75,6 +75,7 @@ const ART = [
   "/art/scenes/sleep-toi-dark.svg",
   "/art/scenes/sleep-toi-night.svg",
 ];
+const PAGE_DATA_WAIT_MS = 2000;
 const FALLBACK_TITLE = "Kim Bun có thông báo mới";
 
 function staticAssets(html) {
@@ -146,13 +147,22 @@ async function page(request) {
 // Spec 2026-12-26 R6: what Next loads for a tab switch. Kept for this version
 // only, so an open page of the version before gets the new data and Next then
 // loads the new page. `_rsc` is a hash of the headers Next varies on.
+// R22: when it does not come in time and the page itself is kept, the request
+// fails, which makes Next load that page; what comes late is kept all the same.
 async function pageData(request) {
   const cache = await caches.open(CACHE);
   const kept = await cache.match(request, { ignoreVary: true });
   if (kept) return kept;
-  const response = await fetch(request);
-  await keepCopy(cache, request, response);
-  return response;
+  const hasPage = await cache.match(new URL(request.url).pathname);
+  const loading = fetch(request).then(async (response) => {
+    await keepCopy(cache, request, response);
+    return response;
+  });
+  if (!hasPage) return loading;
+  const tooLate = new Promise((_, reject) => {
+    setTimeout(() => reject(new TypeError("Too slow")), PAGE_DATA_WAIT_MS);
+  });
+  return Promise.race([loading, tooLate]);
 }
 
 // Static files and scenes. R8: a file this version does not hold may be one

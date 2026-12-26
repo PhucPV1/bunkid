@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildServiceWorker } from "./build-sw";
 
 const ORIGIN = "https://bunkid.test";
@@ -102,6 +102,8 @@ async function dispatch(listener: Listener, extra: Record<string, unknown>) {
   await waited;
   return responded ? await responded : undefined;
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe("service worker", () => {
   it("install caches the shell, every page and the static files each page links", async () => {
@@ -319,6 +321,39 @@ describe("service worker", () => {
     expect(await (await navigate(listeners, "/moi"))!.text()).toContain(
       "chunks/offline.js",
     );
+  });
+
+  // Spec 2026-12-26 R22: Next answers a failed request by loading the page.
+  it("page data that does not come within 2 seconds fails when the page itself is kept", async () => {
+    let answer = (_: Response) => {};
+    const network = vi.fn(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    const { listeners } = loadWorker(network);
+    await dispatch(listeners.install, {});
+    vi.useFakeTimers();
+    const data = (path: string) =>
+      dispatch(listeners.fetch, {
+        request: { method: "GET", url: `${ORIGIN}${path}`, mode: "cors" },
+      });
+    let failed = false;
+    const waiting = data("/nhat-ky?_rsc=a1").catch(() => (failed = true));
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(failed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await waiting;
+    expect(failed).toBe(true);
+    // What comes late is kept for the next time.
+    answer(new Response("late data"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await (await data("/nhat-ky?_rsc=a1"))!.text()).toBe("late data");
+    expect(network).toHaveBeenCalledTimes(1);
+
+    // Without a kept page there is nothing to fall back on: it waits.
+    const patient = data("/moi?_rsc=a1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    answer(new Response("slow data"));
+    expect(await (await patient)!.text()).toBe("slow data");
   });
 
   // Spec 2026-12-26 R7, R8: only files named by their content cross versions.
