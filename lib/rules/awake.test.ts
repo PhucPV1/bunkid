@@ -47,9 +47,7 @@ describe("wokeAt", () => {
 
   it("is null without a finished sleep, and once that sleep ended more than 12 hours ago", () => {
     expect(wokeAt([], NOW)).toBeNull();
-    expect(
-      wokeAt([log("breast", "09:00:00", "09:15:00")], NOW),
-    ).toBeNull();
+    expect(wokeAt([log("breast", "09:00:00", "09:15:00")], NOW)).toBeNull();
     const at = new Date(vn("09:10:00").getTime() + 12 * 3_600_000);
     expect(wokeAt([SLEPT], at)).toEqual(vn("09:10:00"));
     expect(wokeAt([SLEPT], new Date(at.getTime() + 1))).toBeNull();

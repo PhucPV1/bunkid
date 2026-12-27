@@ -35,7 +35,7 @@ import {
   timeChipToDate,
   type TimeChip,
 } from "@/lib/rules/timeChips";
-import { toVnLocalInput } from "@/lib/rules/time";
+import { openMoment } from "@/lib/rules/typedTime";
 import type { LogRow } from "@/lib/supabase/rows";
 import { CATEGORIES } from "@/lib/ui/categories";
 
@@ -86,7 +86,7 @@ export function QuickEntrySheet({
   // Spec 2026-12-24 (lần 2) R3: the medicine's name turned the fever switch on.
   const [auto, setAuto] = useState(false);
   const [chip, setChip] = useState<TimeChip>("now");
-  const [custom, setCustom] = useState(() => toVnLocalInput(new Date()));
+  const [custom, setCustom] = useState(() => openMoment(new Date()));
   const [message, setMessage] = useState<string | null>(null);
 
   const dirty =
@@ -95,7 +95,7 @@ export function QuickEntrySheet({
     type === "medicine" && values.antipyretic === true
       ? medicineWarnings({
           logs: recentLogs,
-          at: timeChipToDate(chip, new Date(), custom),
+          at: timeChipToDate(chip, new Date(), custom.text),
         })
       : [];
 
@@ -112,7 +112,7 @@ export function QuickEntrySheet({
       return;
     }
     const now = new Date();
-    const when = timeChipToDate(chip, now, custom);
+    const when = timeChipToDate(chip, now, custom.text);
     const timeError = timeChipError(when, now);
     if (timeError) {
       setMessage(timeError);

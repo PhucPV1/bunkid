@@ -1,6 +1,8 @@
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ClockInput } from "@/components/quick/ClockInput";
+import { DayLine } from "@/components/quick/DayLine";
 import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
 import { findElements, hostElements } from "@/components/ui/testTree";
@@ -83,11 +85,27 @@ const lengthField = () =>
   findElements(seen.sheet?.children, (el) => el.type === MinutesField)[0]
     .props as unknown as ComponentProps<typeof MinutesField>;
 
-// The two datetime-local fields, as "HH:mm".
+// The two time fields, "HH:mm".
 const fields = (html: string) =>
-  [...html.matchAll(/type="datetime-local"[^>]*value="[^"]*T([^"]*)"/g)].map(
-    (m) => m[1],
-  );
+  [...html.matchAll(/type="time"[^>]*value="([^"]*)"/g)].map((m) => m[1]);
+// Types into "Bắt đầu" (0) or "Kết thúc" (1), as the wheel of the phone does.
+const typeTime = (index: 0 | 1, time: string) =>
+  (
+    findElements(seen.sheet?.children, (el) => el.type === ClockInput)[index]
+      .props as unknown as ComponentProps<typeof ClockInput>
+  ).onChange(time);
+const pickDay = (day: string) =>
+  (
+    findElements(seen.sheet?.children, (el) => el.type === DayLine)[0]
+      .props as unknown as ComponentProps<typeof DayLine>
+  ).onPick(day);
+const dayOf = (html: string) => />(Ngày: [^<]*)</.exec(html)?.[1];
+const saved = () => {
+  const { patch } = writes.save.mock.calls[0][0] as {
+    patch: { started_at: string; ended_at: string };
+  };
+  return [patch.started_at, patch.ended_at];
+};
 const alertOf = (html: string) =>
   /<p role="alert"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? null;
 
@@ -202,6 +220,124 @@ describe("LogEditSheet: the sheet of a saved log is as before", () => {
     expect(alertOf(render({ log }))).toBe(
       "Giờ kết thúc không được ở tương lai",
     );
+  });
+});
+
+// Spec 2026-12-27 R13–R16 (T4). Now is 24/12, 15:00:20.
+describe("LogEditSheet: the time is typed, the day follows", () => {
+  it("a new start on the same day; an untouched end keeps its seconds", () => {
+    const log = feed("14:30:10", "14:40:10");
+    render({ log });
+    typeTime(0, "14:25");
+    const html = render({ log });
+    expect(fields(html)).toEqual(["14:25", "14:40"]);
+    expect(html).toContain(">15 phút</span>");
+    expect(dayOf(html)).toBe("Ngày: Hôm nay, 24/12");
+    pressSave();
+    expect(saved()).toEqual([
+      "2026-12-24T07:25:00.000Z",
+      "2026-12-24T07:40:10.000Z",
+    ]);
+  });
+
+  it("a sleep logged after midnight that began before it: nobody touches the day", () => {
+    const log = {
+      ...feed("00:15:00", "06:00:00"),
+      type: "sleep",
+      details: {},
+    } as LogRow;
+    render({ log });
+    typeTime(0, "23:40");
+    const html = render({ log });
+    expect(fields(html)).toEqual(["23:40", "06:00"]);
+    expect(dayOf(html)).toBe("Ngày: Hôm qua, 23/12");
+    expect(html).toContain(" · hôm sau</span>");
+    expect(html).toContain(">6 giờ 20 phút</span>");
+    pressSave();
+    expect(saved()).toEqual([
+      "2026-12-23T16:40:00.000Z",
+      "2026-12-23T23:00:00.000Z",
+    ]);
+  });
+
+  it("Đổi ngày moves the whole log", () => {
+    const log = feed("14:30:10", "14:40:20");
+    render({ log });
+    pickDay("2026-12-22");
+    const html = render({ log });
+    expect(fields(html)).toEqual(["14:30", "14:40"]);
+    expect(dayOf(html)).toBe("Ngày: Thứ Ba, 22/12");
+    pressSave();
+    expect(saved()).toEqual([
+      "2026-12-22T07:30:10.000Z",
+      "2026-12-22T07:40:20.000Z",
+    ]);
+  });
+
+  it("an end before the start, or a time still to come, is refused as before", () => {
+    const log = feed("14:30:00", "14:40:00");
+    render({ log });
+    typeTime(1, "14:20");
+    expect(render({ log })).toContain(">Chưa rõ</span>");
+    pressSave();
+    expect(alertOf(render({ log }))).toBe("Giờ kết thúc phải sau giờ bắt đầu");
+    typeTime(1, "15:10");
+    render({ log });
+    pressSave();
+    expect(alertOf(render({ log }))).toBe(
+      "Giờ kết thúc không được ở tương lai",
+    );
+    typeTime(0, "");
+    render({ log });
+    pressSave();
+    expect(alertOf(render({ log }))).toBe("Nhập giờ bắt đầu");
+    expect(writes.save).not.toHaveBeenCalled();
+  });
+
+  it("a log without a timer: one time, saved as both", () => {
+    const log = {
+      ...feed("00:10:05", "00:10:05"),
+      type: "diaper",
+      details: { wet: true, dirty: false },
+    } as LogRow;
+    render({ log });
+    typeTime(0, "23:50");
+    const html = render({ log });
+    expect(fields(html)).toEqual(["23:50"]);
+    expect(dayOf(html)).toBe("Ngày: Hôm qua, 23/12");
+    pressSave();
+    expect(saved()).toEqual([
+      "2026-12-23T16:50:00.000Z",
+      "2026-12-23T16:50:00.000Z",
+    ]);
+  });
+
+  it("a running timer: its end can stay empty, or be typed", () => {
+    const log = { ...feed("14:30:00", null), type: "sleep", details: {} };
+    const opened = render({ log: log as LogRow });
+    expect(fields(opened)).toEqual(["14:30", ""]);
+    expect(opened).toContain("Để trống nếu vẫn đang chạy.");
+    typeTime(1, "14:55");
+    expect(render({ log: log as LogRow })).toContain(">25 phút</span>");
+    typeTime(1, "");
+    expect(render({ log: log as LogRow })).toContain(">Vẫn đang chạy</span>");
+  });
+
+  it("Ghi bù for last night: two times and no day", () => {
+    render();
+    pickType("sleep");
+    render();
+    typeTime(0, "21:15");
+    render();
+    typeTime(1, "06:40");
+    const html = render();
+    expect(dayOf(html)).toBe("Ngày: Hôm qua, 23/12");
+    expect(html).toContain(">9 giờ 25 phút</span>");
+    pressSave();
+    expect(saved()).toEqual([
+      "2026-12-23T14:15:00.000Z",
+      "2026-12-23T23:40:00.000Z",
+    ]);
   });
 });
 

@@ -1,10 +1,13 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import { ClockInput } from "@/components/quick/ClockInput";
+import { DayLine } from "@/components/quick/DayLine";
 import { FieldList } from "@/components/quick/FieldList";
 import { MedicineWarnings } from "@/components/quick/MedicineWarnings";
 import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useDeleteLog, useHoldDelete, useSaveLog } from "@/lib/data/logs";
@@ -14,10 +17,12 @@ import { describeLog } from "@/lib/rules/describeLog";
 import {
   editLength,
   editTimes,
+  endDayNote,
   lengthAsk,
   lengthUnset,
   openTimes,
   sameTimes,
+  startDay,
   stepMinutes,
   type EditEvent,
 } from "@/lib/rules/editTimes";
@@ -34,6 +39,7 @@ import { changeMedicineForm } from "@/lib/rules/medicineForm";
 import type { QuickValues } from "@/lib/rules/quickEntry";
 import { formatVnTime } from "@/lib/rules/time";
 import type { TimerType } from "@/lib/rules/timerMinutes";
+import { timeOf } from "@/lib/rules/typedTime";
 import {
   deletedMessage,
   deleteHeld,
@@ -216,22 +222,25 @@ export function LogEditSheet({
       });
   }
 
-  const dateField = (
+  // Spec 2026-12-27 R17: `note` says that the time is on another day.
+  const clockField = (
     label: string,
-    value: string,
-    kind: "start" | "end",
-    hint?: string,
+    text: string,
+    onChange: (time: string) => void,
+    note: string | null = null,
   ) => (
-    <label className="flex flex-col gap-1.5">
-      <span className={FIELD_LABEL}>{label}</span>
-      <input
-        type="datetime-local"
-        className={FIELD_INPUT}
-        value={value}
-        onChange={(event) => edit({ kind, text: event.target.value })}
-      />
-      {hint && <span className="text-[13px] text-muted">{hint}</span>}
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className={FIELD_LABEL}>
+        {label}
+        {note && <span className="text-cat-sleep">{` · ${note}`}</span>}
+      </span>
+      <ClockInput value={timeOf(text)} onChange={onChange} />
     </label>
+  );
+  const startField = clockField(
+    timer ? "Bắt đầu" : "Lúc",
+    times.startText,
+    (time) => edit({ kind: "start", time, type, now: new Date() }),
   );
 
   return (
@@ -326,19 +335,30 @@ export function LogEditSheet({
                 </select>
               </label>
             )}
-            <FieldList
-              fields={LOG_FIELDS[type]}
-              values={values}
-              onChange={changeValues}
-              ageDays={ageDays}
-              hints={
-                auto ? { antipyretic: "Tự bật theo tên thuốc." } : undefined
-              }
-            />
-            {dateField(
-              timer ? "Bắt đầu" : "Thời điểm",
-              times.startText,
-              "start",
+            {/* Spec 2026-12-27 R11: the times first, the day after them. */}
+            {timer ? (
+              <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+                  {startField}
+                  <span className="flex h-[60px] items-center text-muted">
+                    <Icon name="chevronRight" size={18} strokeWidth={2.4} />
+                  </span>
+                  {clockField(
+                    "Kết thúc",
+                    times.endText,
+                    (time) =>
+                      edit({ kind: "end", time, type, now: new Date() }),
+                    endDayNote(times),
+                  )}
+                </div>
+                {allowOpenEnd && (
+                  <span className="text-right text-[13px] text-muted">
+                    Để trống nếu vẫn đang chạy.
+                  </span>
+                )}
+              </div>
+            ) : (
+              startField
             )}
             {timer && (
               <MinutesField
@@ -350,13 +370,20 @@ export function LogEditSheet({
                 onStep={step}
               />
             )}
-            {timer &&
-              dateField(
-                "Kết thúc",
-                times.endText,
-                "end",
-                allowOpenEnd ? "Để trống nếu vẫn đang chạy." : undefined,
-              )}
+            <DayLine
+              day={startDay(times)}
+              now={new Date()}
+              onPick={(day) => edit({ kind: "day", day })}
+            />
+            <FieldList
+              fields={LOG_FIELDS[type]}
+              values={values}
+              onChange={changeValues}
+              ageDays={ageDays}
+              hints={
+                auto ? { antipyretic: "Tự bật theo tên thuốc." } : undefined
+              }
+            />
             {hasNoteField(type) && (
               <label className="flex flex-col gap-1.5">
                 <span className={FIELD_LABEL}>Ghi chú</span>

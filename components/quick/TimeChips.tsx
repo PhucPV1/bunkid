@@ -1,8 +1,18 @@
 import { Segmented } from "@/components/ui/Segmented";
 import { TIME_CHIPS, type TimeChip } from "@/lib/rules/timeChips";
-import { FIELD_INPUT, FIELD_LABEL } from "./styles";
+import {
+  momentDay,
+  pickDay,
+  timeOf,
+  typeTime,
+  type TypedMoment,
+} from "@/lib/rules/typedTime";
+import { ClockInput } from "./ClockInput";
+import { DayLine } from "./DayLine";
+import { FIELD_LABEL } from "./styles";
 
 // Spec 2026-11-19 §5.1: "Lúc nào?" as four equal segments, nothing to scroll.
+// Spec 2026-12-27 R20: "Giờ khác" is a time of day; its day follows.
 export function TimeChips({
   chip,
   custom,
@@ -10,9 +20,9 @@ export function TimeChips({
   onCustom,
 }: {
   chip: TimeChip;
-  custom: string;
+  custom: TypedMoment;
   onChip: (next: TimeChip) => void;
-  onCustom: (next: string) => void;
+  onCustom: (next: TypedMoment) => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -24,13 +34,18 @@ export function TimeChips({
         onChange={onChip}
       />
       {chip === "custom" && (
-        <input
-          type="datetime-local"
-          aria-label="Chọn giờ"
-          className={FIELD_INPUT}
-          value={custom}
-          onChange={(event) => onCustom(event.target.value)}
-        />
+        <>
+          <ClockInput
+            aria-label="Chọn giờ"
+            value={timeOf(custom.text)}
+            onChange={(time) => onCustom(typeTime(custom, time, new Date()))}
+          />
+          <DayLine
+            day={momentDay(custom)}
+            now={new Date()}
+            onPick={(day) => onCustom(pickDay(custom, day))}
+          />
+        </>
       )}
     </div>
   );

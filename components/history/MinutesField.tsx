@@ -17,8 +17,8 @@ const QUESTION: Record<TimerType, string> = {
   tummy: "Nằm sấp bao lâu?",
 };
 
-// Spec 2026-12-16 R24–R27: how long a timed log lasted, between its two time
-// fields. No hooks here: a test may call it and walk the tree.
+// Spec 2026-12-16 R24–R27: how long a timed log lasted, under its two time
+// fields (spec 2026-12-27 R11). No hooks here: a test may call it and walk the tree.
 export function MinutesField({
   type,
   length,

@@ -108,7 +108,10 @@ describe("LogEditSheet", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>Trái<\/button>/);
     expect(html).toContain(">Bắt đầu</span>");
     expect(html).toContain(">Kết thúc</span>");
-    expect(html.match(/type="datetime-local"/g)).toHaveLength(2);
+    // Spec 2026-12-27 R10, R12: two times of day, and one day for both.
+    expect(html.match(/type="time"/g)).toHaveLength(2);
+    expect(html.match(/type="date"/g)).toHaveLength(1);
+    expect(html).not.toContain("datetime-local");
     expect(html).toContain(">Ghi chú</span>");
     const formId = /<form id="([^"]+)"/.exec(html)?.[1];
     expect(html).toContain(`form="${formId}"`);
@@ -117,8 +120,9 @@ describe("LogEditSheet", () => {
     expect(html).not.toContain("Hủy");
   });
 
-  // Spec 2026-12-16 R24, R25, R31, R33 (T13).
-  it("a timed log: the length between the two times, as Gần đây counts it", () => {
+  // Spec 2026-12-16 R24, R25, R31, R33 (T13), in the order of spec 2026-12-27
+  // R11: the two times, the length, the day, then the fields of the type.
+  it("a timed log: the times first, then the length as Gần đây counts it, then the day", () => {
     const timed = (type: string, ended: string | null) =>
       render({
         log: {
@@ -139,11 +143,15 @@ describe("LogEditSheet", () => {
       const html = timed(type, "2026-11-14T04:17:05.500Z");
       const at = [
         ">Bắt đầu</span>",
-        'value="2026-11-14T11:02"',
+        'value="11:02"',
+        ">Kết thúc</span>",
+        'value="11:17"',
         `>${question}</span>`,
         ">14 phút</span>",
-        ">Kết thúc</span>",
-        'value="2026-11-14T11:17"',
+        ">Ngày: Thứ Bảy, 14/11</span>",
+        'value="2026-11-14"',
+        ...(type === "breast" ? [">Bên</span>"] : []),
+        ">Ghi chú</span>",
       ].map((text) => html.indexOf(text));
       expect(at.every((index) => index >= 0)).toBe(true);
       expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -152,6 +160,29 @@ describe("LogEditSheet", () => {
     const running = timed("sleep", null);
     expect(running).toContain(">Vẫn đang chạy</span>");
     expect(running).toContain("Để trống nếu vẫn đang chạy.");
+  });
+
+  // Spec 2026-12-27 R10, R17.
+  it("a time is a 26 px field of its own; an end past midnight says so", () => {
+    const night = {
+      ...diaper,
+      type: "sleep",
+      details: {},
+      started_at: "2026-11-14T15:40:00.000Z",
+      ended_at: "2026-11-14T23:15:00.000Z",
+    } as LogRow;
+    const html = render({ log: night });
+    expect(html).toMatch(
+      /<input type="time" class="glass [^"]*min-h-\[60px\][^"]*text-\[26px\][^"]*font-bold[^"]*" value="22:40"\/>/,
+    );
+    expect(html).toContain(
+      '>Kết thúc<span class="text-cat-sleep"> · hôm sau</span></span>',
+    );
+    expect(html).toContain('value="06:15"');
+    // The day of the start.
+    expect(html).toContain(">Ngày: Thứ Bảy, 14/11</span>");
+    const same = render({ log: { ...night, ended_at: night.started_at } });
+    expect(same).not.toContain("hôm sau");
   });
 
   it("no length for a log without a timer, or when only looking", () => {
@@ -175,7 +206,16 @@ describe("LogEditSheet", () => {
     expect(html).toContain(artMark("diaper"));
     expect(html).toContain("11:00 · Tã ướt · Mẹ");
     expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html).toContain(">Thời điểm</span>");
+    expect(html.match(/type="time"/g)).toHaveLength(1);
+    const order = [
+      ">Lúc</span>",
+      'value="11:00"',
+      ">Ngày: Thứ Bảy, 14/11</span>",
+      'role="switch"',
+      ">Ghi chú</span>",
+    ].map((text) => html.indexOf(text));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).not.toContain(">Loại</span>");
     expect(html).toContain(">Xóa bản ghi</button>");
     expect(html).toContain("text-danger!");
@@ -213,7 +253,7 @@ describe("LogEditSheet", () => {
     expect(html).not.toContain(">Ghi chú</span>");
     expect(html.match(/<textarea/g)).toHaveLength(1);
     expect(html).not.toContain("Bấm những gì bé đang có.");
-    expect(html).toContain(">Thời điểm</span>");
+    expect(html).toContain(">Lúc</span>");
   });
 
   it("new log: the type picker also offers the four new types", () => {
@@ -243,7 +283,7 @@ describe("LogEditSheet", () => {
     expect(html).toContain(">Bé cười nhiều</textarea>");
     expect(html.match(/<textarea/g)).toHaveLength(1);
     expect(html).not.toContain(">Ghi chú</span>");
-    expect(html).toContain(">Thời điểm</span>");
+    expect(html).toContain(">Lúc</span>");
   });
 
   it("a solids log: quick-entry fields plus the usual Ghi chú", () => {
