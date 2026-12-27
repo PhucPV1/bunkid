@@ -87,8 +87,9 @@ describe("Segmented option dot", () => {
   const DOT = "ml-1.5 inline-block size-2 rounded-full align-middle";
 
   it("draws an 8 px dot after the label, named for screen readers", () => {
+    // On the chosen segment's ink fill the dot needs a ring in the page colour.
     expect(html).toContain(
-      `Cân nặng<span role="img" aria-label="có cảnh báo" class="${DOT} bg-warn"></span></button>`,
+      `Cân nặng<span role="img" aria-label="có cảnh báo" class="${DOT} bg-warn ring-2 ring-bg"></span></button>`,
     );
     expect(html).toContain(
       `Vòng đầu<span role="img" aria-label="có cảnh báo" class="${DOT} bg-danger"></span></button>`,

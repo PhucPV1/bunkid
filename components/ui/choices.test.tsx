@@ -29,6 +29,28 @@ describe("Segmented", () => {
     expect(html).toContain("glass");
   });
 
+  // The user, 2026-12-27: the chosen segment was hard to see in Thay tã.
+  it("fills the chosen segment with ink, and only that one", () => {
+    const buttons = hostElements(
+      Segmented({
+        label: "Loại tã",
+        options: KINDS,
+        value: "dirty",
+        onChange: () => {},
+      }),
+      "button",
+    );
+    const classes = buttons.map((b) => String(b.props.className).split(" "));
+    expect(classes[1]).toEqual(
+      expect.arrayContaining(["bg-ink", "text-bg", "font-semibold"]),
+    );
+    expect(classes[1]).not.toContain("text-ink");
+    for (const other of [classes[0], classes[2]]) {
+      expect(other).toContain("text-ink");
+      expect(other).not.toContain("bg-ink");
+    }
+  });
+
   it("reports the chosen value", () => {
     const onChange = vi.fn();
     const buttons = hostElements(

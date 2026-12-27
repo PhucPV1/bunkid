@@ -42,11 +42,10 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cx(
               // One line like iOS's segmented control; 13 px once there are 3–6 options.
-              "min-h-11 truncate rounded-[18px] px-1.5 text-ink transition-colors",
+              "min-h-11 truncate rounded-[18px] px-1.5 transition-colors",
               options.length >= 3 ? "text-[13px]" : "text-[15px]",
-              on
-                ? "bg-glass-solid font-semibold shadow-[0_2px_8px_rgb(0_0_0/0.08)]"
-                : "font-medium",
+              // Filled like the app's chips: glass-solid did not show on a sheet.
+              on ? "bg-ink font-semibold text-bg" : "font-medium text-ink",
             )}
           >
             {option.label}
@@ -57,6 +56,7 @@ export function Segmented<T extends string>({
                 className={cx(
                   "ml-1.5 inline-block size-2 rounded-full align-middle",
                   option.dot === "danger" ? "bg-danger" : "bg-warn",
+                  on && "ring-2 ring-bg",
                 )}
               />
             )}

@@ -112,6 +112,13 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
     expect(contrastRatio(t.ink, row)).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Segmented in a sheet: the chosen segment was glass-solid here, 1.0:1.
+  it("the chosen segment (ink) stands out from its track in a sheet at ≥ 3:1", () => {
+    const sheet = mixOver(t["glass-strong"], t.bg);
+    const track = mixOver(t.glass, sheet);
+    expect(contrastRatio(t.ink, track)).toBeGreaterThanOrEqual(3);
+  });
+
   it("the switch's on colour stands out from the page at ≥ 3:1", () => {
     expect(contrastRatio(t["switch-on"], t.bg)).toBeGreaterThanOrEqual(3);
   });
