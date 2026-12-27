@@ -56,6 +56,17 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
     expect(contrastRatio(t["cat-sleep"], chip)).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Spec 2026-12-27 R3, R4: the row lies in the same card, on a lighter tint:
+  // at 12% "good" would read at 4.45:1 in Trắng.
+  it.each(["ink", "good", "warn"] as const)(
+    "%s reads at ≥ 4.5:1 on the awake row of the status card",
+    (token) => {
+      const card = mixOver(t["glass-strong"], t.bg);
+      const row = mixOver(withAlpha(t["cat-sleep"], 0.1), card);
+      expect(contrastRatio(t[token], row)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it("the greeting (ink at 80%) reads at ≥ 4.5:1 on the top of every sky of its art family", () => {
     for (const sky of Object.values(SKY_TOP[artFamily(name)]))
       expect(

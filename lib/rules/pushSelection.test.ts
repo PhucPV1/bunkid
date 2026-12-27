@@ -6,7 +6,6 @@ import {
   agoText,
   buildMedicineState,
   selectDueNotifications,
-  wakeWindowMin,
   type BabyDispatchState,
   type GrowthState,
   type Recipient,
@@ -420,24 +419,6 @@ describe("selectDueNotifications — wake (spec §8.3)", () => {
         ...over,
       },
     });
-
-  it("W(ageDays) follows the table at every boundary", () => {
-    const cases: [number, number][] = [
-      [0, 60],
-      [27, 60],
-      [28, 90],
-      [90, 90],
-      [91, 120],
-      [150, 120],
-      [151, 180],
-      [240, 180],
-      [241, 210],
-      [365, 210],
-      [366, 240],
-    ];
-    for (const [days, minutes] of cases)
-      expect(wakeWindowMin(days)).toBe(minutes);
-  });
 
   it("reminds once the baby has been awake W minutes", () => {
     expect(selectDueNotifications([wakeBaby()], now)).toEqual([

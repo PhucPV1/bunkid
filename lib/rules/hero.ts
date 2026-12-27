@@ -1,3 +1,4 @@
+import { wokeAt } from "./awake";
 import type { LogLike } from "./describeLog";
 import { feedDue } from "./status";
 import { formatDuration } from "./time";
@@ -10,7 +11,6 @@ export type HeroState<T extends LogLike> =
   | { kind: "none" };
 
 const MINUTE_MS = 60_000;
-const STALE_MS = 12 * 3_600_000;
 
 // Spec 2026-11-19 §3.2: which state the home hero card shows. The first match
 // wins: running, empty, overdue, awake, none.
@@ -33,16 +33,8 @@ export function heroState<T extends LogLike>(input: {
   const late = now.getTime() - due.getTime();
   if (late >= 0)
     return { kind: "overdue", due, lateMinutes: Math.floor(late / MINUTE_MS) };
-  // Nothing is running here, so every sleep has an end.
-  let wokeAt: number | null = null;
-  for (const log of logs) {
-    if (log.type !== "sleep" || log.ended_at === null) continue;
-    const ended = Date.parse(log.ended_at);
-    if (wokeAt === null || ended > wokeAt) wokeAt = ended;
-  }
-  if (wokeAt !== null && now.getTime() - wokeAt <= STALE_MS)
-    return { kind: "awake", since: new Date(wokeAt) };
-  return { kind: "none" };
+  const since = wokeAt(logs, now);
+  return since ? { kind: "awake", since } : { kind: "none" };
 }
 
 const TIMER_LABEL: Record<string, string> = {

@@ -12,6 +12,7 @@ import { FORGOTTEN_BREAST_MS } from "./ratings";
 import { ageDays, formatVnTime, vnDateString } from "./time";
 import { TIMER_LIMIT_MIN } from "./timer";
 import { buildSchedule, type DoseRecord } from "./vaccines";
+import { wakeWindowMin } from "./wakeWindow";
 
 export type NotificationKind =
   | "feed"
@@ -184,16 +185,6 @@ function wantsWake(recipient: Recipient, now: Date): boolean {
   const prefs = recipient.prefs;
   if (!prefs) return true;
   return prefs.wake_window && notSnoozed(prefs, now) && !isQuiet(prefs, now);
-}
-
-// Spec §8.3: W(ageDays), the awake time in minutes after which a reminder is due.
-export function wakeWindowMin(days: number): number {
-  if (days <= 27) return 60;
-  if (days <= 90) return 90;
-  if (days <= 150) return 120;
-  if (days <= 240) return 180;
-  if (days <= 365) return 210;
-  return 240;
 }
 
 // Spec §8.3 row "wake".

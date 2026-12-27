@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PendingMark } from "@/components/sync/PendingMark";
 import { artMark } from "@/components/ui/testTree";
+import type { AwakeState } from "@/lib/rules/awake";
 import type { HeroState } from "@/lib/rules/hero";
 import type { StatusTile } from "@/lib/rules/status";
 import type { LogRow } from "@/lib/supabase/rows";
@@ -39,6 +40,7 @@ const props = (state: HeroState<LogRow>, over: Partial<Props> = {}): Props => ({
   who: "Mẹ",
   pending: false,
   age: AGE,
+  awake: null,
   tiles: TILES,
   ...over,
 });
@@ -243,6 +245,104 @@ describe("StatusCardView", () => {
     expect(out).not.toContain("Vitamin D");
     expect(out).not.toContain("<p ");
     expect(out.endsWith("</span></div></div></section>")).toBe(true);
+  });
+});
+
+// Spec 2026-12-27 R2–R5: how long the baby has been awake, also while the
+// card is about something else.
+describe("StatusCardView: the awake row", () => {
+  // Awake since 09:46 in Vietnam, a nap usually due at 12:16.
+  const SINCE: AwakeState = {
+    since: new Date("2026-11-14T03:46:00Z"),
+    minutes: 74,
+    napAt: new Date("2026-11-14T05:16:00Z"),
+    lateMinutes: 0,
+  };
+  const late = (lateMinutes: number): AwakeState => ({ ...SINCE, lateMinutes });
+  const BUSY: [string, HeroState<LogRow>][] = [
+    ["feeding", running({})],
+    ["pumping", running({ type: "pump", details: {} })],
+    ["tummy time", running({ type: "tummy", details: {} })],
+    ["overdue", OVERDUE],
+    ["empty", { kind: "empty" }],
+  ];
+
+  it.each(BUSY)(
+    "%s: between the state and the three columns, in place of the hairline",
+    (_name, state) => {
+      const out = html(props(state, { awake: SINCE }));
+      expect(out.match(/Đã thức/g)).toHaveLength(1);
+      expect(out).toContain(">Đã thức 1 giờ 14 phút</span>");
+      expect(out).not.toContain("h-px bg-line");
+      const row = out.indexOf("Đã thức");
+      expect(row).toBeGreaterThan(out.indexOf(">2 tháng 4 ngày<"));
+      expect(row).toBeLessThan(out.indexOf(">Cữ bú tiếp<"));
+      expect(out).not.toContain("<button");
+    },
+  );
+
+  it("comes after the clock of a running timer, whose own lines stay", () => {
+    const out = html(props(running({}), { awake: SINCE }));
+    const at = [
+      ">Đang bú trái</span>",
+      `>30${unit("p ")}00${unit("s")}</span>`,
+      "bấm lúc 11:30",
+      "Đã thức 1 giờ 14 phút",
+      ">Cữ bú tiếp</span>",
+    ].map((text) => out.indexOf(text));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it("is a sun and 15/20 semibold ink on the sleep tint, with the nap time at the right", () => {
+    const out = html(props(running({}), { awake: SINCE }));
+    expect(out).toContain(
+      '<div class="flex items-center gap-2 rounded-[16px] bg-cat-sleep/10 px-3 py-2"><svg width="18" height="18"',
+    );
+    expect(out).toContain(`d="${ICON_PATHS.sun}"`);
+    expect(classOf(out, "Đã thức 1 giờ 14 phút")).toBe(
+      "min-w-0 flex-1 text-[15px] leading-5 font-semibold whitespace-nowrap text-ink tabular-nums",
+    );
+    expect(classOf(out, "nên ngủ 12:16")).toBe(
+      "shrink-0 text-[13px] leading-[18px] font-semibold whitespace-nowrap tabular-nums text-good",
+    );
+  });
+
+  it("past the nap time it says by how long, in the warn colour", () => {
+    const out = html(props(OVERDUE, { awake: late(12) }));
+    expect(classOf(out, "quá giờ 12p")).toContain("text-warn");
+    expect(out).not.toContain("nên ngủ");
+    expect(html(props(OVERDUE, { awake: late(59) }))).toContain(
+      ">quá giờ 59p</span>",
+    );
+    // From one hour without "giờ": both texts of the row fit at 375 px, also
+    // after a day without a sleep logged.
+    expect(html(props(OVERDUE, { awake: late(60) }))).toContain(
+      ">quá 1g</span>",
+    );
+    expect(html(props(OVERDUE, { awake: late(629) }))).toContain(
+      ">quá 10g 29p</span>",
+    );
+  });
+
+  it("Đang thức keeps its card, and its small line gains the nap time", () => {
+    const out = html(props(AWAKE, { awake: SINCE }));
+    expect(out).not.toContain("Đã thức");
+    expect(out).toContain('<div class="h-px bg-line"></div>');
+    expect(out).toContain(
+      'từ 10:01 · <span class="font-semibold text-good">nên ngủ khoảng 12:16</span></span>',
+    );
+    expect(html(props(AWAKE, { awake: late(3) }))).toContain(
+      'từ 10:01 · <span class="font-semibold text-warn">quá giờ 3p</span></span>',
+    );
+  });
+
+  it("is not drawn when it is not known, nor on a card with nothing to say", () => {
+    for (const [, state] of BUSY)
+      expect(html(props(state))).not.toContain("Đã thức");
+    expect(html(props({ kind: "none" }, { awake: SINCE }))).not.toContain(
+      "Đã thức",
+    );
   });
 });
 

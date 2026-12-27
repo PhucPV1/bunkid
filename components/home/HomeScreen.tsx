@@ -15,6 +15,7 @@ import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
 import { homeAlerts, vitaminDToday } from "@/lib/rules/alerts";
 import { dayPeriod, greeting, scenePose } from "@/lib/rules/art";
+import { awakeState } from "@/lib/rules/awake";
 import { heroState } from "@/lib/rules/hero";
 import { historySheet, type HistorySheet } from "@/lib/rules/history";
 import { medicinePrefill } from "@/lib/rules/quickEntry";
@@ -152,6 +153,7 @@ export function HomeScreen({
                 who={heroLog ? nameOf(heroLog.created_by) : ""}
                 pending={heroLog ? pending.has(heroLog.id) : false}
                 age={formatAgeVi(baby.dob, now)}
+                awake={awakeState({ logs: rows, ageDays: age, now })}
                 tiles={
                   logs.data
                     ? statusTiles({

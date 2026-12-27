@@ -556,6 +556,42 @@ describe("HomeScreen with logs", () => {
     expect(awake).toContain("Bé ngủ</button>");
   });
 
+  // Spec 2026-12-27 R1, R2. The baby is 65 days old: 90 minutes awake.
+  it("says how long the baby has been awake while feeding, and when the feed is late", () => {
+    const slept = row("s0", "sleep", "02:00", "03:46");
+    const feeding = loaded([
+      slept,
+      row("b1", "breast", "04:40", null, { side: "left" }),
+    ]);
+    expectInOrder(feeding, [
+      ">Đang bú trái<",
+      "Đã thức 1 giờ 14 phút",
+      ">nên ngủ 12:16<",
+      ">Cữ bú tiếp<",
+      "Đổi bên",
+    ]);
+    const late = loaded([slept, bottle("f1", "01:00")]);
+    expectInOrder(late, [
+      ">Trễ cữ bú<",
+      "Đã thức 1 giờ 14 phút",
+      ">Cữ bú tiếp<",
+    ]);
+    // Said once: the card that is about it has no second row.
+    const awake = loaded([slept, bottle("f1", "04:00")]);
+    expect(awake).toContain(">Đang thức</span>");
+    expect(awake).toContain("nên ngủ khoảng 12:16");
+    expect(awake).not.toContain("Đã thức");
+  });
+
+  it("says nothing about being awake while a sleep timer runs, also beside a feed", () => {
+    const slept = row("s0", "sleep", "02:00", "03:00");
+    const asleep = [slept, row("s1", "sleep", "04:30", null)];
+    expect(loaded(asleep)).not.toContain("Đã thức");
+    const fed = row("b1", "breast", "04:40", null, { side: "left" });
+    expect(loaded([...asleep, fed])).toContain(">Đang bú trái<");
+    expect(loaded([...asleep, fed])).not.toContain("Đã thức");
+  });
+
   // Spec 2026-12-24 R103: the scene follows the sleep, whatever else runs.
   it("a feed running beside a sleep still shows the sleeping scene", () => {
     const html = loaded([

@@ -3,6 +3,7 @@ import { PendingMark } from "@/components/sync/PendingMark";
 import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
+import type { AwakeState } from "@/lib/rules/awake";
 import {
   clockParts,
   formatMinutes,
@@ -10,6 +11,7 @@ import {
   type HeroState,
 } from "@/lib/rules/hero";
 import type { StatusTile } from "@/lib/rules/status";
+import { shortDuration } from "@/lib/rules/summaryText";
 import { formatVnTime } from "@/lib/rules/time";
 import type { LogRow } from "@/lib/supabase/rows";
 import { CATEGORY_CHIP, CATEGORY_RING, categoryOf } from "@/lib/ui/categories";
@@ -70,6 +72,47 @@ function stateRow(parts: {
   );
 }
 
+// Spec 2026-12-27 R4: when to put the baby down, or by how long that time has
+// passed. `about` goes before the time.
+function napHint(awake: AwakeState, about = "") {
+  const late = awake.lateMinutes;
+  if (late === 0)
+    return {
+      text: `nên ngủ ${about}${formatVnTime(awake.napAt)}`,
+      tone: "text-good",
+    };
+  return {
+    text: `${late < 60 ? "quá giờ" : "quá"} ${shortDuration(late)}`,
+    tone: "text-warn",
+  };
+}
+
+// Spec 2026-12-27 R3: the row under a state that is not about being awake.
+function awakeRow(awake: AwakeState) {
+  const nap = napHint(awake);
+  return (
+    <div className="flex items-center gap-2 rounded-[16px] bg-cat-sleep/10 px-3 py-2">
+      <Icon
+        name="sun"
+        size={18}
+        strokeWidth={2.2}
+        className="shrink-0 text-cat-sleep"
+      />
+      <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold whitespace-nowrap text-ink tabular-nums">
+        {`Đã thức ${formatMinutes(awake.minutes)}`}
+      </span>
+      <span
+        className={cx(
+          "shrink-0 text-[13px] leading-[18px] font-semibold whitespace-nowrap tabular-nums",
+          nap.tone,
+        )}
+      >
+        {nap.text}
+      </span>
+    </div>
+  );
+}
+
 // Spec 2026-12-24 R21–R23: what the baby is doing now, then the next feed,
 // the last feed and the last diaper. No button lives in this card; the main
 // buttons sit under it (MainActions).
@@ -79,6 +122,7 @@ export function StatusCardView({
   who,
   pending,
   age,
+  awake,
   tiles,
 }: {
   state: HeroState<LogRow>;
@@ -88,6 +132,9 @@ export function StatusCardView({
   pending: boolean;
   // formatAgeVi of the baby.
   age: string;
+  // Spec 2026-12-27: null while the baby sleeps, or when it is not known
+  // since when they are awake.
+  awake: AwakeState | null;
   // null until the logs are known: the three columns are not drawn.
   tiles: StatusTile[] | null;
 }) {
@@ -135,15 +182,26 @@ export function StatusCardView({
       age,
     });
   } else if (state.kind === "awake") {
-    const awake = now.getTime() - state.since.getTime();
+    const ms = now.getTime() - state.since.getTime();
+    const nap = awake && napHint(awake, "khoảng ");
     row = stateRow({
       circle: CATEGORY_CHIP["cat-sleep"],
       icon: <Icon name="sun" size={24} strokeWidth={2.2} />,
       label: "Đang thức",
       labelTone: "text-muted",
-      big: formatMinutes(Math.max(0, Math.floor(awake / MINUTE_MS))),
+      big: formatMinutes(Math.max(0, Math.floor(ms / MINUTE_MS))),
       bigSize: BIG_32,
-      sub: <span className={SUB}>từ {formatVnTime(state.since)}</span>,
+      sub: (
+        <span className={SUB}>
+          từ {formatVnTime(state.since)}
+          {nap && (
+            <>
+              {" · "}
+              <span className={cx("font-semibold", nap.tone)}>{nap.text}</span>
+            </>
+          )}
+        </span>
+      ),
       age,
     });
   } else if (state.kind === "empty") {
@@ -155,6 +213,10 @@ export function StatusCardView({
   }
   // "empty" and "none" have no label line for the chip to end.
   const lone = state.kind === "empty" || state.kind === "none";
+  // Spec 2026-12-27 R2: "awake" says it itself, and "none" is the card of a
+  // baby whose last sleep is not known.
+  const told = state.kind === "awake" || state.kind === "none";
+  const middle = awake && !told ? awakeRow(awake) : null;
 
   return (
     <Glass
@@ -172,7 +234,8 @@ export function StatusCardView({
         </div>
       )}
       {row}
-      {row && tiles && <div className="h-px bg-line" />}
+      {/* The row's own ground parts the state from the columns. */}
+      {middle ?? (row && tiles && <div className="h-px bg-line" />)}
       {tiles && (
         <div className="grid grid-cols-3 gap-2">
           {tiles.map((tile) => (
