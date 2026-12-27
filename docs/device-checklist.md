@@ -875,3 +875,23 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 47 — Giờ bé thức và sửa giờ (spec 2026-12-27)
+
+Từ bản này, thẻ trên Hôm nay có dòng "Đã thức …" mỗi khi bé đang thức mà thẻ đang nói chuyện khác (đang bú, hút sữa, nằm sấp, trễ cữ bú, chưa có cữ nào). Trong phiếu "Bản ghi", "Thêm bản ghi" và ở "Giờ khác", giờ và ngày tách riêng; nhãn "Thời điểm" nay là "Lúc". Lần mở đầu tiên sau khi cập nhật còn là bản cũ: mở app, đợi khoảng 30 giây, đóng hẳn rồi mở lại. Mục 3, 5 và 6 ghi dữ liệu thật: làm xong thì "Hoàn tác" hoặc xóa.
+
+1. Bé đang thức, bấm giờ bú. Kỳ vọng: dưới đồng hồ bú có dòng "Đã thức … phút" và "nên ngủ HH:mm" màu xanh; quá giờ đó thì thành "quá giờ …p" màu vàng đậm. Bấm "Dừng". Kỳ vọng: thẻ "Đang thức" ghi "từ HH:mm · nên ngủ khoảng HH:mm". Bấm "Bé ngủ". Kỳ vọng: không còn chữ nào về giờ thức.
+2. Lúc thẻ ghi "Trễ cữ bú". Kỳ vọng: cũng có dòng "Đã thức …".
+3. Chạm một cữ bú trong "Gần đây", chạm ô "Bắt đầu". Kỳ vọng: chỉ hiện vòng quay giờ và phút, không có lịch. Lùi vài phút, "Lưu". Kỳ vọng: giờ của dòng đổi, ngày giữ nguyên.
+4. Mở lại bản ghi đó, bấm "Đổi ngày". Kỳ vọng: hiện lịch. Chọn hôm qua. Kỳ vọng: dòng ngày đổi, hai giờ và số phút giữ nguyên. Đóng phiếu, chọn "Bỏ thay đổi".
+5. Mở một giấc ngủ bắt đầu sau nửa đêm, sửa "Bắt đầu" thành 23:50. Kỳ vọng: dòng ngày tự lùi một ngày, "Kết thúc" có thêm "hôm sau", số giờ ngủ đúng.
+6. Ghi nhanh → "Thay tã" → "Giờ khác". Kỳ vọng: một ô giờ to và dòng ngày nhỏ; chạm ô giờ chỉ hiện vòng quay giờ và phút.
+7. iPhone 11: mở phiếu của một cữ bú. Kỳ vọng: hai ô giờ nằm cạnh nhau, chữ ở giữa ô, không ô nào tràn ra ngoài phiếu.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
