@@ -94,6 +94,9 @@ function asAmount(value: string): MealAmount | null {
 // much, and as before the time and the note. Foods the sheet cannot show, the
 // copy a meal kept of an own food and an old `fresh` mark are saved as they
 // were (lib/rules/mealEdit.ts).
+// R44: "Thêm bản ghi" with the type Ăn dặm has the same chooser where the
+// phase is open, and writes a meal with foods as the meal sheet would; in any
+// other phase it keeps the four fields of a typed meal (R6).
 // R18: the whole-life list and the first meal are read only by such a sheet,
 // only while it is open and only where the phase is open. The three query
 // hooks are called at every render, as hooks must be, and switched on for a
@@ -164,9 +167,12 @@ export function LogEditSheet({
     () => (log && log.type === "solids" ? mealDetails(log.details) : null),
     [log],
   );
-  // R43: whether the sheet has the chooser. Whoever may not change the meal
-  // reads it as before (R121).
-  const mealMode = log !== null && !readOnly && storedMeal !== null;
+  // Whether the sheet has the chooser. R43: "Bản ghi" of a meal with foods;
+  // whoever may not change the meal reads it as before (R121). R44: "Thêm bản
+  // ghi" while the type is Ăn dặm, where the phase is open.
+  const mealMode = log
+    ? !readOnly && storedMeal !== null
+    : type === "solids" && weaningOpen;
   const wholeLife = mealMode && weaningOpen;
   const weaningLogs = useWeaningLogs(babyId, wholeLife);
   const firstSolids = useFirstSolidsAt(babyId, wholeLife);
@@ -552,6 +558,9 @@ export function LogEditSheet({
                     setType(next);
                     setValues(defaultLogValues(next));
                     setAuto(false);
+                    // The foods and "Lượng" start over like the other fields.
+                    setSelected([]);
+                    setAmount("some");
                   }}
                 >
                   {MANUAL_TYPES.map((option) => (

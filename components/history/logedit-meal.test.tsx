@@ -296,6 +296,12 @@ const pressSave = () => {
   const [form] = hostElements(seen.sheet?.children, "form");
   (form.props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
 };
+// Picks a type in "Loại" of "Thêm bản ghi", then draws the sheet again.
+const pickType = (props: Props, type: string) => {
+  const [select] = hostElements(seen.sheet?.children, "select");
+  (select.props.onChange as (e: unknown) => void)({ target: { value: type } });
+  return render(props);
+};
 type Saved = {
   id: string | null;
   type: string;
@@ -594,5 +600,101 @@ describe("LogEditSheet: Bản ghi of a meal with foods", () => {
     pickDay("2026-12-29");
     render(props);
     expect(seen.chooser?.verdict.text).toBe("Thiếu đạm, rau quả và chất béo.");
+  });
+});
+
+// Spec 2026-12-30 R6, R18, R44 (T15): "Thêm bản ghi" with the type Ăn dặm
+// uses the chooser where the phase is open, and the four old fields elsewhere.
+describe("LogEditSheet: Thêm bản ghi and the phase of Ăn dặm", () => {
+  const ADD: Props = { log: null };
+  const ADD_CLOSED: Props = { log: null, weaningOpen: false };
+
+  it("B4b G5: where the phase is not open the type Ăn dặm has the four fields of a typed meal", () => {
+    render(ADD_CLOSED);
+    const html = pickType(ADD_CLOSED, "solids");
+    expect(seen.fields?.fields.map((field) => field.label)).toEqual([
+      "Món",
+      "Lượng",
+      "Món mới",
+      "Phản ứng (nếu có)",
+    ]);
+    expect(seen.chooser).toBeNull();
+    expect(html).toContain(">Thêm bản ghi</h2>");
+    expect(html).not.toContain("Chưa chọn món nào.");
+  });
+
+  it("B4b G6: while another type is chosen the three queries are off and there is no chooser", () => {
+    const html = render(ADD);
+    expect(html).toContain(">Thêm bản ghi</h2>");
+    expect(html).toContain('<option value="breast" selected="">Bú mẹ</option>');
+    expect(state.asked).toEqual(asked(false, false));
+    expect(seen.chooser).toBeNull();
+  });
+
+  it("B4b C27: where the phase is open the type Ăn dặm has the chooser with nothing chosen, Lượng at Vừa, and reads the three lists", () => {
+    state.own = { data: [PACK] };
+    render(ADD);
+    const html = pickType(ADD, "solids");
+    expect(state.asked).toEqual(asked(true, true));
+    expect(titles()).toEqual(["Thêm bản ghi"]);
+    expect(seen.chooser?.selected).toEqual([]);
+    expect(typeof seen.chooser?.onAddOwn).toBe("function");
+    expect(seen.chooser && "bowls" in seen.chooser).toBe(false);
+    expect(html).not.toContain("Bát gần đây");
+    expect(seen.chooser?.verdict.text).toBe("Chưa chọn món nào.");
+    expect(html).toContain(">Chưa chọn món nào.</p>");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Vừa<\/button>/);
+    expect(html.match(/aria-pressed="true"[^>]*>(Ít|Nhiều)</g)).toBeNull();
+    expect(seen.fields?.fields).toEqual([]);
+    expect(html).not.toContain("Món mới");
+    // The chips are those of the meal sheet: the catalogue and the own food.
+    expect(names("starch")).toContain("Bột gói gạo sữa");
+    expect(chipOf(html, "Bột gói gạo sữa")).toMatch(
+      /^Bột gói gạo sữa ?<span[^>]*>của nhà<\/span>$/,
+    );
+  });
+
+  it("B4b C28: Lưu writes a new meal with foods, by group, fresh where no meal of the baby has the food", () => {
+    state.own = { data: [PACK] };
+    state.logs = { data: [OTHER] };
+    render(ADD);
+    pickType(ADD, "solids");
+    toggle(ADD, "id ngo", "id chao");
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    expect(saved().id).toBeNull();
+    expect(saved().type).toBe("solids");
+    expect(saved().patch.details).toStrictEqual({
+      items: [{ id: "chao" }, { id: "ngo", fresh: true }],
+      amount: "some",
+    });
+    // The time is the sheet's: this minute, once, for start and end.
+    expect(saved().patch.started_at).toBe(NOW.toISOString());
+    expect(saved().patch.ended_at).toBe(NOW.toISOString());
+    expect(saved().patch.note).toBeNull();
+  });
+
+  it("B4b C29: Lưu with no food chosen asks for one and writes nothing", () => {
+    state.own = { data: [PACK] };
+    render(ADD);
+    pickType(ADD, "solids");
+    pressSave();
+    expect(alertOf(render(ADD))).toBe("Chọn ít nhất một món");
+    expect(writes.save).not.toHaveBeenCalled();
+  });
+
+  it("B4b C30: another type and back: the foods and Lượng are as when the sheet opened", () => {
+    state.own = { data: [PACK] };
+    render(ADD);
+    pickType(ADD, "solids");
+    toggle(ADD, "id chao");
+    chooseAmount(ADD, "lots");
+    expect(seen.chooser?.selected).toEqual(["id chao"]);
+    pickType(ADD, "bottle");
+    expect(seen.chooser).toBeNull();
+    const html = pickType(ADD, "solids");
+    expect(seen.chooser?.selected).toEqual([]);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Vừa<\/button>/);
+    expect(html.match(/aria-pressed="true"[^>]*>(Ít|Nhiều)</g)).toBeNull();
   });
 });
