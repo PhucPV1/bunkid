@@ -1,0 +1,231 @@
+import { describe, expect, it } from "vitest";
+import { FOODS } from "@/lib/content/foods";
+import { foodKey, mealDetails, type MealItem } from "./logDetails";
+import {
+  buildMeal,
+  catalogueChoices,
+  choiceRows,
+  mealGroups,
+  mealVerdict,
+  missingGroupsText,
+} from "./meal";
+
+const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+const ids = (...list: string[]): MealItem[] => list.map((id) => ({ id }));
+// A food of the family's own, with two groups given out of order.
+const OWN: MealItem = {
+  own: U,
+  name: "Bột gói",
+  groups: ["protein", "starch"],
+  allergens: ["milk"],
+};
+const FULL = ids("chao", "thit_lon", "bi_do", "dau_an");
+const HALF = ids("chao", "thit_lon");
+
+// Spec 2026-12-30 §7.0: how a food is told from another.
+describe("foodKey", () => {
+  it("B1 C1: a food's key is its id in the catalogue, or the id of the family's own food in lower case", () => {
+    expect(foodKey({ id: "chao" })).toBe("id chao");
+    expect(foodKey({ own: U.toUpperCase() })).toBe(`own ${U}`);
+  });
+});
+
+// Spec 2026-12-30 §7.0, R20: the food groups of a meal.
+describe("mealGroups", () => {
+  it("B1 C2: the groups of the catalogue's foods, in the order of the four groups", () => {
+    expect(mealGroups([])).toEqual([]);
+    expect(mealGroups(ids("chao"))).toEqual(["starch"]);
+    expect(mealGroups(ids("dau_an", "chao", "thit_lon"))).toEqual([
+      "starch",
+      "protein",
+      "fat",
+    ]);
+    expect(mealGroups(ids("dau_an", "bi_do", "thit_lon", "chao"))).toEqual([
+      "starch",
+      "protein",
+      "veg",
+      "fat",
+    ]);
+  });
+
+  it("B1 C3: a food of the family's own brings every group it was given", () => {
+    expect(mealGroups([OWN])).toEqual(["starch", "protein"]);
+    expect(mealGroups([OWN, { id: "bi_do" }])).toEqual([
+      "starch",
+      "protein",
+      "veg",
+    ]);
+  });
+
+  it("B1 C4: an id the catalogue no longer has brings no group and no error", () => {
+    expect(mealGroups(ids("mon_da_bo"))).toEqual([]);
+    expect(mealGroups(ids("mon_da_bo", "chao"))).toEqual(["starch"]);
+  });
+});
+
+// Spec 2026-12-30 §7.0: the list of the groups a bowl lacks.
+describe("missingGroupsText", () => {
+  it("B1 C5: none, one, two, three and four groups missing", () => {
+    expect(missingGroupsText(["starch", "protein", "veg", "fat"])).toBe("");
+    expect(missingGroupsText(["starch", "protein", "veg"])).toBe("chất béo");
+    expect(missingGroupsText(["starch", "protein"])).toBe(
+      "rau quả và chất béo",
+    );
+    expect(missingGroupsText(["starch"])).toBe("đạm, rau quả và chất béo");
+    expect(missingGroupsText([])).toBe("tinh bột, đạm, rau quả và chất béo");
+  });
+
+  it("B1 C6: the missing groups come in the order of the four groups, whatever order the present ones are given in", () => {
+    expect(missingGroupsText(["fat", "starch"])).toBe("đạm và rau quả");
+  });
+});
+
+// Spec 2026-12-30 R35, R110, R114: the line under the four group tiles.
+describe("mealVerdict", () => {
+  it("B1 C7: no food chosen", () => {
+    for (const learning of [true, false, null])
+      expect(mealVerdict({ items: [], learning })).toEqual({
+        kind: "empty",
+        text: "Chưa chọn món nào.",
+        tone: "muted",
+      });
+  });
+
+  it("B1 C8: a bowl with the four groups is full, learning days or not", () => {
+    for (const learning of [true, false, null])
+      expect(mealVerdict({ items: FULL, learning })).toEqual({
+        kind: "full",
+        text: "Đủ 4 nhóm.",
+        tone: "good",
+      });
+  });
+
+  it("B1 C9: on a learning day a bowl that lacks groups is not marked", () => {
+    expect(mealVerdict({ items: HALF, learning: true })).toEqual({
+      kind: "learning",
+      text: "Đang tập ăn, chưa chấm thiếu.",
+      tone: "muted",
+    });
+  });
+
+  it("B1 C10: while the first day is not known there is no line", () => {
+    expect(mealVerdict({ items: HALF, learning: null })).toEqual({
+      kind: "unknown",
+      text: null,
+      tone: null,
+    });
+  });
+
+  it("B1 C11: after the learning days the line names the missing groups", () => {
+    expect(mealVerdict({ items: HALF, learning: false })).toEqual({
+      kind: "missing",
+      text: "Thiếu rau quả và chất béo.",
+      tone: "warn",
+    });
+  });
+
+  it("B1 C12: a bowl none of whose foods can be read lacks all four groups", () => {
+    expect(mealVerdict({ items: ids("mon_da_bo"), learning: false })).toEqual({
+      kind: "missing",
+      text: "Thiếu tinh bột, đạm, rau quả và chất béo.",
+      tone: "warn",
+    });
+  });
+});
+
+// Spec 2026-12-30 R22, R33: the chips of the chooser.
+describe("catalogueChoices and choiceRows", () => {
+  it("B1 C13: the 49 foods of the catalogue, in its order", () => {
+    const choices = catalogueChoices();
+    expect(choices).toHaveLength(49);
+    expect(choices.map((choice) => choice.item)).toEqual(
+      FOODS.foods.map((food) => ({ id: food.id })),
+    );
+    expect(choices.map((choice) => choice.name)).toEqual(
+      FOODS.foods.map((food) => food.name),
+    );
+    expect(choices[0]).toEqual({
+      key: "id chao",
+      item: { id: "chao" },
+      name: "Cháo",
+      group: "starch",
+    });
+    expect(choices[48]).toMatchObject({
+      key: "id hat_xay",
+      name: "Hạt óc chó, hạnh nhân xay",
+    });
+  });
+
+  it("B1 C14: four rows, each with the foods of its group in the catalogue's order", () => {
+    const rows = choiceRows(catalogueChoices());
+    expect(Object.keys(rows)).toEqual(["starch", "protein", "veg", "fat"]);
+    expect(rows.starch).toHaveLength(10);
+    expect(rows.protein).toHaveLength(12);
+    expect(rows.veg).toHaveLength(18);
+    expect(rows.fat).toHaveLength(9);
+    expect(rows.starch.map((choice) => choice.name)).toEqual([
+      "Cháo",
+      "Bột gạo",
+      "Cơm nát",
+      "Khoai lang",
+      "Khoai tây",
+      "Bún, phở",
+      "Mì, nui",
+      "Bánh mì",
+      "Yến mạch",
+      "Ngô",
+    ]);
+    expect(rows.fat.slice(-3).map((choice) => choice.name)).toEqual([
+      "Vừng giã nhỏ",
+      "Lạc giã nhỏ",
+      "Hạt óc chó, hạnh nhân xay",
+    ]);
+  });
+});
+
+// Spec 2026-12-30 R11, R38: the details "Lưu" writes.
+describe("buildMeal", () => {
+  const choices = catalogueChoices();
+
+  it("B1 C15: the chosen foods by group, then in the catalogue's order, whatever order they were tapped in", () => {
+    const meal = buildMeal({
+      selected: [
+        "id dau_an",
+        "id bi_do",
+        "id thit_bo",
+        "id thit_lon",
+        "id chao",
+      ],
+      choices,
+      amount: "lots",
+    });
+    expect(meal).toStrictEqual({
+      items: [
+        { id: "chao" },
+        { id: "thit_lon" },
+        { id: "thit_bo" },
+        { id: "bi_do" },
+        { id: "dau_an" },
+      ],
+      amount: "lots",
+    });
+    expect(mealDetails(meal)).not.toBeNull();
+  });
+
+  it("B1 C16: nothing chosen, or nothing that is a known choice, builds no meal", () => {
+    expect(buildMeal({ selected: [], choices, amount: "some" })).toBeNull();
+    expect(
+      buildMeal({ selected: ["id mon_khong_co"], choices, amount: "some" }),
+    ).toBeNull();
+  });
+
+  it("B1 C17: a key chosen twice is one food, and an unknown key is left out", () => {
+    expect(
+      buildMeal({
+        selected: ["id chao", "id mon_khong_co", "id chao"],
+        choices,
+        amount: "some",
+      }),
+    ).toStrictEqual({ items: [{ id: "chao" }], amount: "some" });
+  });
+});
