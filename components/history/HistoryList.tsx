@@ -11,7 +11,10 @@ import {
 import { vnDayLabel } from "@/lib/rules/days";
 import { describeLog } from "@/lib/rules/describeLog";
 import { logTimeText } from "@/lib/rules/history";
-import type { LogType } from "@/lib/rules/logDetails";
+import { mealDetails, type LogType } from "@/lib/rules/logDetails";
+import { mealLine, type MealLine } from "@/lib/rules/meal";
+import { vnDateString } from "@/lib/rules/time";
+import { isLearningDay } from "@/lib/rules/weaningHistory";
 import type { LogRow } from "@/lib/supabase/rows";
 import { CATEGORIES, CATEGORY_CHIP } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -21,12 +24,37 @@ type RowProps = {
   nameOf: (userId: string) => string;
   pending: Set<string>;
   onOpen: (log: LogRow) => void;
+  weaningOpen: boolean;
+  learningFrom: string | null;
 };
+
+// Spec 2026-12-30 R42: the second line of a meal with foods, where the phase
+// of Ăn dặm is open. Each meal is judged by its own day; while the day the
+// learning days start on is not known, no meal is said to lack anything.
+function mealLineOf(
+  log: LogRow,
+  { weaningOpen, learningFrom }: RowProps,
+): MealLine | null {
+  if (!weaningOpen || log.type !== "solids") return null;
+  const meal = mealDetails(log.details);
+  if (!meal) return null;
+  return mealLine(
+    meal,
+    learningFrom === null
+      ? null
+      : isLearningDay(vnDateString(new Date(log.started_at)), learningFrom),
+  );
+}
+
+const capitalised = (text: string) =>
+  text.charAt(0).toLocaleUpperCase("vi") + text.slice(1);
 
 // One log as a tappable row. A plain function, not a component, so tests that
 // walk the returned tree see its button.
-function logRow(log: LogRow, { now, nameOf, pending, onOpen }: RowProps) {
+function logRow(log: LogRow, row: RowProps) {
+  const { now, nameOf, pending, onOpen } = row;
   const category = CATEGORIES[log.type as LogType];
+  const line = mealLineOf(log, row);
   return (
     <button
       type="button"
@@ -47,6 +75,34 @@ function logRow(log: LogRow, { now, nameOf, pending, onOpen }: RowProps) {
         <span className="text-base font-medium text-ink">
           {describeLog(log, now)} <PendingMark pending={pending.has(log.id)} />
         </span>
+        {/* The row is a button: inline elements only. The line may wrap. */}
+        {line && (
+          <span className="text-[13px] leading-[18px]">
+            {line.verdict && (
+              <span
+                className={cx(
+                  "font-medium",
+                  line.verdict.tone === "good" ? "text-good" : "text-warn",
+                )}
+              >
+                {line.verdict.tone === "good" && (
+                  <Icon
+                    name="check"
+                    size={14}
+                    strokeWidth={3}
+                    className="mr-1 inline-block"
+                  />
+                )}
+                {line.verdict.text}
+              </span>
+            )}
+            {line.fresh && (
+              <span className="text-muted">
+                {line.verdict ? ` · ${line.fresh}` : capitalised(line.fresh)}
+              </span>
+            )}
+          </span>
+        )}
         {log.note && (
           <span className="truncate text-[13px] text-muted">{log.note}</span>
         )}
@@ -134,7 +190,8 @@ function periodItem(
 }
 
 // Spec §9 Nhật ký: one glass list per VN day; spec 2026-11-27 (Nhật ký theo
-// buổi): the day's symptom rows, then its periods.
+// buổi): the day's symptom rows, then its periods. No hook here: the phase of
+// Ăn dặm comes as props (tests call this as a plain function).
 export function HistoryList({
   groups,
   now,
@@ -142,6 +199,8 @@ export function HistoryList({
   pending,
   onOpen,
   onToggle,
+  weaningOpen = false,
+  learningFrom = null,
 }: {
   groups: OpenPeriodDay<LogRow>[];
   now: Date;
@@ -149,8 +208,21 @@ export function HistoryList({
   pending: Set<string>;
   onOpen: (log: LogRow) => void;
   onToggle: (day: string, key: DayPeriodKey, open: boolean) => void;
+  // Spec 2026-12-30 R42: the second line of a meal with foods is drawn only
+  // when this is true.
+  weaningOpen?: boolean;
+  // The Vietnam day ("YYYY-MM-DD") the learning days start on; null when it
+  // is not known.
+  learningFrom?: string | null;
 }) {
-  const row: RowProps = { now, nameOf, pending, onOpen };
+  const row: RowProps = {
+    now,
+    nameOf,
+    pending,
+    onOpen,
+    weaningOpen,
+    learningFrom,
+  };
   return (
     <>
       {groups.map((group) => (

@@ -9,7 +9,17 @@ const state = vi.hoisted(() => ({
   onEmptyAction: null as ((event?: unknown) => void) | null,
   // What useHistoryLogs returns as its only page.
   logs: [] as LogRow[],
+  // Whether the context says the phase of Ăn dặm is open; undefined leaves the
+  // field out.
+  weaningOpen: undefined as boolean | undefined,
+  // What useFirstSolidsAt returns, and what it was asked with.
+  first: { data: undefined } as Record<string, unknown>,
+  firstAsked: [] as unknown[][],
+  // What HistoryScreen handed to the list.
+  list: null as Record<string, unknown> | null,
 }));
+// The whole-life list of Ăn dặm, watched: Nhật ký must never ask for it.
+const useWeaningLogs = vi.hoisted(() => vi.fn(() => ({ data: undefined })));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const showUndo = vi.hoisted(() => vi.fn());
 const showDeleted = vi.hoisted(() => vi.fn());
@@ -32,8 +42,32 @@ vi.mock("@/lib/data/realtime", () => ({ useLogsRealtime: () => {} }));
 vi.mock("@/lib/data/family", () => ({ useMembers: () => ({ data: [] }) }));
 vi.mock("@/lib/hooks/useOutboxEntries", () => ({ useOutboxEntries: () => [] }));
 vi.mock("@/components/actions/QuickActions", () => ({
-  useQuickActions: () => ({ openActionSheet, showUndo, showDeleted }),
+  useQuickActions: () => ({
+    openActionSheet,
+    showUndo,
+    showDeleted,
+    ...(state.weaningOpen === undefined
+      ? {}
+      : { weaningOpen: state.weaningOpen }),
+  }),
 }));
+vi.mock("@/lib/data/weaning", () => ({
+  useFirstSolidsAt: (...args: unknown[]) => {
+    state.firstAsked.push(args);
+    return state.first;
+  },
+  useWeaningLogs,
+}));
+vi.mock("./HistoryList", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./HistoryList")>();
+  type Props = Parameters<typeof actual.HistoryList>[0];
+  return {
+    HistoryList: (props: Props) => {
+      state.list = props;
+      return actual.HistoryList(props);
+    },
+  };
+});
 vi.mock("./LogSheets", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./LogSheets")>();
   type Props = Parameters<typeof actual.LogSheets>[0];
@@ -68,7 +102,12 @@ beforeEach(() => {
   sheets.props = null;
   state.onEmptyAction = null;
   state.logs = [];
+  state.weaningOpen = undefined;
+  state.first = { data: undefined };
+  state.firstAsked = [];
+  state.list = null;
   openActionSheet.mockClear();
+  useWeaningLogs.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -163,5 +202,86 @@ describe("HistoryScreen with logs", () => {
       /aria-expanded="false" class="[^"]*">.*?>Đêm · 0–6 giờ<\/span><span[^>]*>1 tã<\/span>/,
     );
     expect(html).not.toContain("Tã ướt");
+  });
+});
+
+// Spec 2026-12-30 R18, R28, R42, R114, R128 (T25, T32): Nhật ký works out the
+// day the learning days start on from the one-row query of the first meal and
+// the meals it holds itself, and hands it to the list with the phase.
+describe("HistoryScreen and the phase of Ăn dặm", () => {
+  const FIRST = "2026-12-01T02:00:00.000Z";
+  const meal = (id: string, day: number) => {
+    const at = `2026-12-${day}T02:00:00.000Z`;
+    return {
+      id,
+      baby_id: "b1",
+      type: "solids",
+      started_at: at,
+      ended_at: at,
+      details: { items: [{ id: "chao" }], amount: "some" },
+      note: null,
+      created_by: "u1",
+      created_at: at,
+      updated_at: at,
+    } as LogRow;
+  };
+  const draw = () =>
+    renderToStaticMarkup(
+      <HistoryScreen baby={baby} member={member} userId="u1" />,
+    );
+
+  beforeEach(() => {
+    // 10:00 in Vietnam on 29/12: the morning of that day is the open period,
+    // so the meal of 29/12 is drawn and the one of 28/12 is folded away.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-29T03:00:00.000Z"));
+    state.logs = [meal("m2", 29), meal("m1", 28)];
+  });
+
+  it("B4a G5: whatever the phase, the whole-life list of Ăn dặm is never asked for", () => {
+    for (const weaningOpen of [undefined, false, true]) {
+      state.weaningOpen = weaningOpen;
+      expect(draw()).toContain("Ăn dặm · cháo · vừa");
+    }
+    expect(useWeaningLogs).not.toHaveBeenCalled();
+  });
+
+  it("B4a C23: where the phase is not open the query is off, and what the device kept of it is not used", () => {
+    state.weaningOpen = false;
+    state.first = { data: FIRST };
+    draw();
+    expect(state.firstAsked).toEqual([["b1", false]]);
+    expect(state.list?.weaningOpen).toBe(false);
+    expect(state.list?.learningFrom).toBeNull();
+  });
+
+  it("B4a C24: where the phase is open the list gets the day of the first meal", () => {
+    state.weaningOpen = true;
+    state.first = { data: FIRST };
+    const html = draw();
+    expect(state.firstAsked).toEqual([["b1", true]]);
+    expect(state.list?.weaningOpen).toBe(true);
+    expect(state.list?.learningFrom).toBe("2026-12-01");
+    // Both meals are past the learning days, so the open one says what it lacks.
+    expect(html).toContain("Thiếu đạm, rau quả và chất béo");
+  });
+
+  it("B4a C25: when the query says there is no meal, the earliest meal of the page is the first day", () => {
+    state.weaningOpen = true;
+    state.first = { data: null };
+    const html = draw();
+    expect(state.list?.learningFrom).toBe("2026-12-28");
+    expect(html).not.toContain("Thiếu");
+  });
+
+  it("B4a C26: the day is not known until the query has an answer, and a kept answer is used while it is read again", () => {
+    state.weaningOpen = true;
+    state.first = { data: undefined };
+    draw();
+    expect(state.list?.weaningOpen).toBe(true);
+    expect(state.list?.learningFrom).toBeNull();
+    state.first = { data: FIRST, isFetching: true };
+    draw();
+    expect(state.list?.learningFrom).toBe("2026-12-01");
   });
 });

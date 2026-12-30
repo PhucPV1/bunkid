@@ -13,6 +13,7 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useMembers } from "@/lib/data/family";
 import { useHistoryLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
+import { useFirstSolidsAt } from "@/lib/data/weaning";
 import { entriesFor, pendingRowIds } from "@/lib/data/outboxCore";
 import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
@@ -31,6 +32,7 @@ import {
   type HistorySheet,
   type HistoryFilter,
 } from "@/lib/rules/history";
+import { learningStart, solidsTimes } from "@/lib/rules/weaningHistory";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { HistoryList } from "./HistoryList";
 import { LogSheets } from "./LogSheets";
@@ -94,6 +96,17 @@ export function HistoryScreen({
   );
 
   const rows = useMemo(() => history.data?.pages.flat() ?? [], [history.data]);
+  // Spec 2026-12-30 R28, R42: the day the learning days start on, from the
+  // one-row query of the first meal and the meals this page holds; never from
+  // the whole-life list (R18). A query that is off still hands back what the
+  // device kept, so that is read only where the phase is open.
+  const { weaningOpen } = actions;
+  const firstSolids = useFirstSolidsAt(baby.id, weaningOpen);
+  const learningFrom = useMemo(
+    () =>
+      weaningOpen ? learningStart(firstSolids.data, solidsTimes(rows)) : null,
+    [weaningOpen, firstSolids.data, rows],
+  );
   // The day summary counts every log of the day; the filter only hides rows
   // (spec §9). A day with no row left under the filter is hidden.
   const days = useMemo(
@@ -199,6 +212,8 @@ export function HistoryScreen({
           pending={pending}
           onOpen={openLog}
           onToggle={togglePeriod}
+          weaningOpen={weaningOpen}
+          learningFrom={learningFrom}
         />
       )}
 

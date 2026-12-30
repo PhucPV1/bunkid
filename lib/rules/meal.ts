@@ -75,6 +75,39 @@ export function mealVerdict(input: {
   };
 }
 
+// R42: what the second line of a meal with foods says in Nhật ký.
+export type MealLine = {
+  verdict: { text: string; tone: "good" | "warn" } | null;
+  // "{names in lower case, joined by ", "} là món mới", or null.
+  fresh: string | null;
+};
+
+// learning as in mealVerdict: true inside the 14 learning days, false outside,
+// null when the first day is not known. A bowl with the four groups always
+// says so; one that lacks groups names them only outside the learning days
+// (R114), and here without a full stop. The new foods are those the meal
+// marked fresh, in the meal's order; one the catalogue no longer has is left
+// out (R13). null when the line has nothing to say.
+export function mealLine(
+  meal: MealDetails,
+  learning: boolean | null,
+): MealLine | null {
+  const present = mealGroups(meal.items);
+  const verdict: MealLine["verdict"] =
+    present.length === FOOD_GROUPS.length
+      ? { text: "Đủ 4 nhóm", tone: "good" }
+      : learning === false
+        ? { text: `Thiếu ${missingGroupsText(present)}`, tone: "warn" }
+        : null;
+  const names = meal.items
+    .filter((item) => item.fresh === true)
+    .map((item) => ("id" in item ? foodById(item.id)?.name : item.name))
+    .filter((name) => name !== undefined)
+    .map((name) => name.toLocaleLowerCase("vi"));
+  const fresh = names.length > 0 ? `${names.join(", ")} là món mới` : null;
+  return verdict === null && fresh === null ? null : { verdict, fresh };
+}
+
 // One chip of the chooser: a food, the key it is told apart by, and the row
 // of the group it sits in.
 export type FoodChoice = {

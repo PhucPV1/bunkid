@@ -7,6 +7,7 @@ import {
   choiceRows,
   mealChoices,
   mealGroups,
+  mealLine,
   mealVerdict,
   missingGroupsText,
   newKeys,
@@ -613,5 +614,74 @@ describe("the family's own foods among the choices", () => {
     ).toStrictEqual([
       { keys: [KEY_GOI, "id bi_do"], label: "Bột gói mới · bí đỏ" },
     ]);
+  });
+});
+
+// Spec 2026-12-30 R42 (T15): what the second line of a meal with foods says in
+// Nhật ký: whether the bowl has the four groups, and which foods were new.
+describe("mealLine", () => {
+  const U1 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01";
+  const PACK: MealItem = {
+    own: U1,
+    name: "Bột gói gạo sữa",
+    groups: ["starch", "protein"],
+    allergens: ["milk"],
+  };
+  const meal = (items: MealItem[]) => ({ items, amount: "some" as const });
+  // Two foods new to the baby, one of them the family's own, and an id the
+  // catalogue no longer has.
+  const WITH_NEW = meal([
+    { id: "chao" },
+    { id: "ngo", fresh: true },
+    { ...PACK, fresh: true },
+    { id: "mon_da_bo", fresh: true },
+  ]);
+
+  it("B4a C11: a bowl with the four groups says so, learning days or not", () => {
+    for (const learning of [true, false, null])
+      expect(mealLine(meal(FULL), learning), String(learning)).toEqual({
+        verdict: { text: "Đủ 4 nhóm", tone: "good" },
+        fresh: null,
+      });
+  });
+
+  it("B4a C12: after the learning days a bowl that lacks groups names them, without a full stop", () => {
+    expect(mealLine(meal(ids("chao", "bi_do")), false)).toEqual({
+      verdict: { text: "Thiếu đạm và chất béo", tone: "warn" },
+      fresh: null,
+    });
+  });
+
+  it("B4a C13: on a learning day, and while the first day is not known, such a bowl has no line", () => {
+    expect(mealLine(meal(ids("chao", "bi_do")), true)).toBeNull();
+    expect(mealLine(meal(ids("chao", "bi_do")), null)).toBeNull();
+  });
+
+  it("B4a C14: the new foods are named in lower case in the meal's order; one the catalogue no longer has is left out", () => {
+    expect(mealLine(WITH_NEW, true)).toEqual({
+      verdict: null,
+      fresh: "ngô, bột gói gạo sữa là món mới",
+    });
+  });
+
+  it("B4a C15: after the learning days the same meal has both parts", () => {
+    expect(mealLine(WITH_NEW, false)).toEqual({
+      verdict: { text: "Thiếu rau quả và chất béo", tone: "warn" },
+      fresh: "ngô, bột gói gạo sữa là món mới",
+    });
+  });
+
+  it("B4a C16: a meal none of whose foods can be read lacks all four groups", () => {
+    expect(mealLine(meal(ids("mon_da_bo")), false)).toEqual({
+      verdict: {
+        text: "Thiếu tinh bột, đạm, rau quả và chất béo",
+        tone: "warn",
+      },
+      fresh: null,
+    });
+  });
+
+  it("B4a C17: a new food that cannot be read, on a learning day, leaves nothing to say", () => {
+    expect(mealLine(meal([{ id: "mon_da_bo", fresh: true }]), true)).toBeNull();
   });
 });
