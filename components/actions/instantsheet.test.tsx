@@ -54,14 +54,14 @@ beforeEach(() => {
   seen.meals = [];
 });
 
-const draw = () =>
+const draw = (who: FamilyMember = member) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <ToastProvider>
         <InstantSheet
           sheet={{ type: "solids" }}
           baby={baby}
-          member={member}
+          member={who}
           userId="u1"
           rows={[]}
           onSaved={onSaved}
@@ -101,5 +101,13 @@ describe("InstantSheet and the phase of Ăn dặm", () => {
       expect(html).toContain(">Phản ứng (nếu có)</span>");
     }
     expect(seen.meals).toHaveLength(0);
+  });
+
+  // Pinned after the review: the role is the member's own, not a constant.
+  it("R5: the sheet asks for the phase with the role of whoever holds the phone", () => {
+    draw({ ...member, role: "member" });
+    expect(phase.asked.length).toBeGreaterThan(0);
+    for (const args of phase.asked)
+      expect(args).toEqual(["2026-09-10", "member"]);
   });
 });

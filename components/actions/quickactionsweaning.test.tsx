@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/Toast";
 import type { Baby, FamilyMember } from "@/lib/supabase/rows";
-import { QuickActionsProvider } from "./QuickActions";
+import { InstantSheet, QuickActionsProvider } from "./QuickActions";
 
 // The two queries of Ăn dặm, watched: nobody may call them from here.
 const weaning = vi.hoisted(() => ({
@@ -49,5 +49,47 @@ describe("QuickActionsProvider and the whole-life list of Ăn dặm", () => {
     }
     expect(weaning.useWeaningLogs).not.toHaveBeenCalled();
     expect(weaning.useFirstSolidsAt).not.toHaveBeenCalled();
+  });
+});
+
+// Pinned after the review (R18, §5.1): in the open phase, a sheet of another
+// type opened on Hôm nay must not read the whole-life list either.
+describe("InstantSheet and the two queries of Ăn dặm", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-30T03:00:00.000Z"));
+    weaning.useWeaningLogs.mockClear();
+    weaning.useFirstSolidsAt.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const open = (type: "solids" | "bottle" | "bath" | "symptom") =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ToastProvider>
+          <InstantSheet
+            sheet={{ type }}
+            baby={baby}
+            member={member}
+            userId="u1"
+            rows={[]}
+            onSaved={() => {}}
+            onClose={() => {}}
+          />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+  it("the sheets of the other types read neither query, the meal sheet reads both", () => {
+    for (const type of ["bottle", "bath", "symptom"] as const) {
+      open(type);
+      expect(weaning.useWeaningLogs, type).not.toHaveBeenCalled();
+      expect(weaning.useFirstSolidsAt, type).not.toHaveBeenCalled();
+    }
+    expect(open("solids")).toContain('aria-label="Tinh bột"');
+    expect(weaning.useWeaningLogs).toHaveBeenCalledWith("b1", true);
+    expect(weaning.useFirstSolidsAt).toHaveBeenCalledWith("b1", true);
   });
 });

@@ -385,6 +385,9 @@ describe("recentBowls", () => {
           meal(day(22), [
             { own: U, name: "Bột gói", groups: ["starch"], allergens: [] },
           ]),
+          // One food gone is enough: every food of a bowl must be offered.
+          bowl(23, "chao", "mon_da_bo"),
+          bowl(24, "mon_da_bo", "thit_lon", "bi_do"),
         ],
         choices,
       ),

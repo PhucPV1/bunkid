@@ -227,6 +227,11 @@ describe("MealSheet", () => {
     toggle("id chao", "id thit_lon", "id bi_do");
     const html = toggle("id dau_an");
     expect(html).toMatch(/<p class="[^"]*">Đủ 4 nhóm\.<\/p>/);
+    // Every group of the bowl reaches the tiles, not only the first three.
+    expect(seen.chooser?.present).toEqual(["starch", "protein", "veg", "fat"]);
+    expect(
+      html.match(/>✓ (Tinh bột|Đạm|Rau quả|Chất béo)<\/span>/g),
+    ).toHaveLength(4);
   });
 
   it("B1 C12: a second tap on a chip takes the food out again", () => {
@@ -548,5 +553,63 @@ describe("MealSheet and a food that caused a reaction", () => {
     expect(seen.chooser?.reacted).toBeInstanceOf(Map);
     expect(seen.chooser?.reacted?.size).toBe(0);
     expect(html).not.toMatch(/<button[^>]*>! /);
+  });
+});
+
+// After a second reader broke the code on purpose: wrong code these tests let
+// through. No row of the plans' Cases covers them; each is tied to its rule.
+describe("MealSheet, pinned after the review", () => {
+  it("§7.0 (with B2a C12): the earliest solids log of the list starts the learning days, typed or not and wherever it stands in the list", () => {
+    // A typed meal on 10/12 between two later meals with foods: today is the 21st day.
+    const list = [
+      mealOf("m7", "2026-12-25T02:00:00.000Z", "chao"),
+      { ...TYPED, id: "t7", started_at: "2026-12-10T02:00:00.000Z" },
+      mealOf("m8", "2026-12-28T02:00:00.000Z", "bi_do"),
+    ];
+    for (const first of [null, "2026-12-29T02:00:00.000Z"]) {
+      keptState.reset();
+      state.logs = { data: list };
+      state.first = { data: first };
+      render();
+      const html = toggle("id chao");
+      expect(verdicts(html).map((line) => line.text)).toEqual([
+        "Thiếu đạm, rau quả và chất béo.",
+      ]);
+    }
+  });
+
+  it("R35, R116 (plan B2a's deviation): an emptied Giờ khác is judged by now, breaks nothing, and Lưu refuses it", () => {
+    state.logs.data = [];
+    state.first.data = "2026-12-10T02:00:00.000Z";
+    render();
+    toggle("id chao");
+    chips().onChip("custom");
+    render();
+    typeTime("");
+    let html = "";
+    expect(() => {
+      html = render();
+    }).not.toThrow();
+    // Now is the 21st day since the first meal.
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Thiếu đạm, rau quả và chất béo.",
+    ]);
+    pressSave();
+    expect(alertOf(render())).toBe("Chọn giờ hợp lệ");
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("R36: every bowl of the list reaches the chooser, newest first", () => {
+    state.logs.data = [
+      mealOf("m5", "2026-12-21T02:00:00.000Z", "chao", "thit_lon"),
+      mealOf("m6", "2026-12-22T02:00:00.000Z", "bot_gao"),
+      mealOf("m7", "2026-12-23T02:00:00.000Z", "bi_do", "dau_an"),
+    ];
+    render();
+    expect(seen.chooser?.bowls?.map((bowl) => bowl.label)).toEqual([
+      "Bí đỏ · dầu ăn",
+      "Bột gạo",
+      "Cháo · thịt lợn",
+    ]);
   });
 });
