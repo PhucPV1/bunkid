@@ -1,5 +1,11 @@
 import { foodById, FOODS } from "@/lib/content/foods";
-import { foodKey, type MealDetails, type MealItem } from "./logDetails";
+import type { LogLike } from "./describeLog";
+import {
+  foodKey,
+  mealDetails,
+  type MealDetails,
+  type MealItem,
+} from "./logDetails";
 import { FOOD_GROUPS, type FoodGroup } from "./weaning";
 import type { FoodHistory } from "./weaningHistory";
 
@@ -156,4 +162,47 @@ export function buildMeal(input: {
       items.push(fresh ? { ...choice.item, fresh: true } : { ...choice.item });
     }
   return items.length === 0 ? null : { items, amount: input.amount };
+}
+
+// R36: a bowl the baby had lately: the keys of its foods, and their names in
+// lower case joined by " · ", the first letter in upper case.
+export type Bowl = { keys: string[]; label: string };
+
+const MAX_BOWLS = 4;
+
+// Up to 4 different bowls of the meals with foods, newest first. Two bowls
+// are the same when they have the same foods, in whatever order. Only bowls
+// whose every food is among `choices` count: one with a food that is gone is
+// passed over and takes none of the four places (R120). The list may hold
+// logs of any type and comes in no order to rely on.
+export function recentBowls(
+  logs: readonly LogLike[],
+  choices: readonly FoodChoice[],
+): Bowl[] {
+  const names = new Map(choices.map((choice) => [choice.key, choice.name]));
+  const newestFirst = logs
+    .filter((log) => log.type === "solids")
+    .map((log) => ({ log, at: Date.parse(log.started_at) }))
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+  const bowls: Bowl[] = [];
+  const seen = new Set<string>();
+  // Meals are read one by one and only until four bowls are found.
+  for (const { log } of newestFirst) {
+    const meal = mealDetails(log.details);
+    if (!meal) continue;
+    const keys = meal.items.map(foodKey);
+    if (!keys.every((key) => names.has(key))) continue;
+    const foods = [...keys].sort().join("|");
+    if (seen.has(foods)) continue;
+    seen.add(foods);
+    const text = keys
+      .map((key) => (names.get(key) ?? "").toLocaleLowerCase("vi"))
+      .join(" · ");
+    bowls.push({
+      keys,
+      label: text.charAt(0).toLocaleUpperCase("vi") + text.slice(1),
+    });
+    if (bowls.length === MAX_BOWLS) break;
+  }
+  return bowls;
 }

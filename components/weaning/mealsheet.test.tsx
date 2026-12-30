@@ -493,3 +493,29 @@ describe("MealSheet and the meals already logged", () => {
     expect(seen.chooser?.newKeys?.size).toBe(45);
   });
 });
+
+// Spec 2026-12-30 R36, R123 (T12): the bowls come from the list the sheet reads.
+describe("MealSheet and Bát gần đây", () => {
+  const THREE = ["id chao", "id thit_lon", "id bi_do"];
+
+  it("B2b C9: a tap on a bowl puts its foods in place of the ones chosen", () => {
+    state.logs.data = [
+      mealOf("m5", "2026-12-21T02:00:00.000Z", "chao", "thit_lon", "bi_do"),
+    ];
+    render();
+    toggle("id ngo");
+    expect(seen.chooser?.bowls).toStrictEqual([
+      { keys: THREE, label: "Cháo · thịt lợn · bí đỏ" },
+    ]);
+    seen.chooser?.onBowl?.(seen.chooser.bowls?.[0].keys ?? []);
+    render();
+    expect(sorted(seen.chooser?.selected)).toEqual(sorted(THREE));
+    expect(seen.chooser?.present).toEqual(["starch", "protein", "veg"]);
+  });
+
+  it("B2b C10: while the list is not loaded there is no bowl and no label", () => {
+    const html = render();
+    expect(seen.chooser?.bowls).toEqual([]);
+    expect(html).not.toContain("Bát gần đây");
+  });
+});

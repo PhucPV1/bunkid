@@ -17,6 +17,7 @@ import {
   mealVerdict,
   newKeys,
   orderedRows,
+  recentBowls,
   type MealAmount,
 } from "@/lib/rules/meal";
 import { SOLIDS_AMOUNT_OPTIONS } from "@/lib/rules/quickEntry";
@@ -96,6 +97,7 @@ export function MealSheet({
       history,
       rows: orderedRows(history, choices),
       fresh: newKeys(history, choices),
+      bowls: list ? recentBowls(list, choices) : [],
       earliest,
     };
   }, [list, choices]);
@@ -196,6 +198,8 @@ export function MealSheet({
           present={mealGroups(items)}
           verdict={mealVerdict({ items, learning })}
           newKeys={book.fresh}
+          bowls={book.bowls}
+          onBowl={(keys) => setSelected([...keys])}
         />
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>Lượng</span>

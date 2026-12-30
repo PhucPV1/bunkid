@@ -1,6 +1,6 @@
-import { FIELD_LABEL } from "@/components/quick/styles";
+import { FIELD_LABEL, VALUE_CHIP } from "@/components/quick/styles";
 import { FOODS } from "@/lib/content/foods";
-import type { FoodChoice, MealVerdict } from "@/lib/rules/meal";
+import type { Bowl, FoodChoice, MealVerdict } from "@/lib/rules/meal";
 import { FOOD_GROUPS, type FoodGroup } from "@/lib/rules/weaning";
 import { FOOD_GROUP_DOT } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -22,10 +22,11 @@ const TONE = {
 const CHIP_ROW =
   "-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
-// Spec 2026-12-30 R33–R35: what a meal is chosen with. On top, four tiles say
-// which food groups the bowl has, with one line under them; then one row of
-// chips for each group. A chosen food and a group the bowl has are ticked and
-// a missing group has a dashed border, so nothing reads by colour alone.
+// Spec 2026-12-30 R33–R36: what a meal is chosen with. On top, four tiles say
+// which food groups the bowl has, with one line under them; then the bowls
+// the baby had lately, when there are any; then one row of chips for each
+// group. A chosen food and a group the bowl has are ticked and a missing
+// group has a dashed border, so nothing reads by colour alone.
 // No state and no hook of its own: the sheet holds the chosen keys.
 export function FoodChooser({
   rows,
@@ -34,6 +35,8 @@ export function FoodChooser({
   present,
   verdict,
   newKeys,
+  bowls,
+  onBowl,
 }: {
   // The chips of each row, in the order to draw them.
   rows: Record<FoodGroup, FoodChoice[]>;
@@ -45,6 +48,9 @@ export function FoodChooser({
   verdict: MealVerdict;
   // The chips that carry the tag "mới": foods the baby has not had yet.
   newKeys?: ReadonlySet<string>;
+  // "Bát gần đây": a tap on one puts its foods in place of the chosen ones.
+  bowls?: readonly Bowl[];
+  onBowl?: (keys: readonly string[]) => void;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -78,6 +84,25 @@ export function FoodChooser({
           </p>
         )}
       </div>
+      {bowls && bowls.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className={FIELD_LABEL}>Bát gần đây</span>
+          <div role="group" aria-label="Bát gần đây" className={CHIP_ROW}>
+            {bowls.map((bowl) => (
+              // Something to do, not something that is on or off: no
+              // aria-pressed.
+              <button
+                key={bowl.keys.join("|")}
+                type="button"
+                onClick={() => onBowl?.(bowl.keys)}
+                className={cx(VALUE_CHIP, "shrink-0 whitespace-nowrap")}
+              >
+                {bowl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {FOOD_GROUPS.map((group) => (
         <div key={group} className="flex flex-col gap-1.5">
           <span className={cx(FIELD_LABEL, "flex items-center gap-1.5")}>

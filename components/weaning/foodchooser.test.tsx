@@ -238,3 +238,56 @@ describe("FoodChooser", () => {
     expect(draw()).not.toContain("mới");
   });
 });
+
+// Spec 2026-12-30 R32, R36 (T12): the row of bowls the baby had lately.
+describe("FoodChooser and Bát gần đây", () => {
+  const BOWLS = [
+    {
+      keys: ["id chao", "id thit_lon", "id bi_do"],
+      label: "Cháo · thịt lợn · bí đỏ",
+    },
+    { keys: ["id bot_gao", "id trung"], label: "Bột gạo · trứng" },
+  ];
+
+  it("B2b G1: without bowls there is no row and no label", () => {
+    expect(draw()).not.toContain("Bát gần đây");
+    expect(draw({ bowls: [] })).not.toContain("Bát gần đây");
+  });
+
+  it("B2b C7: the bowls sit in a row of their own between the verdict and the first group, and the row scrolls sideways", () => {
+    const html = draw({ bowls: BOWLS });
+    const at = [
+      "Chưa chọn món nào.",
+      ">Bát gần đây</span>",
+      'aria-label="Tinh bột"',
+    ].map((text) => html.indexOf(text));
+    expect(at.every((index) => index > -1)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    const rows = groups(html);
+    expect(rows.map((row) => row.label)).toEqual(["Bát gần đây", ...NAMES]);
+    const [row] = rows;
+    expect(row.buttons.map((button) => button.text)).toEqual([
+      "Cháo · thịt lợn · bí đỏ",
+      "Bột gạo · trứng",
+    ]);
+    expect(has(row.classes, "overflow-x-auto")).toBe(true);
+    expect(has(row.classes, "flex-wrap")).toBe(false);
+    for (const button of row.buttons) {
+      for (const name of ["min-h-11", "shrink-0", "whitespace-nowrap"])
+        expect(has(button.classes, name), `${button.text}: ${name}`).toBe(true);
+      // A bowl is something to do, not something that is on or off.
+      expect(button.attrs).toContain(' type="button"');
+      expect(button.attrs).not.toContain("aria-pressed");
+    }
+  });
+
+  it("B2b C8: a tap on a bowl hands its keys to the sheet", () => {
+    const onBowl = vi.fn();
+    press(
+      FoodChooser({ ...base, bowls: BOWLS.slice(0, 1), onBowl }),
+      "Cháo · thịt lợn · bí đỏ",
+    );
+    expect(onBowl).toHaveBeenCalledTimes(1);
+    expect(onBowl).toHaveBeenCalledWith(["id chao", "id thit_lon", "id bi_do"]);
+  });
+});

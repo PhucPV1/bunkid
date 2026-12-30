@@ -10,6 +10,7 @@ import {
   missingGroupsText,
   newKeys,
   orderedRows,
+  recentBowls,
 } from "./meal";
 import type { FoodHistory } from "./weaningHistory";
 
@@ -326,5 +327,105 @@ describe("the food history in the chooser and in the saved meal", () => {
     });
     expect(meal?.items).toStrictEqual([{ id: "chao", fresh: true }]);
     expect(mealDetails(meal)).not.toBeNull();
+  });
+});
+
+// Spec 2026-12-30 R36, R120 (T12): "Bát gần đây".
+describe("recentBowls", () => {
+  const choices = catalogueChoices();
+  const log = (type: string, at: string, details: unknown) => ({
+    type,
+    started_at: at,
+    ended_at: at,
+    details,
+  });
+  const meal = (at: string, items: unknown[]) =>
+    log("solids", at, { items, amount: "some" });
+  const day = (date: number) => `2026-12-${date}T02:00:00.000Z`;
+  const bowl = (date: number, ...foods: string[]) =>
+    meal(
+      day(date),
+      foods.map((id) => ({ id })),
+    );
+  // One food a day from the 21st to the 25th, handed over out of order.
+  const FIVE = [
+    bowl(23, "com_nat"),
+    bowl(21, "chao"),
+    bowl(25, "khoai_tay"),
+    bowl(22, "bot_gao"),
+    bowl(24, "khoai_lang"),
+  ];
+  const LATEST_FOUR = ["Khoai tây", "Khoai lang", "Cơm nát", "Bột gạo"];
+  const labels = (bowls: { label: string }[]) =>
+    bowls.map((item) => item.label);
+
+  it("B2b C1: the four latest bowls, newest first, whatever the order of the list", () => {
+    expect(labels(recentBowls(FIVE, choices))).toEqual(LATEST_FOUR);
+  });
+
+  it("B2b C2: the same foods in another order are one bowl, kept at its latest meal", () => {
+    const bowls = recentBowls(
+      [
+        bowl(21, "chao", "thit_lon"),
+        bowl(22, "bi_do"),
+        bowl(23, "thit_lon", "chao"),
+      ],
+      choices,
+    );
+    expect(bowls).toHaveLength(2);
+    expect([...bowls[0].keys].sort()).toEqual(["id chao", "id thit_lon"]);
+    expect(bowls[1].keys).toEqual(["id bi_do"]);
+  });
+
+  it("B2b C3: a bowl with a food that is not among the choices is not offered", () => {
+    expect(
+      recentBowls(
+        [
+          bowl(21, "mon_da_bo"),
+          meal(day(22), [
+            { own: U, name: "Bột gói", groups: ["starch"], allergens: [] },
+          ]),
+        ],
+        choices,
+      ),
+    ).toEqual([]);
+  });
+
+  it("B2b C4: such a bowl is passed over, and does not take one of the four places", () => {
+    expect(
+      labels(recentBowls([...FIVE, bowl(26, "mon_da_bo")], choices)),
+    ).toEqual(LATEST_FOUR);
+  });
+
+  it("B2b C5: a meal typed by hand, a reaction, another type and a meal it cannot read give no bowl", () => {
+    expect(
+      recentBowls(
+        [
+          log("solids", day(21), {
+            food: "Cháo bí đỏ",
+            amount: "some",
+            isNew: false,
+          }),
+          log("reaction", day(21), {
+            foods: [{ id: "trung" }],
+            signs: ["rash"],
+          }),
+          log("bottle", day(22), { ml: 90, milk: "formula" }),
+          meal(day(23), [{ id: "chao", grams: 20 }]),
+        ],
+        choices,
+      ),
+    ).toEqual([]);
+  });
+
+  it("B2b C6: a bowl has the keys of its foods and their names in the meal's order", () => {
+    expect(
+      recentBowls([bowl(21, "chao", "thit_lon", "bi_do")], choices),
+    ).toStrictEqual([
+      {
+        keys: ["id chao", "id thit_lon", "id bi_do"],
+        label: "Cháo · thịt lợn · bí đỏ",
+      },
+    ]);
   });
 });
