@@ -31,7 +31,9 @@ import { openMoment } from "@/lib/rules/typedTime";
 import {
   foodHistory,
   isLearningDay,
+  latestReactions,
   learningStart,
+  reactedDays,
   solidsTimes,
 } from "@/lib/rules/weaningHistory";
 import { CATEGORIES } from "@/lib/ui/categories";
@@ -98,6 +100,9 @@ export function MealSheet({
       rows: orderedRows(history, choices),
       fresh: newKeys(history, choices),
       bowls: list ? recentBowls(list, choices) : [],
+      reacted: list
+        ? reactedDays(latestReactions(list))
+        : new Map<string, string>(),
       earliest,
     };
   }, [list, choices]);
@@ -200,6 +205,7 @@ export function MealSheet({
           newKeys={book.fresh}
           bowls={book.bowls}
           onBowl={(keys) => setSelected([...keys])}
+          reacted={book.reacted}
         />
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>Lượng</span>

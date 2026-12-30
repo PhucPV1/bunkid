@@ -4,6 +4,7 @@ import {
   isLearningDay,
   latestReactions,
   learningStart,
+  reactedDays,
   solidsTimes,
   type FoodHistory,
 } from "./weaningHistory";
@@ -200,5 +201,28 @@ describe("isLearningDay", () => {
     expect(isLearningDay("2027-01-02", start)).toBe(true);
     expect(isLearningDay("2027-01-03", start)).toBe(false);
     expect(isLearningDay("2026-12-19", start)).toBe(false);
+  });
+});
+
+// Spec 2026-12-30 R37: the day of each food's latest reaction, as the sheet writes it.
+describe("reactedDays", () => {
+  it("B2b C1: each food gets the day of its latest reaction, as dd/mm", () => {
+    expect(
+      sorted(reactedDays(latestReactions([REACTION1, REACTION2]))),
+    ).toStrictEqual(
+      expected([
+        ["id trung", "27/12"],
+        ["id sua_chua", "27/12"],
+      ]),
+    );
+  });
+
+  it("B2b C2: the day is Vietnam's", () => {
+    // 00:30 on the 27th in Vietnam.
+    const late = log("r4", "reaction", "2026-12-26T17:30:00.000Z", {
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+    });
+    expect(reactedDays(latestReactions([late])).get("id trung")).toBe("27/12");
   });
 });

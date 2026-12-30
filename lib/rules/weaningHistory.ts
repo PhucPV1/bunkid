@@ -1,4 +1,4 @@
-import { addDays } from "./days";
+import { addDays, formatDayShort } from "./days";
 import type { LogLike } from "./describeLog";
 import { detailsSchemas, foodKey, mealDetails } from "./logDetails";
 import { vnDateString } from "./time";
@@ -58,6 +58,16 @@ export function latestReactions(
     }
   }
   return latest;
+}
+
+// R37: by foodKey, the Vietnam day of the latest reaction, as "dd/mm".
+export function reactedDays(
+  latest: ReadonlyMap<string, LatestReaction>,
+): Map<string, string> {
+  const days = new Map<string, string>();
+  for (const [key, reaction] of latest)
+    days.set(key, formatDayShort(vnDateString(new Date(reaction.at))));
+  return days;
 }
 
 // started_at of every solids log: a meal is a solids log, typed by hand or

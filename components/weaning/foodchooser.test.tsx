@@ -291,3 +291,71 @@ describe("FoodChooser and Bát gần đây", () => {
     expect(onBowl).toHaveBeenCalledWith(["id chao", "id thit_lon", "id bi_do"]);
   });
 });
+
+// Spec 2026-12-30 R34, R37 (T10, T11): a food that caused a reaction before.
+describe("FoodChooser and a food that caused a reaction", () => {
+  const REACTED = new Map([["id trung", "27/12"]]);
+  const chip = (html: string, name: string) =>
+    buttons(html).find((button) =>
+      button.text.replace(/^[✓!] /, "").startsWith(name),
+    );
+  const dangerLines = (html: string) =>
+    lines(html).filter((line) => has(line.classes, "text-danger"));
+
+  it("B2b C3: while it is not chosen, its chip is marked with ! on the soft red, and no line is added", () => {
+    const html = draw({ reacted: REACTED });
+    const egg = chip(html, "Trứng");
+    expect(egg?.text).toBe("! Trứng");
+    for (const name of ["bg-danger-soft", "text-danger-ink"])
+      expect(has(egg?.classes ?? "", name), name).toBe(true);
+    expect(egg?.attrs).toContain(' aria-pressed="false"');
+    expect(html).not.toContain("từng gây phản ứng");
+    // No other chip is marked.
+    expect(
+      buttons(html).filter((button) => button.text.startsWith("! ")),
+    ).toHaveLength(1);
+  });
+
+  it("B2b C4: once chosen it looks like every chosen chip, and a red line under the verdict says when it reacted", () => {
+    const html = draw({
+      reacted: REACTED,
+      selected: ["id trung"],
+      present: ["protein"],
+      verdict: mealVerdict({ items: ids("trung"), learning: false }),
+    });
+    const egg = chip(html, "Trứng");
+    expect(egg?.text).toBe("✓ Trứng");
+    for (const name of ["bg-ink", "text-bg"])
+      expect(has(egg?.classes ?? "", name), name).toBe(true);
+    expect(has(egg?.classes ?? "", "bg-danger-soft")).toBe(false);
+    expect(html).not.toContain("! ");
+    expect(lines(html).map((line) => line.text)).toEqual([
+      "Thiếu tinh bột, rau quả và chất béo.",
+      "Trứng từng gây phản ứng ngày 27/12.",
+    ]);
+    const [reminder] = dangerLines(html);
+    expect(reminder.text).toBe("Trứng từng gây phản ứng ngày 27/12.");
+    // The size of the verdict line.
+    for (const name of ["text-[13px]", "leading-[18px]", "font-semibold"])
+      expect(has(reminder.classes, name), name).toBe(true);
+    // Above the first row of chips.
+    expect(html.indexOf("từng gây phản ứng")).toBeLessThan(
+      html.indexOf('role="group"'),
+    );
+  });
+
+  it("B2b C5: two such foods chosen give two lines, in the order of the rows and of the chips", () => {
+    const html = draw({
+      reacted: new Map([
+        ["id sua_chua", "27/12"],
+        ["id trung", "27/12"],
+      ]),
+      selected: ["id sua_chua", "id trung"],
+      present: ["protein"],
+    });
+    expect(dangerLines(html).map((line) => line.text)).toEqual([
+      "Trứng từng gây phản ứng ngày 27/12.",
+      "Sữa chua từng gây phản ứng ngày 27/12.",
+    ]);
+  });
+});

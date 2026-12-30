@@ -519,3 +519,34 @@ describe("MealSheet and Bát gần đây", () => {
     expect(html).not.toContain("Bát gần đây");
   });
 });
+
+// Spec 2026-12-30 R34, R37, R123 (T11): foods that caused a reaction.
+describe("MealSheet and a food that caused a reaction", () => {
+  const REACTION1 = log("r1", "reaction", "2026-12-21T02:00:00.000Z", {
+    foods: [{ id: "trung" }],
+    signs: ["rash"],
+  });
+  const REACTION2 = log("r2", "reaction", "2026-12-27T02:00:00.000Z", {
+    foods: [{ id: "trung" }, { id: "sua_chua" }],
+    signs: ["hives", "vomit"],
+    note: "Sau 20 phút",
+  });
+
+  it("B2b C6: the chooser gets the day of each food's latest reaction, and choosing such a food adds its line", () => {
+    state.logs.data = [MEAL1, REACTION1, REACTION2];
+    render();
+    const html = toggle("id trung");
+    expect([...(seen.chooser?.reacted ?? [])].sort()).toEqual([
+      ["id sua_chua", "27/12"],
+      ["id trung", "27/12"],
+    ]);
+    expect(html).toContain(">Trứng từng gây phản ứng ngày 27/12.</p>");
+  });
+
+  it("B2b C7: while the list is not loaded no food is drawn as one that reacted", () => {
+    const html = render();
+    expect(seen.chooser?.reacted).toBeInstanceOf(Map);
+    expect(seen.chooser?.reacted?.size).toBe(0);
+    expect(html).not.toMatch(/<button[^>]*>! /);
+  });
+});

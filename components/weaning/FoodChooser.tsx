@@ -22,11 +22,12 @@ const TONE = {
 const CHIP_ROW =
   "-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
-// Spec 2026-12-30 R33–R36: what a meal is chosen with. On top, four tiles say
+// Spec 2026-12-30 R33–R37: what a meal is chosen with. On top, four tiles say
 // which food groups the bowl has, with one line under them; then the bowls
 // the baby had lately, when there are any; then one row of chips for each
-// group. A chosen food and a group the bowl has are ticked and a missing
-// group has a dashed border, so nothing reads by colour alone.
+// group. A chosen food and a group the bowl has are ticked, a missing group
+// has a dashed border, and a food that caused a reaction has "!" and, once
+// chosen, a line of its own: nothing reads by colour alone.
 // No state and no hook of its own: the sheet holds the chosen keys.
 export function FoodChooser({
   rows,
@@ -37,6 +38,7 @@ export function FoodChooser({
   newKeys,
   bowls,
   onBowl,
+  reacted,
 }: {
   // The chips of each row, in the order to draw them.
   rows: Record<FoodGroup, FoodChoice[]>;
@@ -51,7 +53,16 @@ export function FoodChooser({
   // "Bát gần đây": a tap on one puts its foods in place of the chosen ones.
   bowls?: readonly Bowl[];
   onBowl?: (keys: readonly string[]) => void;
+  // Foods that caused a reaction: foodKey → "dd/mm" of the latest one.
+  reacted?: ReadonlyMap<string, string>;
 }) {
+  // R37: the chosen foods that caused a reaction, in the order of the rows
+  // and of their chips.
+  const warned = FOOD_GROUPS.flatMap((group) =>
+    rows[group].filter(
+      (choice) => selected.includes(choice.key) && reacted?.has(choice.key),
+    ),
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -83,6 +94,14 @@ export function FoodChooser({
             {verdict.text}
           </p>
         )}
+        {warned.map((choice) => (
+          <p
+            key={choice.key}
+            className="px-1 text-[13px] leading-[18px] font-semibold text-danger"
+          >
+            {`${choice.name} từng gây phản ứng ngày ${reacted?.get(choice.key)}.`}
+          </p>
+        ))}
       </div>
       {bowls && bowls.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -115,7 +134,14 @@ export function FoodChooser({
           <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
             {rows[group].map((choice) => {
               const on = selected.includes(choice.key);
-              const label = on ? `✓ ${choice.name}` : choice.name;
+              // R34: "!" only while the food is not chosen; chosen, it looks
+              // like every chosen chip and has its line above.
+              const alarm = !on && reacted?.has(choice.key) === true;
+              const label = on
+                ? `✓ ${choice.name}`
+                : alarm
+                  ? `! ${choice.name}`
+                  : choice.name;
               return (
                 <button
                   key={choice.key}
@@ -126,7 +152,9 @@ export function FoodChooser({
                     "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] whitespace-nowrap",
                     on
                       ? "bg-ink font-semibold text-bg"
-                      : "glass font-medium text-ink",
+                      : alarm
+                        ? "bg-danger-soft font-medium text-danger-ink"
+                        : "glass font-medium text-ink",
                   )}
                 >
                   {newKeys?.has(choice.key) ? (
