@@ -1,0 +1,166 @@
+{
+  "reviewedAt": "2026-12-30",
+  "sources": [
+    {
+      "name": "Bộ Y tế (QĐ 318/2026)",
+      "url": "https://viendinhduong.vn/vi/professional-activities/tin-tuc-su-kien-hoi-thao-khoa-hoc/bo-y-te-ban-hanh-huong-dan-an-bo-sung-cho-tre-em-tu-6-thang-den-23-thang-tuoi-69a69db7295245a452071b94"
+    },
+    {
+      "name": "AAP",
+      "url": "https://www.healthychildren.org/English/healthy-living/nutrition/Pages/Food-Allergies-in-Children.aspx"
+    },
+    {
+      "name": "WHO",
+      "url": "https://www.who.int/publications/i/item/9789240081864"
+    }
+  ],
+  "groups": [
+    { "code": "starch", "name": "Tinh bột" },
+    { "code": "protein", "name": "Đạm" },
+    { "code": "veg", "name": "Rau quả" },
+    { "code": "fat", "name": "Chất béo" }
+  ],
+  "allergens": [
+    { "code": "egg", "name": "Trứng" },
+    { "code": "milk", "name": "Sữa bò" },
+    { "code": "fish", "name": "Cá" },
+    { "code": "shellfish", "name": "Tôm, cua" },
+    { "code": "peanut", "name": "Đậu phộng" },
+    { "code": "wheat", "name": "Lúa mì" },
+    { "code": "soy", "name": "Đậu nành" },
+    { "code": "sesame", "name": "Mè" },
+    { "code": "treenut", "name": "Hạt cây" }
+  ],
+  "foods": [
+    { "id": "chao", "name": "Cháo", "group": "starch" },
+    { "id": "bot_gao", "name": "Bột gạo", "group": "starch" },
+    { "id": "com_nat", "name": "Cơm nát", "group": "starch" },
+    { "id": "khoai_lang", "name": "Khoai lang", "group": "starch" },
+    { "id": "khoai_tay", "name": "Khoai tây", "group": "starch" },
+    { "id": "bun_pho", "name": "Bún, phở", "group": "starch" },
+    {
+      "id": "mi_nui",
+      "name": "Mì, nui",
+      "group": "starch",
+      "allergen": "wheat"
+    },
+    {
+      "id": "banh_mi",
+      "name": "Bánh mì",
+      "group": "starch",
+      "allergen": "wheat"
+    },
+    { "id": "yen_mach", "name": "Yến mạch", "group": "starch" },
+    { "id": "ngo", "name": "Ngô", "group": "starch" },
+    {
+      "id": "thit_lon",
+      "name": "Thịt lợn",
+      "group": "protein",
+      "animal": "flesh"
+    },
+    {
+      "id": "thit_bo",
+      "name": "Thịt bò",
+      "group": "protein",
+      "animal": "flesh"
+    },
+    {
+      "id": "thit_ga",
+      "name": "Thịt gà",
+      "group": "protein",
+      "animal": "flesh"
+    },
+    { "id": "gan", "name": "Gan", "group": "protein", "animal": "flesh" },
+    {
+      "id": "ca",
+      "name": "Cá",
+      "group": "protein",
+      "animal": "flesh",
+      "allergen": "fish"
+    },
+    {
+      "id": "tom",
+      "name": "Tôm",
+      "group": "protein",
+      "animal": "flesh",
+      "allergen": "shellfish"
+    },
+    {
+      "id": "cua",
+      "name": "Cua",
+      "group": "protein",
+      "animal": "flesh",
+      "allergen": "shellfish"
+    },
+    {
+      "id": "trung",
+      "name": "Trứng",
+      "group": "protein",
+      "animal": "egg",
+      "allergen": "egg"
+    },
+    {
+      "id": "dau_phu",
+      "name": "Đậu phụ",
+      "group": "protein",
+      "allergen": "soy"
+    },
+    { "id": "dau_do", "name": "Đậu xanh, đậu đỏ", "group": "protein" },
+    {
+      "id": "sua_chua",
+      "name": "Sữa chua",
+      "group": "protein",
+      "animal": "dairy",
+      "allergen": "milk"
+    },
+    {
+      "id": "pho_mai",
+      "name": "Phô mai",
+      "group": "protein",
+      "animal": "dairy",
+      "allergen": "milk"
+    },
+    { "id": "bi_do", "name": "Bí đỏ", "group": "veg" },
+    { "id": "ca_rot", "name": "Cà rốt", "group": "veg" },
+    { "id": "rau_ngot", "name": "Rau ngót", "group": "veg" },
+    { "id": "cai_bo_xoi", "name": "Cải bó xôi", "group": "veg" },
+    { "id": "rau_cai", "name": "Rau cải", "group": "veg" },
+    { "id": "mong_toi", "name": "Mồng tơi", "group": "veg" },
+    { "id": "rau_den", "name": "Rau dền", "group": "veg" },
+    { "id": "sup_lo", "name": "Súp lơ", "group": "veg" },
+    { "id": "su_su", "name": "Su su", "group": "veg" },
+    { "id": "ca_chua", "name": "Cà chua", "group": "veg" },
+    { "id": "chuoi", "name": "Chuối", "group": "veg" },
+    { "id": "du_du", "name": "Đu đủ", "group": "veg" },
+    { "id": "qua_bo", "name": "Quả bơ", "group": "veg" },
+    { "id": "tao", "name": "Táo", "group": "veg" },
+    { "id": "le", "name": "Lê", "group": "veg" },
+    { "id": "xoai", "name": "Xoài", "group": "veg" },
+    { "id": "cam", "name": "Cam", "group": "veg" },
+    { "id": "dua_hau", "name": "Dưa hấu", "group": "veg" },
+    { "id": "dau_an", "name": "Dầu ăn", "group": "fat" },
+    { "id": "dau_me", "name": "Dầu mè", "group": "fat", "allergen": "sesame" },
+    { "id": "dau_o_liu", "name": "Dầu ô liu", "group": "fat" },
+    { "id": "mo_lon", "name": "Mỡ lợn", "group": "fat" },
+    { "id": "mo_ga", "name": "Mỡ gà", "group": "fat" },
+    { "id": "bo_lat", "name": "Bơ lạt", "group": "fat", "allergen": "milk" },
+    {
+      "id": "vung",
+      "name": "Vừng giã nhỏ",
+      "group": "fat",
+      "allergen": "sesame"
+    },
+    {
+      "id": "lac",
+      "name": "Lạc giã nhỏ",
+      "group": "fat",
+      "allergen": "peanut"
+    },
+    {
+      "id": "hat_xay",
+      "name": "Hạt óc chó, hạnh nhân xay",
+      "group": "fat",
+      "allergen": "treenut"
+    }
+  ]
+}

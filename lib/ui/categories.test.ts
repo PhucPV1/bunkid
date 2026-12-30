@@ -8,6 +8,7 @@ import {
   CATEGORY_RING,
   CATEGORY_TINT,
   categoryOf,
+  FOOD_GROUP_TOKEN,
 } from "./categories";
 import { ICON_PATHS } from "./icons";
 import { TOKEN_NAMES } from "./tokens";
@@ -131,6 +132,16 @@ describe("category class maps", () => {
     expect(CATEGORY_RING["cat-solids"]).toBe("ring-[3px] ring-cat-solids/45");
     for (const map of [CATEGORY_CHIP, CATEGORY_TINT, CATEGORY_RING])
       expect(Object.keys(map)).toHaveLength(10);
+  });
+
+  // Spec 2026-12-30 R20: the dot of each food group.
+  it("A1 C20: FOOD_GROUP_TOKEN gives each food group its colour", () => {
+    expect(FOOD_GROUP_TOKEN).toEqual({
+      starch: "cat-diaper",
+      protein: "cat-med",
+      veg: "cat-tummy",
+      fat: "cat-bath",
+    });
   });
 
   // Spec 2026-12-24 R16: the solid fills of the line-icon circles are gone.

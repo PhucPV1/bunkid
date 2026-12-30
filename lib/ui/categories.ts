@@ -1,5 +1,6 @@
 import type { ArtIconName } from "@/lib/art/iconMarkup";
 import type { LogType } from "@/lib/rules/logDetails";
+import type { FoodGroup } from "@/lib/rules/weaning";
 import type { IconName } from "./icons";
 import type { TokenName } from "./tokens";
 
@@ -113,4 +114,12 @@ export const CATEGORY_RING: Record<CategoryToken, string> = {
   "cat-temp": "ring-[3px] ring-cat-temp/45",
   "cat-bath": "ring-[3px] ring-cat-bath/45",
   "cat-solids": "ring-[3px] ring-cat-solids/45",
+};
+
+// Spec 2026-12-30 R20: the colour of the dot of each food group of Ăn dặm.
+export const FOOD_GROUP_TOKEN: Record<FoodGroup, CategoryToken> = {
+  starch: "cat-diaper",
+  protein: "cat-med",
+  veg: "cat-tummy",
+  fat: "cat-bath",
 };
