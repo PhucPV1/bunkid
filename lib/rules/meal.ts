@@ -1,6 +1,7 @@
 import { foodById, FOODS } from "@/lib/content/foods";
 import { foodKey, type MealDetails, type MealItem } from "./logDetails";
 import { FOOD_GROUPS, type FoodGroup } from "./weaning";
+import type { FoodHistory } from "./weaningHistory";
 
 // Spec 2026-12-30 §7.0: the food groups a list of foods covers, in the order
 // of FOOD_GROUPS. A food of the catalogue has one group, a food of the
@@ -101,15 +102,47 @@ export function choiceRows(
   return rows;
 }
 
+// R33: the rows of the chooser: in each row the foods the baby has had come
+// first, the one in most meals first; foods with as many meals, and those the
+// baby has not had, keep the order they come in. A null history (the list of
+// meals is not loaded, R123) keeps the order given.
+export function orderedRows(
+  history: ReadonlyMap<string, FoodHistory> | null,
+  choices: readonly FoodChoice[],
+): Record<FoodGroup, FoodChoice[]> {
+  const rows = choiceRows(choices);
+  if (history === null) return rows;
+  const meals = (choice: FoodChoice) => history.get(choice.key)?.meals ?? 0;
+  // Array.prototype.sort is stable: ties stay as they were.
+  for (const group of FOOD_GROUPS)
+    rows[group].sort((a, b) => meals(b) - meals(a));
+  return rows;
+}
+
+// R34: keys of the foods no meal with foods has had: they carry the tag
+// "mới". Empty while the history is not loaded.
+export function newKeys(
+  history: ReadonlyMap<string, FoodHistory> | null,
+  choices: readonly FoodChoice[],
+): Set<string> {
+  const keys = new Set<string>();
+  if (history === null) return keys;
+  for (const choice of choices)
+    if (!history.has(choice.key)) keys.add(choice.key);
+  return keys;
+}
+
 export type MealAmount = MealDetails["amount"];
 
 // R38: the details of a meal: the chosen foods by group, then in the order
 // the choices come in (the catalogue's). A key chosen twice is one food. null
-// when no chosen key is a known choice.
+// when no chosen key is a known choice. A chosen food the history does not
+// have is saved with fresh: true; without a history no food is.
 export function buildMeal(input: {
   selected: readonly string[];
   choices: readonly FoodChoice[];
   amount: MealAmount;
+  history?: ReadonlyMap<string, FoodHistory> | null;
 }): MealDetails | null {
   const chosen = new Set(input.selected);
   const rows = choiceRows(input.choices);
@@ -119,7 +152,8 @@ export function buildMeal(input: {
     for (const choice of rows[group]) {
       if (!chosen.has(choice.key) || taken.has(choice.key)) continue;
       taken.add(choice.key);
-      items.push({ ...choice.item });
+      const fresh = input.history != null && !input.history.has(choice.key);
+      items.push(fresh ? { ...choice.item, fresh: true } : { ...choice.item });
     }
   return items.length === 0 ? null : { items, amount: input.amount };
 }

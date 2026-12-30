@@ -33,6 +33,7 @@ export function FoodChooser({
   onToggle,
   present,
   verdict,
+  newKeys,
 }: {
   // The chips of each row, in the order to draw them.
   rows: Record<FoodGroup, FoodChoice[]>;
@@ -42,10 +43,12 @@ export function FoodChooser({
   // The groups the bowl covers.
   present: readonly FoodGroup[];
   verdict: MealVerdict;
+  // The chips that carry the tag "mới": foods the baby has not had yet.
+  newKeys?: ReadonlySet<string>;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         <div className="grid grid-cols-4 gap-1.5">
           {FOOD_GROUPS.map((group) => {
             const has = present.includes(group);
@@ -53,10 +56,10 @@ export function FoodChooser({
               <span
                 key={group}
                 className={cx(
-                  "flex h-8 items-center justify-center rounded-[10px] px-1 text-xs leading-4 whitespace-nowrap",
+                  "flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap",
                   has
                     ? "bg-good-soft font-semibold text-good-ink"
-                    : "border border-dashed border-muted text-muted",
+                    : "border border-dashed border-muted font-medium text-muted",
                 )}
               >
                 {has ? `✓ ${nameOf(group)}` : nameOf(group)}
@@ -67,7 +70,7 @@ export function FoodChooser({
         {verdict.text !== null && (
           <p
             className={cx(
-              "text-[13px] leading-[18px] font-semibold",
+              "px-1 text-[13px] leading-[18px] font-semibold",
               TONE[verdict.tone],
             )}
           >
@@ -76,7 +79,7 @@ export function FoodChooser({
         )}
       </div>
       {FOOD_GROUPS.map((group) => (
-        <div key={group} className="flex flex-col gap-2">
+        <div key={group} className="flex flex-col gap-1.5">
           <span className={cx(FIELD_LABEL, "flex items-center gap-1.5")}>
             <span
               aria-hidden="true"
@@ -87,6 +90,7 @@ export function FoodChooser({
           <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
             {rows[group].map((choice) => {
               const on = selected.includes(choice.key);
+              const label = on ? `✓ ${choice.name}` : choice.name;
               return (
                 <button
                   key={choice.key}
@@ -94,13 +98,25 @@ export function FoodChooser({
                   aria-pressed={on}
                   onClick={() => onToggle(choice.key)}
                   className={cx(
-                    "min-h-11 shrink-0 rounded-full px-4 text-[15px] whitespace-nowrap",
+                    "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] whitespace-nowrap",
                     on
                       ? "bg-ink font-semibold text-bg"
                       : "glass font-medium text-ink",
                   )}
                 >
-                  {on ? `✓ ${choice.name}` : choice.name}
+                  {newKeys?.has(choice.key) ? (
+                    <>
+                      {/* The space is for whoever hears the name read out. */}
+                      {`${label} `}
+                      {/* In the chip's own text colour, on or off: it reads
+                          on both, without a faded shade. */}
+                      <span className="ml-1.5 rounded-full border border-current px-1.5 text-[11px] leading-[14px] font-semibold">
+                        mới
+                      </span>
+                    </>
+                  ) : (
+                    label
+                  )}
                 </button>
               );
             })}

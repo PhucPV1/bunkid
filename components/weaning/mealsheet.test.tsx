@@ -2,13 +2,20 @@ import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClockInput } from "@/components/quick/ClockInput";
+import { DayLine } from "@/components/quick/DayLine";
 import { TimeChips } from "@/components/quick/TimeChips";
 import { Segmented } from "@/components/ui/Segmented";
 import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
 import { findElements, hostElements } from "@/components/ui/testTree";
 import { FOODS } from "@/lib/content/foods";
-import { catalogueChoices, choiceRows } from "@/lib/rules/meal";
+import {
+  catalogueChoices,
+  choiceRows,
+  newKeys,
+  orderedRows,
+} from "@/lib/rules/meal";
+import { foodHistory } from "@/lib/rules/weaningHistory";
 import type { FoodChooser } from "./FoodChooser";
 import { MealSheet } from "./MealSheet";
 
@@ -25,6 +32,23 @@ vi.mock("react", async (importOriginal) => {
 });
 vi.mock("@/lib/data/logs", () => ({
   useAddInstant: () => ({ mutate: add, isPending: false }),
+}));
+// The two queries of Ăn dặm: what each was asked with, and what it answers.
+// `data` undefined is a list, or a first meal, that has not loaded.
+const state = vi.hoisted(() => ({
+  logs: { data: undefined as unknown[] | undefined },
+  first: { data: undefined as string | null | undefined },
+  asked: { logs: [] as unknown[][], first: [] as unknown[][] },
+}));
+vi.mock("@/lib/data/weaning", () => ({
+  useWeaningLogs: (...args: unknown[]) => {
+    state.asked.logs.push(args);
+    return state.logs;
+  },
+  useFirstSolidsAt: (...args: unknown[]) => {
+    state.asked.first.push(args);
+    return state.first;
+  },
 }));
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
@@ -58,6 +82,9 @@ beforeEach(() => {
   keptState.reset();
   seen.sheet = null;
   seen.chooser = null;
+  state.logs = { data: undefined };
+  state.first = { data: undefined };
+  state.asked = { logs: [], first: [] };
   add.mockReset();
   onSaved.mockReset();
   onClose.mockReset();
@@ -89,6 +116,12 @@ const typeTime = (time: string) =>
     findElements(TimeChips(chips()), (el) => el.type === ClockInput)[0]
       .props as unknown as ComponentProps<typeof ClockInput>
   ).onChange(time);
+// "Đổi ngày" of "Giờ khác".
+const pickDay = (day: string) =>
+  (
+    findElements(TimeChips(chips()), (el) => el.type === DayLine)[0]
+      .props as unknown as ComponentProps<typeof DayLine>
+  ).onPick(day);
 // "Lượng": the segmented control of the sheet.
 const chooseAmount = (value: string) => {
   const [amount] = findElements(
@@ -106,6 +139,17 @@ const alertOf = (html: string) =>
   /<p role="alert"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? null;
 const sorted = (keys: readonly string[] | undefined) =>
   [...(keys ?? [])].sort();
+// The lines under the group tiles: the verdict, with its classes.
+const verdicts = (html: string) =>
+  [...html.matchAll(/<p class="([^"]*)">([^<]*)<\/p>/g)].map((match) => ({
+    classes: match[1].split(" "),
+    text: match[2],
+  }));
+// What a chip holds, by the name of its food.
+const chipOf = (html: string, name: string) =>
+  [...html.matchAll(/<button[^>]*aria-pressed="[^"]*"[^>]*>(.*?)<\/button>/g)]
+    .map((match) => match[1])
+    .find((inner) => inner.replace(/^✓ /, "").startsWith(name));
 
 type Saved = { type: string; details: unknown; at: Date };
 type Handlers = {
@@ -283,5 +327,169 @@ describe("MealSheet", () => {
     expect((written()[0].details as { items: unknown[] }).items).toHaveLength(
       20,
     );
+  });
+});
+
+// A log as the whole-life list holds it.
+const log = (id: string, type: string, at: string, details: unknown) => ({
+  id,
+  baby_id: "b1",
+  type,
+  started_at: at,
+  ended_at: at,
+  details,
+  note: null,
+  created_by: "u1",
+  created_at: at,
+  updated_at: at,
+});
+const mealOf = (id: string, at: string, ...ids: string[]) =>
+  log(id, "solids", at, {
+    items: ids.map((food) => ({ id: food })),
+    amount: "some",
+  });
+const MEAL1 = mealOf("m1", "2026-12-20T02:00:00.000Z", "chao", "thit_lon");
+const MEAL2 = mealOf("m2", "2026-12-28T02:00:00.000Z", "chao", "bi_do");
+const MEAL3 = mealOf("m3", "2026-12-29T02:00:00.000Z", "ngo");
+const BOTTLE = log("b9", "bottle", "2026-12-29T03:00:00.000Z", {
+  ml: 90,
+  milk: "formula",
+});
+const TYPED = log("t9", "solids", "2026-12-25T02:00:00.000Z", {
+  food: "Cháo bí đỏ",
+  amount: "some",
+  isNew: false,
+});
+const savedItems = () => (written()[0].details as { items: unknown[] }).items;
+
+// Spec 2026-12-30 R18, R28, R33–R35, R38, R114, R123 (T10, T11, T13): the
+// sheet reads the meals the baby has had.
+describe("MealSheet and the meals already logged", () => {
+  it("B2a G3: with the list loaded but the first meal not known, a bowl that lacks groups has no verdict line", () => {
+    state.logs.data = [MEAL1, MEAL2];
+    render();
+    const html = toggle("id chao");
+    expect(verdicts(html)).toEqual([]);
+    expect(seen.chooser?.verdict.kind).toBe("unknown");
+  });
+
+  it("B2a G4: while the list is not loaded, no food is saved as fresh", () => {
+    render();
+    toggle("id chao", "id thit_bo");
+    pressSave();
+    expect(savedItems()).toStrictEqual([{ id: "chao" }, { id: "thit_bo" }]);
+  });
+
+  it("B2a C7: the sheet asks for the two queries of its baby, switched on", () => {
+    render();
+    expect(state.asked.logs.length).toBeGreaterThan(0);
+    expect(state.asked.first.length).toBeGreaterThan(0);
+    for (const args of [...state.asked.logs, ...state.asked.first])
+      expect(args).toEqual(["b1", true]);
+  });
+
+  it("B2a C8: with nothing loaded the chips keep the catalogue's order, none is new and there is no verdict", () => {
+    render();
+    toggle("id chao", "id thit_lon");
+    expect(seen.chooser?.rows).toEqual(choiceRows(catalogueChoices()));
+    expect(seen.chooser?.newKeys).toBeInstanceOf(Set);
+    expect(seen.chooser?.newKeys?.size).toBe(0);
+    expect(seen.chooser?.verdict.kind).toBe("unknown");
+  });
+
+  it("B2a C9: after the learning days the bowl is marked, foods the baby has had come first, and the others are new", () => {
+    state.logs.data = [MEAL1, MEAL2, MEAL3];
+    state.first.data = "2026-12-01T02:00:00.000Z";
+    render();
+    const html = toggle("id chao", "id thit_lon", "id bi_do");
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Thiếu chất béo.",
+    ]);
+    expect(verdicts(html)[0].classes).toContain("text-warn");
+    expect(
+      seen.chooser?.rows.starch.slice(0, 3).map((choice) => choice.name),
+    ).toEqual(["Cháo", "Ngô", "Bột gạo"]);
+    expect(chipOf(html, "Bột gạo")).toMatch(
+      /^Bột gạo ?<span[^>]*>mới<\/span>$/,
+    );
+    expect(chipOf(html, "Cháo")).toBe("✓ Cháo");
+    expect(chipOf(html, "Ngô")).toBe("Ngô");
+  });
+
+  it("B2a C10: on the eleventh day since the first meal the bowl is not marked", () => {
+    state.logs.data = [MEAL1, MEAL2, MEAL3];
+    state.first.data = "2026-12-20T02:00:00.000Z";
+    render();
+    const html = toggle("id chao", "id thit_lon", "id bi_do");
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Đang tập ăn, chưa chấm thiếu.",
+    ]);
+    expect(verdicts(html)[0].classes).toContain("text-muted");
+  });
+
+  it("B2a C11: the baby's very first meal is a learning day", () => {
+    state.logs.data = [];
+    state.first.data = null;
+    render();
+    const html = toggle("id chao");
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Đang tập ăn, chưa chấm thiếu.",
+    ]);
+  });
+
+  it("B2a C12: a meal in the list counts as the first one when the server knows of none", () => {
+    state.logs.data = [mealOf("m0", "2026-12-10T02:00:00.000Z", "chao")];
+    state.first.data = null;
+    render();
+    const html = toggle("id chao");
+    // The learning days began on 10/12: today is the 21st day.
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Thiếu đạm, rau quả và chất béo.",
+    ]);
+  });
+
+  it("B2a C13: the day of the meal is the day of the time chosen", () => {
+    state.logs.data = [];
+    state.first.data = "2026-12-10T02:00:00.000Z";
+    render();
+    const today = toggle("id chao");
+    expect(verdicts(today).map((line) => line.text)).toEqual([
+      "Thiếu đạm, rau quả và chất béo.",
+    ]);
+    chips().onChip("custom");
+    render();
+    // The 13th day since the first meal.
+    pickDay("2026-12-22");
+    expect(verdicts(render()).map((line) => line.text)).toEqual([
+      "Đang tập ăn, chưa chấm thiếu.",
+    ]);
+  });
+
+  it("B2a C14: Lưu marks as fresh the food no meal of the list has had", () => {
+    state.logs.data = [MEAL1, MEAL2];
+    render();
+    toggle("id chao", "id thit_bo");
+    pressSave();
+    expect(savedItems()).toStrictEqual([
+      { id: "chao" },
+      { id: "thit_bo", fresh: true },
+    ]);
+  });
+
+  it("B2a C15: logs of other types and meals typed by hand in the list change nothing", () => {
+    const meals = [MEAL1, MEAL2, MEAL3];
+    const history = foodHistory(meals);
+    state.logs.data = [MEAL1, BOTTLE, MEAL2, TYPED, MEAL3];
+    state.first.data = "2026-12-01T02:00:00.000Z";
+    expect(() => render()).not.toThrow();
+    expect(seen.chooser?.rows).toEqual(
+      orderedRows(history, catalogueChoices()),
+    );
+    expect(seen.chooser?.newKeys).toEqual(newKeys(history, catalogueChoices()));
+    // As in C9.
+    expect(
+      seen.chooser?.rows.starch.slice(0, 3).map((choice) => choice.name),
+    ).toEqual(["Cháo", "Ngô", "Bột gạo"]);
+    expect(seen.chooser?.newKeys?.size).toBe(45);
   });
 });

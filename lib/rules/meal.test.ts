@@ -8,7 +8,10 @@ import {
   mealGroups,
   mealVerdict,
   missingGroupsText,
+  newKeys,
+  orderedRows,
 } from "./meal";
+import type { FoodHistory } from "./weaningHistory";
 
 const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
 const ids = (...list: string[]): MealItem[] => list.map((id) => ({ id }));
@@ -227,5 +230,101 @@ describe("buildMeal", () => {
         amount: "some",
       }),
     ).toStrictEqual({ items: [{ id: "chao" }], amount: "some" });
+  });
+});
+
+// Spec 2026-12-30 R33, R34, R38, R123 (T10, T13): what the sheet does with the
+// meals the baby has had. The history is null while the list is not loaded.
+describe("the food history in the chooser and in the saved meal", () => {
+  const choices = catalogueChoices();
+  const had = (meals: Record<string, number>) =>
+    new Map<string, FoodHistory>(
+      Object.entries(meals).map(([key, count]) => [
+        key,
+        { meals: count, firstAt: "2026-12-20T02:00:00.000Z" },
+      ]),
+    );
+  const HISTORY = had({
+    "id chao": 3,
+    "id ngo": 3,
+    "id khoai_lang": 1,
+    "id thit_bo": 2,
+  });
+  const names = (row: { name: string }[]) => row.map((choice) => choice.name);
+
+  it("B2a G2: without a history no food is saved as fresh", () => {
+    const selected = ["id chao", "id thit_lon"];
+    const plain = [{ id: "chao" }, { id: "thit_lon" }];
+    expect(
+      buildMeal({ selected, choices, amount: "some" })?.items,
+    ).toStrictEqual(plain);
+    expect(
+      buildMeal({ selected, choices, amount: "some", history: null })?.items,
+    ).toStrictEqual(plain);
+  });
+
+  it("B2a C1: without a history the rows keep the order given and no food is new", () => {
+    expect(orderedRows(null, choices)).toEqual(choiceRows(choices));
+    expect(newKeys(null, choices)).toEqual(new Set());
+  });
+
+  it("B2a C2: foods the baby has had come first, most meals first, and ties keep the catalogue's order", () => {
+    const rows = orderedRows(HISTORY, choices);
+    expect(names(rows.starch)).toEqual([
+      "Cháo",
+      "Ngô",
+      "Khoai lang",
+      "Bột gạo",
+      "Cơm nát",
+      "Khoai tây",
+      "Bún, phở",
+      "Mì, nui",
+      "Bánh mì",
+      "Yến mạch",
+    ]);
+    expect(names(rows.protein).slice(0, 3)).toEqual([
+      "Thịt bò",
+      "Thịt lợn",
+      "Thịt gà",
+    ]);
+    expect(rows.protein).toHaveLength(12);
+    const catalogue = choiceRows(choices);
+    expect(rows.veg).toEqual(catalogue.veg);
+    expect(rows.fat).toEqual(catalogue.fat);
+    // The rows given are left as they were.
+    expect(names(choiceRows(choices).starch)[1]).toBe("Bột gạo");
+  });
+
+  it("B2a C3: every food no meal has had is new", () => {
+    const fresh = newKeys(HISTORY, choices);
+    expect(fresh.size).toBe(45);
+    for (const key of ["id chao", "id ngo", "id khoai_lang", "id thit_bo"])
+      expect(fresh.has(key), key).toBe(false);
+    expect(fresh.has("id bot_gao")).toBe(true);
+  });
+
+  it("B2a C4: a chosen food the history does not have is saved as fresh", () => {
+    expect(
+      buildMeal({
+        selected: ["id chao", "id thit_lon"],
+        choices,
+        amount: "some",
+        history: had({ "id chao": 1 }),
+      }),
+    ).toStrictEqual({
+      items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+      amount: "some",
+    });
+  });
+
+  it("B2a C5: with the list loaded and no meal yet, the first meal's foods are all fresh", () => {
+    const meal = buildMeal({
+      selected: ["id chao"],
+      choices,
+      amount: "some",
+      history: new Map(),
+    });
+    expect(meal?.items).toStrictEqual([{ id: "chao", fresh: true }]);
+    expect(mealDetails(meal)).not.toBeNull();
   });
 });

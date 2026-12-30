@@ -49,7 +49,8 @@ const groups = (html: string) =>
       (button) => ({
         attrs: button[1],
         classes: classOf(button[1]),
-        // The text without the tags inside the button.
+        // What the button holds, and its text without the tags inside.
+        inner: button[2],
         text: button[2].replace(/<[^>]*>/g, ""),
       }),
     ),
@@ -218,5 +219,22 @@ describe("FoodChooser", () => {
     press(FoodChooser({ ...base, onToggle }), "Thịt lợn");
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(onToggle).toHaveBeenCalledWith("id thit_lon");
+  });
+
+  // Spec 2026-12-30 R34 (T10): the tag of a food the baby has not had yet.
+  it("B2a C6: a new food carries the tag mới after its name, chosen or not, and no other chip has a tag", () => {
+    const fresh = new Set(["id ngo"]);
+    const inner = (html: string, name: string) =>
+      buttons(html).find((button) =>
+        button.text.replace(/^✓ /, "").startsWith(name),
+      )?.inner;
+    const html = draw({ newKeys: fresh });
+    expect(inner(html, "Ngô")).toMatch(/^Ngô ?<span[^>]*>mới<\/span>$/);
+    expect(inner(html, "Cháo")).toBe("Cháo");
+    expect(html.match(/<span[^>]*>mới<\/span>/g)).toHaveLength(1);
+    const chosen = draw({ newKeys: fresh, selected: ["id ngo"] });
+    expect(inner(chosen, "Ngô")).toMatch(/^✓ Ngô ?<span[^>]*>mới<\/span>$/);
+    // Without the prop no chip is tagged.
+    expect(draw()).not.toContain("mới");
   });
 });

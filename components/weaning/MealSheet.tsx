@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { FIELD_LABEL } from "@/components/quick/styles";
 import { TimeChips } from "@/components/quick/TimeChips";
 import { Button } from "@/components/ui/Button";
@@ -8,22 +8,31 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useAddInstant } from "@/lib/data/logs";
+import { useFirstSolidsAt, useWeaningLogs } from "@/lib/data/weaning";
 import { mealDetails } from "@/lib/rules/logDetails";
 import {
   buildMeal,
   catalogueChoices,
-  choiceRows,
   mealGroups,
   mealVerdict,
+  newKeys,
+  orderedRows,
   type MealAmount,
 } from "@/lib/rules/meal";
 import { SOLIDS_AMOUNT_OPTIONS } from "@/lib/rules/quickEntry";
+import { vnDateString } from "@/lib/rules/time";
 import {
   timeChipError,
   timeChipToDate,
   type TimeChip,
 } from "@/lib/rules/timeChips";
 import { openMoment } from "@/lib/rules/typedTime";
+import {
+  foodHistory,
+  isLearningDay,
+  learningStart,
+  solidsTimes,
+} from "@/lib/rules/weaningHistory";
 import { CATEGORIES } from "@/lib/ui/categories";
 import { FoodChooser } from "./FoodChooser";
 
@@ -38,6 +47,11 @@ function asAmount(value: string): MealAmount | null {
 // the foods chosen from the chips, how much the baby ate and when; "Lưu"
 // writes one solids log with its foods, through the outbox like every quick
 // entry.
+// R18, R28: while it is open the sheet reads every meal and reaction of the
+// baby, and when the first meal was: foods the baby has had come first, the
+// others are tagged "mới" and saved as fresh, and a bowl that lacks groups is
+// not marked during the 14 learning days. Until those have loaded the sheet
+// works without them (R114, R123).
 export function MealSheet({
   babyId,
   userId,
@@ -55,6 +69,8 @@ export function MealSheet({
   onClose: () => void;
 }) {
   const add = useAddInstant(babyId, userId);
+  const logs = useWeaningLogs(babyId, true);
+  const first = useFirstSolidsAt(babyId, true);
   const formId = useId();
   // Keys of the chosen foods, in the order they were tapped.
   const [selected, setSelected] = useState<string[]>([]);
@@ -65,9 +81,41 @@ export function MealSheet({
   // time, a write that failed.
   const [message, setMessage] = useState<string | null>(null);
 
-  const choices = catalogueChoices();
+  const choices = useMemo(() => catalogueChoices(), []);
+  // What the list of meals says, worked out once for each list: with a few
+  // thousand logs, doing it at every tap on a chip would be felt.
+  const list = logs.data;
+  const book = useMemo(() => {
+    const history = list ? foodHistory(list) : null;
+    // The earliest meal of the list: the server's answer may not count it yet.
+    let earliest: string | null = null;
+    for (const at of list ? solidsTimes(list) : [])
+      if (earliest === null || Date.parse(at) < Date.parse(earliest))
+        earliest = at;
+    return {
+      history,
+      rows: orderedRows(history, choices),
+      fresh: newKeys(history, choices),
+      earliest,
+    };
+  }, [list, choices]);
+
   const items = buildMeal({ selected, choices, amount })?.items ?? [];
   const dirty = selected.length > 0 || amount !== "some" || chip !== "now";
+
+  // The day the meal is judged by is the day of the time chosen; a time
+  // "Lưu" would refuse as empty or broken counts as now.
+  const now = new Date();
+  const chosen = timeChipToDate(chip, now, custom.text);
+  const at = Number.isNaN(chosen.getTime()) ? now : chosen;
+  // §7.0: the meal being written is in hand too. first.data is undefined
+  // while the query loads and when it failed: the first day is not known.
+  const start = learningStart(first.data, [
+    ...(book.earliest === null ? [] : [book.earliest]),
+    at.toISOString(),
+  ]);
+  const learning =
+    start === null ? null : isLearningDay(vnDateString(at), start);
 
   function toggle(key: string) {
     setSelected((keys) =>
@@ -77,7 +125,12 @@ export function MealSheet({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const meal = buildMeal({ selected, choices, amount });
+    const meal = buildMeal({
+      selected,
+      choices,
+      amount,
+      history: book.history,
+    });
     if (meal === null) {
       setMessage("Chọn ít nhất một món");
       return;
@@ -135,15 +188,14 @@ export function MealSheet({
         </div>
       }
     >
-      <form id={formId} onSubmit={submit} className="flex flex-col gap-5 pt-1">
+      <form id={formId} onSubmit={submit} className="flex flex-col gap-4 pt-1">
         <FoodChooser
-          rows={choiceRows(choices)}
+          rows={book.rows}
           selected={selected}
           onToggle={toggle}
           present={mealGroups(items)}
-          // Until the sheet reads the meals already logged, the first day of
-          // the learning days is not known (R114).
-          verdict={mealVerdict({ items, learning: null })}
+          verdict={mealVerdict({ items, learning })}
+          newKeys={book.fresh}
         />
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>Lượng</span>
