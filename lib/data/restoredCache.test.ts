@@ -92,6 +92,19 @@ describe("tidyRestored", () => {
     expect(tidied).toMatchObject({ timestamp: NOW, buster: "1" });
   });
 
+  // Spec 2026-12-30 R18, A4: the whole-life list of Ăn dặm is there again at
+  // the next start of the app, so the sheet has its tags before the server answers.
+  it("B2a G1: the list of every solids and reaction log is kept as it was, however old", () => {
+    const list = [
+      { id: "m1", type: "solids" },
+      { id: "r1", type: "reaction" },
+    ];
+    const kept = query(["logs", "b1", "weaning"], list, NOW - 30 * DAY);
+    const tidied = tidyRestored(saved(kept), NOW);
+    expect(tidied.clientState.queries).toEqual([kept]);
+    expect(tidied.clientState.queries[0].state.data).toBe(list);
+  });
+
   it("does not trip over a saved shape it does not know", () => {
     const odd = [
       query(["logs", "b1", "history"], undefined),

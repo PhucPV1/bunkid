@@ -66,7 +66,8 @@ beforeEach(() => {
 });
 const event = (kind: "INSERT" | "UPDATE", id?: string) =>
   db.handlers[kind]({ new: id ? { id } : {}, old: {} });
-const BOTH = ["logs", "first-log"];
+// Spec 2026-12-30 R28: the day of the first meal is loaded again with them.
+const BOTH = ["logs", "first-log", "first-solids"];
 
 // Spec 2026-12-26 (tăng tốc) R16–R18 (T9).
 describe("listenToLogs", () => {
@@ -104,5 +105,24 @@ describe("listenToLogs", () => {
     expect(refreshed).toEqual([]);
     db.handlers.DELETE({ old: { id: "seen" } });
     expect(refreshed).toEqual(BOTH);
+  });
+
+  it("B2a C9: a change made on another phone loads the three keys of this baby, in this order", () => {
+    const queryClient = new QueryClient();
+    const keys: unknown[] = [];
+    vi.spyOn(queryClient, "invalidateQueries").mockImplementation(
+      async (filters) => {
+        keys.push(filters?.queryKey);
+      },
+    );
+    // The newest listener takes the place of the one beforeEach set up.
+    listenToLogs(queryClient, "b1");
+    event("INSERT", "theirs");
+    expect(keys).toEqual([
+      ["logs", "b1"],
+      ["first-log", "b1"],
+      ["first-solids", "b1"],
+    ]);
+    expect(refreshed).toEqual([]);
   });
 });

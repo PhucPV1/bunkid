@@ -14,6 +14,8 @@ export function listenToLogs(queryClient: QueryClient, babyId: string) {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: logsKey(babyId) });
     void queryClient.invalidateQueries({ queryKey: ["first-log", babyId] });
+    // Spec 2026-12-30 R28: the day of the first meal, wherever first-log is.
+    void queryClient.invalidateQueries({ queryKey: ["first-solids", babyId] });
   };
   const changed = (payload: { new: unknown }) => {
     const id = (payload.new as { id?: string } | null)?.id;

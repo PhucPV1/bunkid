@@ -334,6 +334,8 @@ export async function withPendingMilestones(
 export const REFRESH_AFTER_FLUSH = [
   ["logs"],
   ["first-log"],
+  // Spec 2026-12-30 R28: when the baby's first meal started.
+  ["first-solids"],
   ["vaccine-doses"],
   ["growth"],
   ["milestones"],

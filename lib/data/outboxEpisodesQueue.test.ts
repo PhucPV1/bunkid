@@ -110,12 +110,14 @@ describe("enqueueEpisodeChange", () => {
 });
 
 describe("REFRESH_AFTER_FLUSH", () => {
-  it("refreshes the episodes after a flush, so a refused change does not stay on screen", () => {
+  it("refreshes the episodes after a flush, so a refused change does not stay on screen, B2a C8", () => {
     expect(REFRESH_AFTER_FLUSH).toContainEqual([episodesKey("b1")[0]]);
     // The lists that were refreshed before still are.
     expect(REFRESH_AFTER_FLUSH.map((key) => key[0])).toEqual([
       "logs",
       "first-log",
+      // Spec 2026-12-30 R28: refreshed wherever first-log is.
+      "first-solids",
       "vaccine-doses",
       "growth",
       "milestones",
