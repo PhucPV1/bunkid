@@ -16,3 +16,18 @@ export const ALLERGENS = [
   "treenut",
 ] as const;
 export type Allergen = (typeof ALLERGENS)[number];
+
+export type WeaningPhase = "closed" | "preview" | "open";
+
+// Six months, counted in days as the nutrition stages are.
+const OPEN_FROM_DAY = 183;
+// The reading pages come thirty days earlier.
+const PREVIEW_FROM_DAY = 153;
+
+// Spec 2026-12-30 R1: what of Ăn dặm a baby of that age sees. It follows the
+// age alone, worked out on the phone at every draw; the database has no flag.
+export function weaningPhase(ageDays: number): WeaningPhase {
+  if (ageDays >= OPEN_FROM_DAY) return "open";
+  if (ageDays >= PREVIEW_FROM_DAY) return "preview";
+  return "closed";
+}

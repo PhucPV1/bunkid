@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLERGENS, FOOD_GROUPS } from "./weaning";
+import { ALLERGENS, FOOD_GROUPS, weaningPhase } from "./weaning";
 
 // Spec 2026-12-30 R20, R21.
 describe("the codes of Ăn dặm", () => {
@@ -16,5 +16,18 @@ describe("the codes of Ăn dặm", () => {
       "sesame",
       "treenut",
     ]);
+  });
+});
+
+// Spec 2026-12-30 R1.
+describe("weaningPhase", () => {
+  it("A1 C25: closed before day 153, a preview on days 153 to 182, open from day 183", () => {
+    expect([-5, 0, 152].map(weaningPhase)).toEqual([
+      "closed",
+      "closed",
+      "closed",
+    ]);
+    expect([153, 182].map(weaningPhase)).toEqual(["preview", "preview"]);
+    expect([183, 2000].map(weaningPhase)).toEqual(["open", "open"]);
   });
 });
