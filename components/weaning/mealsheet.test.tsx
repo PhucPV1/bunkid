@@ -1,4 +1,9 @@
-import type { ComponentProps } from "react";
+import {
+  isValidElement,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClockInput } from "@/components/quick/ClockInput";
@@ -7,7 +12,11 @@ import { TimeChips } from "@/components/quick/TimeChips";
 import { Segmented } from "@/components/ui/Segmented";
 import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
-import { findElements, hostElements } from "@/components/ui/testTree";
+import {
+  findElements,
+  hostElements,
+  type TreeProps,
+} from "@/components/ui/testTree";
 import { FOODS } from "@/lib/content/foods";
 import { foodKey } from "@/lib/rules/logDetails";
 import {
@@ -19,13 +28,22 @@ import {
 import { foodHistory } from "@/lib/rules/weaningHistory";
 import type { FoodChooser } from "./FoodChooser";
 import { MealSheet } from "./MealSheet";
+import type { OwnFoodSheet } from "./OwnFoodSheet";
 
 // The write of the sheet, in place of the outbox: what "Lưu" would queue.
 const add = vi.hoisted(() => vi.fn());
-// What the sheet hands its Sheet and its chooser; both are still drawn.
+// The write of the screen "Món của nhà", in place of the server: what "Lưu
+// món" would send.
+const addOwn = vi.hoisted(() => vi.fn());
+// What the sheet hands its Sheet, its chooser and the screen "Món của nhà";
+// all three are still drawn. `sheet` is the Sheet drawn last, `sheets` every
+// Sheet of the latest draw; the chooser and the screen are null when the
+// latest draw had none.
 const seen = vi.hoisted(() => ({
   sheet: null as ComponentProps<typeof Sheet> | null,
+  sheets: [] as ComponentProps<typeof Sheet>[],
   chooser: null as ComponentProps<typeof FoodChooser> | null,
+  ownSheet: null as ComponentProps<typeof OwnFoodSheet> | null,
 }));
 vi.mock("react", async (importOriginal) => {
   const { withKeptState } = await import("@/components/ui/testState");
@@ -54,6 +72,7 @@ const state = vi.hoisted(() => ({
     logs: [] as unknown[][],
     first: [] as unknown[][],
     own: [] as unknown[][],
+    addOwn: [] as unknown[][],
   },
 }));
 vi.mock("@/lib/data/weaning", () => ({
@@ -71,14 +90,38 @@ vi.mock("@/lib/data/ownFoods", () => ({
     state.asked.own.push(args);
     return state.own;
   },
+  useAddOwnFood: (...args: unknown[]) => {
+    state.asked.addOwn.push(args);
+    return { mutate: addOwn, isPending: false };
+  },
 }));
+vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => true }));
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
   return {
     ...actual,
     Sheet: (props: ComponentProps<typeof Sheet>) => {
       seen.sheet = props;
+      seen.sheets.push(props);
       return actual.Sheet(props);
+    },
+  };
+});
+vi.mock("@/components/weaning/OwnFoodSheet", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/weaning/OwnFoodSheet")>();
+  const { useState } = await import("react");
+  return {
+    OwnFoodSheet: (props: ComponentProps<typeof OwnFoodSheet>) => {
+      seen.ownSheet = props;
+      // testState tells states apart by the order of the useState calls, and
+      // the two sheets are drawn in turn at the same place. Three states that
+      // nobody sets keep what is typed on this screen off the three states of
+      // the meal sheet's own Sheet.
+      useState();
+      useState();
+      useState();
+      return actual.OwnFoodSheet(props);
     },
   };
 });
@@ -103,12 +146,15 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   keptState.reset();
   seen.sheet = null;
+  seen.sheets = [];
   seen.chooser = null;
+  seen.ownSheet = null;
   state.logs = { data: undefined };
   state.first = { data: undefined };
   state.own = { data: undefined };
-  state.asked = { logs: [], first: [], own: [] };
+  state.asked = { logs: [], first: [], own: [], addOwn: [] };
   add.mockReset();
+  addOwn.mockReset();
   onSaved.mockReset();
   onClose.mockReset();
 });
@@ -118,6 +164,10 @@ afterEach(() => {
 
 const render = () => {
   keptState.rewind();
+  // What this draw does not have must not be read from the draw before.
+  seen.sheets = [];
+  seen.chooser = null;
+  seen.ownSheet = null;
   return renderToStaticMarkup(
     <MealSheet babyId="b1" userId="u1" onSaved={onSaved} onClose={onClose} />,
   );
@@ -199,7 +249,7 @@ const fillFour = () => {
 
 // Spec 2026-12-30 R32, R34, R35, R38, R113, R116 (T11, T13): the meal sheet.
 describe("MealSheet", () => {
-  it("B1 C8: opens as Ăn dặm with the verdict, the group rows, Lượng at Vừa, Lúc nào? at Bây giờ and Lưu", () => {
+  it("B1 C8, B3 C34: opens as Ăn dặm with the verdict, the group rows and the way in to Món của nhà, Lượng at Vừa, Lúc nào? at Bây giờ and Lưu", () => {
     const html = render();
     expect(seen.sheet).toMatchObject({
       title: "Ăn dặm",
@@ -218,13 +268,12 @@ describe("MealSheet", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>Vừa<\/button>/);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Bây giờ<\/button>/);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Lưu<\/button>/);
-    for (const text of [
-      "Món mới",
-      "Phản ứng (nếu có)",
-      "Bát gần đây",
-      "Thêm món của nhà",
-    ])
+    for (const text of ["Món mới", "Phản ứng (nếu có)", "Bát gần đây"])
       expect(html).not.toContain(text);
+    // R39, R115: the way in to "Món của nhà" is there, also while the list of
+    // the family's own foods has not loaded.
+    expect(typeof seen.chooser?.onAddOwn).toBe("function");
+    expect(html).toContain(">Thêm món của nhà</button>");
   });
 
   it("B1 C9: Lưu with no food chosen asks for one and writes nothing", () => {
@@ -811,5 +860,129 @@ describe("MealSheet and the foods of the family's own", () => {
       items: [{ ...BANH_ITEM, fresh: true }, GOI_ITEM],
       amount: "some",
     });
+  });
+});
+
+// A soup, as the server hands it back once it is added.
+const U3 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e03";
+const SUP = ownRow(U3, "Súp bí đỏ hộp", ["veg", "fat"], ["milk"]);
+const SUP_ITEM = {
+  own: U3,
+  name: "Súp bí đỏ hộp",
+  groups: ["veg", "fat"],
+  allergens: ["milk"],
+};
+const KEY_SUP = foodKey({ own: U3 });
+type OwnHandlers = {
+  onSuccess: (row: typeof SUP) => void;
+  onError: (error: unknown) => void;
+};
+const textOf = (node: ReactNode): string =>
+  typeof node === "string" || typeof node === "number"
+    ? String(node)
+    : Array.isArray(node)
+      ? node.map(textOf).join("")
+      : isValidElement<TreeProps>(node)
+        ? textOf(node.props.children)
+        : "";
+// On the screen "Món của nhà", which is the Sheet drawn last: typing in "Tên
+// món", and a tap on each button of its form by what the button says.
+const typeOwnName = (value: string) => {
+  const [input] = hostElements(seen.sheet?.children, "input");
+  (input.props.onChange as (event: unknown) => void)({ target: { value } });
+  return render();
+};
+const pressOwn = (...labels: string[]) => {
+  for (const label of labels) {
+    const found = hostElements(seen.sheet?.children, "button").filter(
+      (button: ReactElement<TreeProps>) =>
+        textOf(button.props.children) === label,
+    );
+    expect(found, label).toHaveLength(1);
+    (found[0].props.onClick as () => void)();
+    render();
+  }
+};
+const titles = () => seen.sheets.map((sheet) => sheet.title);
+
+// Spec 2026-12-30 R38, R39, R40, R115 (T14): from the meal sheet to the screen
+// "Món của nhà" and back. Both sheets are the real ones.
+describe("MealSheet and the screen Món của nhà", () => {
+  // Cháo chosen, "Nhiều", then a tap on "Thêm món của nhà".
+  const openOwnSheet = () => {
+    render();
+    toggle("id chao");
+    chooseAmount("lots");
+    seen.chooser?.onAddOwn?.();
+    return render();
+  };
+
+  it("B3 C35: Thêm món của nhà puts the screen Món của nhà in place of the meal sheet, which is not closed", () => {
+    state.own.data = [GOI];
+    openOwnSheet();
+    expect(seen.ownSheet).toMatchObject({
+      babyId: "b1",
+      taken: ["Bột gói gạo sữa"],
+    });
+    expect(state.asked.addOwn).toEqual([["b1"]]);
+    // One Sheet, and it is not the meal sheet's.
+    expect(titles()).toEqual(["Món của nhà"]);
+    expect(seen.chooser).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("B3 C36: closing that screen brings the meal sheet back as it was left", () => {
+    state.own.data = [GOI];
+    openOwnSheet();
+    seen.sheet?.onClose();
+    const html = render();
+    expect(titles()).toEqual(["Ăn dặm"]);
+    expect(seen.ownSheet).toBeNull();
+    expect(seen.chooser?.selected).toEqual(["id chao"]);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Nhiều<\/button>/);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("B3 C37: a food declared there comes back chosen on the meal sheet, and Lưu writes the meal with it", () => {
+    state.own.data = [GOI];
+    openOwnSheet();
+    typeOwnName("Súp bí đỏ hộp");
+    pressOwn("Rau quả", "Chất béo", "Sữa bò");
+    pressSave();
+    expect(addOwn).toHaveBeenCalledTimes(1);
+    const [sent, handlers] = addOwn.mock.calls[0] as [unknown, OwnHandlers];
+    expect(sent).toStrictEqual({
+      name: "Súp bí đỏ hộp",
+      groups: ["veg", "fat"],
+      allergens: ["milk"],
+    });
+    // The hook of the write puts the new row in the kept list, then tells
+    // the screen.
+    state.own = { data: [GOI, SUP] };
+    handlers.onSuccess(SUP);
+    const html = render();
+    expect(titles()).toEqual(["Ăn dặm"]);
+    expect(seen.ownSheet).toBeNull();
+    expect(seen.chooser?.selected).toEqual(["id chao", KEY_SUP]);
+    expect(chipOf(html, "Súp bí đỏ hộp")).toMatch(
+      /^✓ Súp bí đỏ hộp ?<span[^>]*>của nhà<\/span>$/,
+    );
+    expect(seen.chooser?.present).toEqual(["starch", "veg", "fat"]);
+    pressSave();
+    expect(add).toHaveBeenCalledTimes(1);
+    // The list of meals has not loaded: no food is saved as fresh.
+    expect(written()[0].details).toStrictEqual({
+      items: [{ id: "chao" }, SUP_ITEM],
+      amount: "lots",
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("B3 C38: while the own foods have not loaded the screen still opens, with no name taken", () => {
+    render();
+    seen.chooser?.onAddOwn?.();
+    expect(() => render()).not.toThrow();
+    expect(titles()).toEqual(["Món của nhà"]);
+    expect(seen.ownSheet?.taken).toEqual([]);
   });
 });

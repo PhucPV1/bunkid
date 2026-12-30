@@ -10,7 +10,7 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useAddInstant } from "@/lib/data/logs";
 import { useOwnFoods } from "@/lib/data/ownFoods";
 import { useFirstSolidsAt, useWeaningLogs } from "@/lib/data/weaning";
-import { mealDetails } from "@/lib/rules/logDetails";
+import { foodKey, mealDetails } from "@/lib/rules/logDetails";
 import {
   buildMeal,
   mealChoices,
@@ -39,6 +39,7 @@ import {
 } from "@/lib/rules/weaningHistory";
 import { CATEGORIES } from "@/lib/ui/categories";
 import { FoodChooser } from "./FoodChooser";
+import { OwnFoodSheet } from "./OwnFoodSheet";
 
 // "Lượng" hands back a string: only one of the three amounts is taken.
 function asAmount(value: string): MealAmount | null {
@@ -59,6 +60,9 @@ function asAmount(value: string): MealAmount | null {
 // R17, R115: the foods of the family's own are chips like the others, each
 // saved with a copy of its name, groups and allergens. Until their list has
 // loaded the sheet has the catalogue alone.
+// R39, R40: "Thêm món của nhà" puts the screen "Món của nhà" in place of this
+// sheet, as a sheet of its own. What was chosen here is kept meanwhile, and a
+// food declared there comes back chosen.
 export function MealSheet({
   babyId,
   userId,
@@ -88,6 +92,8 @@ export function MealSheet({
   // One line for the three things that can stop "Lưu": no food, a wrong
   // time, a write that failed.
   const [message, setMessage] = useState<string | null>(null);
+  // Whether the screen "Món của nhà" stands in place of this sheet.
+  const [addingOwn, setAddingOwn] = useState(false);
 
   // The chips: the catalogue, then the family's own foods. Worked out once
   // for each list of those: what is below is worked out from it.
@@ -176,6 +182,27 @@ export function MealSheet({
     );
   }
 
+  // A second sheet, not this one with another title: a Sheet that was closed
+  // stays below the screen until its dialog is gone. The hooks above go on
+  // running, so the chosen foods, the amount and the time are there again
+  // when this sheet comes back.
+  if (addingOwn)
+    return (
+      <OwnFoodSheet
+        babyId={babyId}
+        // Empty while the list has not loaded: the server then refuses a
+        // name that is taken.
+        taken={(ownFoods ?? []).map((food) => food.name)}
+        onSaved={(row) => {
+          // The write has put the row among the family's foods already.
+          const key = foodKey({ own: row.id });
+          setSelected((keys) => (keys.includes(key) ? keys : [...keys, key]));
+          setAddingOwn(false);
+        }}
+        onClose={() => setAddingOwn(false)}
+      />
+    );
+
   return (
     <Sheet
       open
@@ -214,6 +241,7 @@ export function MealSheet({
           bowls={book.bowls}
           onBowl={(keys) => setSelected([...keys])}
           reacted={book.reacted}
+          onAddOwn={() => setAddingOwn(true)}
         />
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>Lượng</span>

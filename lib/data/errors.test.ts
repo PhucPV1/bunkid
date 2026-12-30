@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   memberErrorText,
+  ownFoodErrorText,
   PermissionDeniedError,
   toVietnameseError,
 } from "@/lib/data/errors";
@@ -51,6 +52,22 @@ describe("member errors", () => {
     );
     expect(memberErrorText({ code: "42501", message: "x" })).toBe(
       "Bạn không có quyền thực hiện thao tác này",
+    );
+  });
+});
+
+// Spec 2026-12-30 R111: two phones save the same name of an own food.
+describe("own food errors", () => {
+  it("B3 G9: elsewhere a duplicate key still reads as a timer someone started first", () => {
+    expect(toVietnameseError({ code: "23505" })).toBe(
+      "Đã có người bắt đầu trước.",
+    );
+  });
+
+  it("B3 C25: a name another phone has just taken reads as the sheet's own line, anything else as before", () => {
+    expect(ownFoodErrorText({ code: "23505" })).toBe("Đã có món tên này");
+    expect(ownFoodErrorText({ message: "Failed to fetch" })).toBe(
+      "Mất kết nối mạng, thử lại sau.",
     );
   });
 });

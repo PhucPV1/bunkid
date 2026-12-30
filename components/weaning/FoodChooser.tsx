@@ -28,6 +28,8 @@ const CHIP_ROW =
 // group. A chosen food and a group the bowl has are ticked, a missing group
 // has a dashed border, and a food that caused a reaction has "!" and, once
 // chosen, a line of its own: nothing reads by colour alone.
+// R39: the label line of the first group ends with the text button "Thêm món
+// của nhà", when the sheet has somewhere to go with it.
 // No state and no hook of its own: the sheet holds the chosen keys.
 export function FoodChooser({
   rows,
@@ -39,6 +41,7 @@ export function FoodChooser({
   bowls,
   onBowl,
   reacted,
+  onAddOwn,
 }: {
   // The chips of each row, in the order to draw them.
   rows: Record<FoodGroup, FoodChoice[]>;
@@ -56,6 +59,9 @@ export function FoodChooser({
   onBowl?: (keys: readonly string[]) => void;
   // Foods that caused a reaction: foodKey → "dd/mm" of the latest one.
   reacted?: ReadonlyMap<string, string>;
+  // "Thêm món của nhà": opens the screen where a food of the family's own is
+  // declared. Without it there is no such button.
+  onAddOwn?: () => void;
 }) {
   // R37: the chosen foods that caused a reaction, in the order of the rows
   // and of their chips.
@@ -123,8 +129,8 @@ export function FoodChooser({
           </div>
         </div>
       )}
-      {FOOD_GROUPS.map((group) => (
-        <div key={group} className="flex flex-col gap-1.5">
+      {FOOD_GROUPS.map((group, index) => {
+        const label = (
           <span className={cx(FIELD_LABEL, "flex items-center gap-1.5")}>
             <span
               aria-hidden="true"
@@ -132,59 +138,81 @@ export function FoodChooser({
             />
             {nameOf(group)}
           </span>
-          <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
-            {rows[group].map((choice) => {
-              const on = selected.includes(choice.key);
-              // R34: "!" only while the food is not chosen; chosen, it looks
-              // like every chosen chip and has its line above.
-              const alarm = !on && reacted?.has(choice.key) === true;
-              const label = on
-                ? `✓ ${choice.name}`
-                : alarm
-                  ? `! ${choice.name}`
-                  : choice.name;
-              // R34: a food of the family's own says so, new or not; of the
-              // catalogue's foods, those the baby has not had are "mới".
-              const tag =
-                "own" in choice.item
-                  ? "của nhà"
-                  : newKeys?.has(choice.key)
-                    ? "mới"
-                    : null;
-              return (
+        );
+        return (
+          <div key={group} className="flex flex-col gap-1.5">
+            {index === 0 && onAddOwn ? (
+              <div className="flex items-center justify-between gap-3">
+                {label}
+                {/* 44 px to tap on a line of 18: the button reaches 13 px up
+                  into the gap above the line and stops where the chips
+                  start. Reaching into the chips would hand them the taps on
+                  that strip: they come later in the tree. */}
                 <button
-                  key={choice.key}
                   type="button"
-                  aria-pressed={on}
-                  onClick={() => onToggle(choice.key)}
-                  className={cx(
-                    "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] whitespace-nowrap",
-                    on
-                      ? "bg-ink font-semibold text-bg"
-                      : alarm
-                        ? "bg-danger-soft font-medium text-danger-ink"
-                        : "glass font-medium text-ink",
-                  )}
+                  onClick={onAddOwn}
+                  className="-mt-[13px] -mb-1.5 inline-flex min-h-11 items-center text-[13px] leading-[18px] font-semibold whitespace-nowrap text-accent-text"
                 >
-                  {tag ? (
-                    <>
-                      {/* The space is for whoever hears the name read out. */}
-                      {`${label} `}
-                      {/* In the chip's own text colour, on or off: it reads
-                          on both, without a faded shade. */}
-                      <span className="ml-1.5 rounded-full border border-current px-1.5 text-[11px] leading-[14px] font-semibold">
-                        {tag}
-                      </span>
-                    </>
-                  ) : (
-                    label
-                  )}
+                  Thêm món của nhà
                 </button>
-              );
-            })}
+              </div>
+            ) : (
+              label
+            )}
+            <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
+              {rows[group].map((choice) => {
+                const on = selected.includes(choice.key);
+                // R34: "!" only while the food is not chosen; chosen, it looks
+                // like every chosen chip and has its line above.
+                const alarm = !on && reacted?.has(choice.key) === true;
+                const label = on
+                  ? `✓ ${choice.name}`
+                  : alarm
+                    ? `! ${choice.name}`
+                    : choice.name;
+                // R34: a food of the family's own says so, new or not; of the
+                // catalogue's foods, those the baby has not had are "mới".
+                const tag =
+                  "own" in choice.item
+                    ? "của nhà"
+                    : newKeys?.has(choice.key)
+                      ? "mới"
+                      : null;
+                return (
+                  <button
+                    key={choice.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onToggle(choice.key)}
+                    className={cx(
+                      "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] whitespace-nowrap",
+                      on
+                        ? "bg-ink font-semibold text-bg"
+                        : alarm
+                          ? "bg-danger-soft font-medium text-danger-ink"
+                          : "glass font-medium text-ink",
+                    )}
+                  >
+                    {tag ? (
+                      <>
+                        {/* The space is for whoever hears the name read out. */}
+                        {`${label} `}
+                        {/* In the chip's own text colour, on or off: it reads
+                          on both, without a faded shade. */}
+                        <span className="ml-1.5 rounded-full border border-current px-1.5 text-[11px] leading-[14px] font-semibold">
+                          {tag}
+                        </span>
+                      </>
+                    ) : (
+                      label
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

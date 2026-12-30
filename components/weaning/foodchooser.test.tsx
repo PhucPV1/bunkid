@@ -441,3 +441,40 @@ describe("FoodChooser and the foods of the family's own", () => {
       expect(has(cereal?.classes ?? "", name), name).toBe(true);
   });
 });
+
+// Spec 2026-12-30 R39 (T14): the way in to the screen "Món của nhà".
+describe("FoodChooser and Thêm món của nhà", () => {
+  it("B3 G10: without onAddOwn there is no such button", () => {
+    expect(draw()).not.toContain("Thêm món của nhà");
+  });
+
+  it("B3 C26: with onAddOwn, one text button ends the label line of Tinh bột, and a tap calls it", () => {
+    const onAddOwn = vi.fn();
+    const html = draw({ onAddOwn });
+    const found = [
+      ...html.matchAll(/<button([^>]*)>Thêm món của nhà<\/button>/g),
+    ];
+    expect(found).toHaveLength(1);
+    const attrs = found[0][1];
+    expect(attrs).toContain(' type="button"');
+    // Something to do, not something that is on or off.
+    expect(attrs).not.toContain("aria-pressed");
+    for (const name of ["min-h-11", "text-accent-text"])
+      expect(has(classOf(attrs), name), name).toBe(true);
+    // After the name of the first group, before its row of chips.
+    const at = [
+      "></span>Tinh bột<",
+      ">Thêm món của nhà</button>",
+      'aria-label="Tinh bột"',
+      "></span>Đạm<",
+    ].map((text) => html.indexOf(text));
+    expect(at.every((index) => index > -1)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // The rows of chips are what they were.
+    expect(groups(html).map((group) => group.buttons.length)).toEqual([
+      10, 12, 18, 9,
+    ]);
+    press(FoodChooser({ ...base, onAddOwn }), "Thêm món của nhà");
+    expect(onAddOwn).toHaveBeenCalledTimes(1);
+  });
+});
