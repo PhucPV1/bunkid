@@ -31,6 +31,7 @@ import {
   buildLogPatch,
   defaultLogValues,
   hasNoteField,
+  lockedDetails,
   LOG_FIELDS,
   MANUAL_TYPES,
   valuesFromDetails,
@@ -108,6 +109,9 @@ export function LogEditSheet({
   }));
 
   const readOnly = log !== null && !canModify;
+  // Spec 2026-12-30 R46, R58: a meal with foods and a reaction have no field
+  // here; "Lưu" writes their details back as they are.
+  const locked = log ? lockedDetails(type, log.details) : null;
   const timer = isTimerType(type);
   const allowOpenEnd = log !== null && log.ended_at === null;
   const startAt = times.start;
@@ -170,6 +174,7 @@ export function LogEditSheet({
     const built = buildLogPatch({
       type,
       values,
+      keep: locked,
       start: times.start,
       end: times.end,
       note,
@@ -376,7 +381,7 @@ export function LogEditSheet({
               onPick={(day) => edit({ kind: "day", day })}
             />
             <FieldList
-              fields={LOG_FIELDS[type]}
+              fields={locked ? [] : LOG_FIELDS[type]}
               values={values}
               onChange={changeValues}
               ageDays={ageDays}

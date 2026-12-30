@@ -1,4 +1,9 @@
-import { detailsSchemas, isTimerType, type LogType } from "./logDetails";
+import {
+  detailsSchemas,
+  isTimerType,
+  mealDetails,
+  type LogType,
+} from "./logDetails";
 import {
   buildDetails,
   defaultQuickValues,
@@ -60,11 +65,29 @@ export function defaultLogValues(type: LogType): QuickValues {
   return defaultQuickValues(type);
 }
 
+// Spec 2026-12-30 R46, R58: details the "Bản ghi" sheet cannot edit: a meal
+// with foods, and a reaction. The sheet draws no field for them and saves them
+// back as they are. What comes back is the stored object itself, not the
+// schema's reading of it.
+export function lockedDetails(
+  type: LogType,
+  details: unknown,
+): Record<string, unknown> | null {
+  const locked =
+    type === "solids"
+      ? mealDetails(details) !== null
+      : type === "reaction" &&
+        detailsSchemas.reaction.safeParse(details).success;
+  return locked ? (details as Record<string, unknown>) : null;
+}
+
 export function valuesFromDetails(
   type: LogType,
   details: unknown,
 ): QuickValues {
   const values = defaultLogValues(type);
+  // The loop below would turn a list of foods into the text "[object Object]".
+  if (lockedDetails(type, details) !== null) return values;
   const parsed = detailsSchemas[type].safeParse(details);
   if (!parsed.success) return values;
   for (const [key, value] of Object.entries(parsed.data))
@@ -126,6 +149,9 @@ const FUTURE_SLACK_MS = 60_000;
 export function buildLogPatch(input: {
   type: LogType;
   values: QuickValues;
+  // Locked details (lockedDetails): saved as they are, in place of what the
+  // values would build. The rules of the times and of the note still hold.
+  keep?: Record<string, unknown> | null;
   // The exact times to save (editTimes.ts). A field without a valid time is an
   // Invalid Date; an empty end field is null.
   start: Date;
@@ -134,7 +160,9 @@ export function buildLogPatch(input: {
   allowOpenEnd: boolean;
   now: Date;
 }): { ok: true; patch: LogPatch } | { ok: false; message: string } {
-  const details = buildLogDetails(input.type, input.values);
+  const details = input.keep
+    ? { ok: true as const, details: input.keep }
+    : buildLogDetails(input.type, input.values);
   if (!details.ok) return details;
   const latest = input.now.getTime() + FUTURE_SLACK_MS;
   const { start } = input;

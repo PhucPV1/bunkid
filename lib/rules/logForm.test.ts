@@ -4,6 +4,7 @@ import {
   buildLogPatch,
   defaultLogValues,
   hasNoteField,
+  lockedDetails,
   LOG_FIELDS,
   MANUAL_TYPES,
   valuesFromDetails,
@@ -191,6 +192,19 @@ describe("logForm", () => {
     ]);
   });
 
+  // Spec 2026-12-30 R105: a meal typed by hand is still checked field by field.
+  it("A2 G10: a typed meal without a food name is refused as before", () => {
+    expect(
+      buildLogPatch({
+        ...base,
+        type: "solids",
+        values: defaultLogValues("solids"),
+        start: vn("2026-11-14T07:00"),
+        end: null,
+      }),
+    ).toEqual({ ok: false, message: "Nhập tên món" });
+  });
+
   // Spec 2026-12-30 R15, R58: the sheet has no field of its own for a reaction.
   it("A2 C17: a reaction log has no field, no note field, no default and nothing to build", () => {
     expect(hasNoteField("reaction")).toBe(false);
@@ -199,6 +213,93 @@ describe("logForm", () => {
     expect(buildLogDetails("reaction", {})).toEqual({
       ok: false,
       message: "Bản ghi không hợp lệ",
+    });
+  });
+
+  // Spec 2026-12-30 R46, R58: details the sheet cannot edit are kept as they are.
+  describe("details the sheet keeps as they are (spec 2026-12-30 R46, R58)", () => {
+    const OLD = { food: "Cháo bí đỏ", amount: "some", isNew: false };
+    const NEW = {
+      items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+      amount: "some",
+    };
+    const P = {
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+      note: "Sau 20 phút",
+    };
+    const kept = {
+      type: "solids" as const,
+      values: {},
+      keep: NEW,
+      start: new Date("2026-12-30T02:00:00.000Z"),
+      end: null,
+      note: "  bé ăn ngoan  ",
+      allowOpenEnd: false,
+      now: new Date("2026-12-30T03:00:00.000Z"),
+    };
+
+    it("A2 C18: a meal with foods and a reaction are locked, and come back as they were stored", () => {
+      expect(lockedDetails("solids", NEW)).toBe(NEW);
+      expect(lockedDetails("solids", NEW)).toStrictEqual({
+        items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+        amount: "some",
+      });
+      expect(lockedDetails("reaction", P)).toBe(P);
+      expect(lockedDetails("reaction", P)).toStrictEqual({
+        foods: [{ id: "trung" }],
+        signs: ["rash"],
+        note: "Sau 20 phút",
+      });
+    });
+
+    it("A2 C19: a typed meal, unreadable details and every other type are not locked", () => {
+      expect(lockedDetails("solids", OLD)).toBeNull();
+      expect(lockedDetails("solids", { foo: 1 })).toBeNull();
+      expect(lockedDetails("diaper", { wet: true, dirty: false })).toBeNull();
+      expect(lockedDetails("reaction", { foods: [] })).toBeNull();
+    });
+
+    it("A2 C20: the form of a locked meal starts from the defaults, without its foods", () => {
+      const values = valuesFromDetails("solids", NEW);
+      expect(values).toEqual(defaultLogValues("solids"));
+      expect(values).not.toHaveProperty("items");
+    });
+
+    it("A2 C21: a patch built with keep saves those details untouched, with the time and the note", () => {
+      const built = buildLogPatch(kept);
+      expect(built).toEqual({
+        ok: true,
+        patch: {
+          started_at: "2026-12-30T02:00:00.000Z",
+          ended_at: "2026-12-30T02:00:00.000Z",
+          details: {
+            items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+            amount: "some",
+          },
+          note: "bé ăn ngoan",
+        },
+      });
+    });
+
+    it("A2 C22: a kept reaction is saved untouched, and never with a note of the log", () => {
+      const built = buildLogPatch({
+        ...kept,
+        type: "reaction",
+        keep: P,
+        note: "abc",
+      });
+      expect(built.ok && built.patch.details).toEqual(P);
+      expect(built.ok && built.patch.note).toBeNull();
+    });
+
+    it("A2 C23: keep does not excuse a start in the future", () => {
+      expect(
+        buildLogPatch({
+          ...kept,
+          start: new Date("2026-12-30T03:02:00.000Z"),
+        }),
+      ).toEqual({ ok: false, message: "Giờ bắt đầu không được ở tương lai" });
     });
   });
 

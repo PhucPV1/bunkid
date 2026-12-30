@@ -1,0 +1,190 @@
+import type { ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FieldList } from "@/components/quick/FieldList";
+import type { Sheet } from "@/components/ui/Sheet";
+import { keptState } from "@/components/ui/testState";
+import { hostElements } from "@/components/ui/testTree";
+import type { LogRow } from "@/lib/supabase/rows";
+import { LogEditSheet } from "./LogEditSheet";
+
+// The writes of the sheet, in place of the outbox: what "Lưu" would queue.
+const writes = vi.hoisted(() => ({
+  save: vi.fn(),
+  remove: vi.fn(),
+  hold: vi.fn(),
+}));
+// What the sheet hands its Sheet and its fields; both are still drawn.
+const seen = vi.hoisted(() => ({
+  sheet: null as ComponentProps<typeof Sheet> | null,
+  fields: null as ComponentProps<typeof FieldList> | null,
+}));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/lib/data/logs", () => ({
+  useSaveLog: () => ({ mutate: writes.save, isPending: false }),
+  useDeleteLog: () => ({ mutate: writes.remove, isPending: false }),
+  useHoldDelete: () => ({ mutate: writes.hold, isPending: false }),
+}));
+vi.mock("@/components/ui/Sheet", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
+  return {
+    ...actual,
+    Sheet: (props: ComponentProps<typeof Sheet>) => {
+      seen.sheet = props;
+      return actual.Sheet(props);
+    },
+  };
+});
+vi.mock("@/components/quick/FieldList", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/quick/FieldList")>();
+  return {
+    FieldList: (props: ComponentProps<typeof FieldList>) => {
+      seen.fields = props;
+      return actual.FieldList(props);
+    },
+  };
+});
+
+// 10:00 in Vietnam, an hour after every log below.
+const NOW = new Date("2026-12-30T03:00:00.000Z");
+const AT = "2026-12-30T02:00:00.000Z";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  keptState.reset();
+  seen.sheet = null;
+  seen.fields = null;
+  writes.save.mockReset();
+  writes.remove.mockReset();
+  writes.hold.mockReset();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const row = (type: string, details: unknown, note: string | null = null) =>
+  ({
+    id: `${type}-1`,
+    baby_id: "b1",
+    type,
+    started_at: AT,
+    ended_at: AT,
+    details,
+    note,
+    created_by: "u1",
+    created_at: AT,
+    updated_at: AT,
+  }) as LogRow;
+
+// A meal typed by hand, a meal with foods, a reaction.
+const OLD = { food: "Cháo bí đỏ", amount: "some", isNew: false };
+const NEW = {
+  items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+  amount: "some",
+};
+const P = { foods: [{ id: "trung" }], signs: ["rash"], note: "Sau 20 phút" };
+
+const render = (log: LogRow, canModify = true) => {
+  keptState.rewind();
+  return renderToStaticMarkup(
+    <LogEditSheet
+      babyId="b1"
+      userId="u1"
+      log={log}
+      canModify={canModify}
+      who="Mẹ"
+      recentLogs={[]}
+      onClose={() => {}}
+    />,
+  );
+};
+
+const fieldKeys = () => seen.fields?.fields.map((field) => field.key);
+
+// "Lưu" submits the form.
+function pressSave() {
+  const [form] = hostElements(seen.sheet?.children, "form");
+  (form.props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+}
+
+// Spec 2026-12-30 R46, R58, R105 (T15): "Bản ghi" of the logs of Ăn dặm.
+describe("LogEditSheet and the logs of Ăn dặm", () => {
+  it("A2 G9: a meal typed by hand keeps its four fields", () => {
+    render(row("solids", OLD));
+    expect(fieldKeys()).toEqual(["food", "amount", "isNew", "reaction"]);
+  });
+
+  it("A2 G11: a reaction log has its line, the time, Lưu and Xóa, and no field", () => {
+    const html = render(row("reaction", P));
+    expect(seen.sheet).toMatchObject({
+      title: "Bản ghi",
+      art: "symptom",
+      iconColor: "cat-solids",
+    });
+    expect(seen.fields?.fields).toEqual([]);
+    expect(html).toContain("Phản ứng sau ăn · trứng · mẩn đỏ · Sau 20 phút");
+    expect(html).toContain(">Lưu</button>");
+    expect(html).toContain("Xóa bản ghi");
+    expect(html).not.toContain("<textarea");
+  });
+
+  it("A2 G12: someone who may not change a reaction log only reads it", () => {
+    const html = render(row("reaction", P), false);
+    expect(html).toContain(
+      "Chỉ người ghi bản ghi này hoặc chủ gia đình mới sửa hoặc xóa được.",
+    );
+    expect(html).not.toContain(">Lưu</button>");
+  });
+
+  it("A2 C24: a meal with foods has its line, the time, the note, Lưu and Xóa, and no field of the old sheet", () => {
+    const html = render(row("solids", NEW, "bé ăn ngoan"));
+    expect(seen.fields?.fields).toEqual([]);
+    expect(html).toContain("Ăn dặm · cháo, thịt lợn · vừa");
+    expect(html).toContain(">Lúc</span>");
+    expect(html).toMatch(
+      />Ghi chú<\/span><textarea[^>]*>bé ăn ngoan<\/textarea>/,
+    );
+    expect(html).toContain(">Lưu</button>");
+    expect(html).toContain("Xóa bản ghi");
+    expect(html).not.toContain("Món mới");
+    expect(html).not.toContain("Phản ứng (nếu có)");
+  });
+
+  it("A2 C25: Lưu on a meal with foods, with nothing changed, writes its details back as they were", () => {
+    const log = row("solids", NEW, "bé ăn ngoan");
+    render(log);
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    const [input] = writes.save.mock.calls[0] as [
+      { id: string; type: string; patch: Record<string, unknown> },
+    ];
+    expect(input.id).toBe(log.id);
+    expect(input.type).toBe("solids");
+    expect(input.patch.details).toStrictEqual({
+      items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+      amount: "some",
+    });
+    expect(input.patch.started_at).toBe(log.started_at);
+    expect(input.patch.note).toBe("bé ăn ngoan");
+  });
+
+  it("A2 C26: Lưu on a reaction log writes its details back as they were, and no note of the log", () => {
+    render(row("reaction", P));
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    const [input] = writes.save.mock.calls[0] as [
+      { patch: Record<string, unknown> },
+    ];
+    expect(input.patch.details).toStrictEqual({
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+      note: "Sau 20 phút",
+    });
+    expect(input.patch.note).toBeNull();
+  });
+});
