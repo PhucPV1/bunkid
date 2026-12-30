@@ -273,14 +273,15 @@ export function recentMedicineNames(
 }
 
 // Spec 2026-11-17 §3.3: up to 4 different food names from solids logs, same rule as
-// recentMedicineNames: case-insensitive, latest spelling kept.
+// recentMedicineNames: case-insensitive, latest spelling kept. Spec 2026-12-30
+// R105: only the meals typed by hand; a meal with foods has no name to offer.
 export function recentFoodNames(logs: LogLike[]): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
   for (const log of byNewest(logs)) {
     if (log.type !== "solids") continue;
     const parsed = detailsSchemas.solids.safeParse(log.details);
-    if (!parsed.success) continue;
+    if (!parsed.success || "items" in parsed.data) continue;
     const name = parsed.data.food.trim();
     const key = medicineKey(name);
     if (seen.has(key)) continue;

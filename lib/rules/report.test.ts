@@ -4,6 +4,7 @@ import type { VaccineDose } from "@/lib/content/vaccineSchema";
 import {
   growthSummary,
   medicineRows,
+  symptomRows,
   temperatureRows,
   vaccineSummary,
 } from "./report";
@@ -54,6 +55,45 @@ describe("temperatureRows and medicineRows (spec §6.15)", () => {
       { at: "12/11 07:00", name: "Vitamin D", amount: "1 giọt" },
       { at: "14/11 08:10", name: "Paracetamol (hạ sốt)", amount: "2,5 ml" },
     ]);
+  });
+});
+
+// Spec 2026-12-30 R108: the report has no part for Ăn dặm.
+describe("the report and the logs of Ăn dặm (spec 2026-12-30 R108)", () => {
+  it("A2 G4: a meal with foods and a reaction log change no row of the report", () => {
+    const at = "2026-12-30T02:00:00.000Z";
+    const logs = [
+      log("temperature", at, { celsius: 38.4, method: "nach" }),
+      log("medicine", at, {
+        name: "Paracetamol",
+        amount: 2.5,
+        unit: "ml",
+        antipyretic: true,
+      }),
+      log("symptom", at, { codes: ["cough"] }),
+    ];
+    const withWeaning = [
+      ...logs,
+      log("solids", at, {
+        items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+        amount: "some",
+      }),
+      log("reaction", at, {
+        foods: [{ id: "trung" }],
+        signs: ["rash"],
+        note: "Sau 20 phút",
+      }),
+    ];
+    const rows = (list: typeof logs) => ({
+      temperature: temperatureRows(list, 0),
+      medicine: medicineRows(list, 0),
+      symptom: symptomRows(list, 0),
+    });
+    const before = rows(logs);
+    expect(before.temperature).toHaveLength(1);
+    expect(before.medicine).toHaveLength(1);
+    expect(before.symptom).toHaveLength(1);
+    expect(rows(withWeaning)).toEqual(before);
   });
 });
 

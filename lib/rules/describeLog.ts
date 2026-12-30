@@ -1,3 +1,4 @@
+import { foodById } from "@/lib/content/foods";
 import { TRIAGE } from "@/lib/content/triage";
 import {
   detailsSchemas,
@@ -43,6 +44,14 @@ function duration(log: LogLike, now: Date): string {
   return log.ended_at ? text : `${text} (đang chạy)`;
 }
 
+// The names that can still be read, in lower case, joined by ", ".
+function lowerNames(names: (string | undefined)[]): string {
+  return names
+    .filter((name) => name !== undefined)
+    .map((name) => name.toLocaleLowerCase("vi"))
+    .join(", ");
+}
+
 function isLogType(type: string): type is LogType {
   return (LOG_TYPES as readonly string[]).includes(type);
 }
@@ -86,6 +95,17 @@ export function describeLog(log: LogLike, now: Date): string {
     }
     case "solids": {
       const d = parsed.data as LogDetails["solids"];
+      // Spec 2026-12-30 R14: a meal with foods reads their names in lower
+      // case, in the meal's order. A food the catalogue no longer has is
+      // left out, and with it the whole part when no name is left.
+      if ("items" in d) {
+        const names = lowerNames(
+          d.items.map((item) =>
+            "id" in item ? foodById(item.id)?.name : item.name,
+          ),
+        );
+        return `Ăn dặm${names ? ` · ${names}` : ""} · ${AMOUNT[d.amount]}`;
+      }
       return `Ăn dặm · ${d.food} · ${AMOUNT[d.amount]}${d.isNew ? " · món mới" : ""}${d.reaction ? ` · ${d.reaction}` : ""}`;
     }
     case "water": {

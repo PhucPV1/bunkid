@@ -169,6 +169,32 @@ describe("dailyStats", () => {
     expect(stats.map((s) => s.bottleMl)).toEqual([0, 0]);
   });
 
+  // Spec 2026-12-30 R106.
+  it("A2 G2: a meal of either shape is one meal, and a reaction log counts nowhere", () => {
+    const at = "2026-12-30T02:00:00.000Z";
+    const meals = [
+      log("solids", at, at, {
+        food: "Cháo bí đỏ",
+        amount: "some",
+        isNew: false,
+      }),
+      log("solids", at, at, {
+        items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+        amount: "some",
+      }),
+    ];
+    const reaction = log("reaction", at, at, {
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+      note: "Sau 20 phút",
+    });
+    const moment = new Date("2026-12-30T03:00:00.000Z");
+    const stats = dailyStats([...meals, reaction], ["2026-12-30"], moment);
+    expect(stats).toHaveLength(1);
+    expect(stats[0].solidsMeals).toBe(2);
+    expect(stats).toEqual(dailyStats(meals, ["2026-12-30"], moment));
+  });
+
   it("STATS_TABS ends with Ăn dặm", () => {
     expect(STATS_TABS).toHaveLength(6);
     expect(STATS_TABS.find((tab) => tab.value === "tummy")?.label).toBe(

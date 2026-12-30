@@ -299,6 +299,29 @@ describe("recent suggestions", () => {
     expect(recentFoodNames([])).toEqual([]);
   });
 
+  // Spec 2026-12-30 R105: the chips of the old sheet come from old-style meals.
+  it("A2 G3: recentFoodNames reads only the meals typed by hand", () => {
+    const meal = (started_at: string, details: unknown): LogLike => ({
+      type: "solids",
+      started_at,
+      ended_at: started_at,
+      details,
+    });
+    expect(
+      recentFoodNames([
+        meal("2026-12-30T02:00:00.000Z", {
+          items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+          amount: "some",
+        }),
+        meal("2026-12-30T01:00:00.000Z", {
+          food: "Cháo bí đỏ",
+          amount: "some",
+          isNew: false,
+        }),
+      ]),
+    ).toEqual(["Cháo bí đỏ"]);
+  });
+
   it("MEDICINE_PRESETS: Vitamin D, DHA, Men tiêu hoá in that order", () => {
     expect(MEDICINE_PRESETS).toEqual(["Vitamin D", "DHA", "Men tiêu hoá"]);
   });

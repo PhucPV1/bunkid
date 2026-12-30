@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  ALLERGENS,
+  FOOD_GROUPS,
+  type Allergen,
+  type FoodGroup,
+} from "./weaning";
 
 export const LOG_TYPES = [
   "breast",
@@ -82,7 +88,7 @@ const pump = z
   })
   .strict();
 // Spec 2026-11-17 §3.1: four instant types. An empty reaction is left out, not stored as "".
-const solids = z
+const typedMeal = z
   .object({
     food: z.string().trim().min(1).max(80),
     amount: z.enum(["little", "some", "lots"]),
@@ -90,6 +96,69 @@ const solids = z
     reaction: z.string().trim().min(1).max(200).optional(),
   })
   .strict();
+
+// A food of the family's own carries a copy of its name, food groups and
+// allergens, so a later change to the food leaves the meal as it was eaten.
+export type MealItem =
+  | { id: string; fresh?: true }
+  | {
+      own: string;
+      name: string;
+      groups: FoodGroup[];
+      allergens: Allergen[];
+      fresh?: true;
+    };
+export type MealDetails = {
+  items: MealItem[];
+  amount: "little" | "some" | "lots";
+};
+
+const noRepeat = (codes: string[]) => new Set(codes).size === codes.length;
+// A food the baby had not eaten before this meal; no other value is stored.
+const fresh = z.literal(true).optional();
+const mealItem = z.union([
+  // An id the catalogue no longer has is still valid here (spec 2026-12-30
+  // R13); it is only skipped when the meal is shown or counted.
+  z.object({ id: z.string().regex(/^[a-z0-9_]{1,40}$/), fresh }).strict(),
+  z
+    .object({
+      own: z.uuid(),
+      name: z.string().trim().min(1).max(40),
+      groups: z.array(z.enum(FOOD_GROUPS)).min(1).max(4).refine(noRepeat, {
+        message: "Nhóm chất bị lặp",
+      }),
+      allergens: z.array(z.enum(ALLERGENS)).max(9).refine(noRepeat, {
+        message: "Chất dễ dị ứng bị lặp",
+      }),
+      fresh,
+    })
+    .strict(),
+]);
+// Spec 2026-12-30 R11: a meal as the list of its foods.
+const meal: z.ZodType<MealDetails> = z
+  .object({
+    items: z.array(mealItem).min(1).max(20),
+    amount: z.enum(["little", "some", "lots"]),
+  })
+  .strict()
+  .refine(
+    (d) =>
+      noRepeat(
+        d.items.map((item) =>
+          "id" in item ? `id ${item.id}` : `own ${item.own}`,
+        ),
+      ),
+    { message: "Món bị lặp" },
+  );
+// A meal typed by hand, as before, or a meal with foods.
+const solids = z.union([typedMeal, meal]);
+
+// The meal with foods of a solids log; null for a meal typed by hand and for
+// anything that cannot be read.
+export function mealDetails(details: unknown): MealDetails | null {
+  const parsed = meal.safeParse(details);
+  return parsed.success ? parsed.data : null;
+}
 const water = z.object({ ml: z.number().int().min(1).max(500) }).strict();
 const note = z.object({ text: z.string().trim().min(1).max(500) }).strict();
 // Spec 2026-11-26 §3.1: codes of content/triage.vi.json. A code the content no

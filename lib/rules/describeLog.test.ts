@@ -144,6 +144,45 @@ describe("describeLog", () => {
     );
     expect(instant("symptom", { codes: [] })).toBe("Bản ghi không hợp lệ");
   });
+  // Spec 2026-12-30 R112.
+  it("A2 G5: a type it does not know, and details it cannot read, stay Bản ghi không hợp lệ", () => {
+    expect(instant("vaccine", {})).toBe("Bản ghi không hợp lệ");
+    expect(instant("solids", { foo: 1 })).toBe("Bản ghi không hợp lệ");
+  });
+  // Spec 2026-12-30 R13, R14: a meal as a list of foods.
+  const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+  const meal = (items: unknown[], amount = "some") =>
+    describeLog(
+      {
+        type: "solids",
+        started_at: "2026-12-30T02:00:00.000Z",
+        ended_at: "2026-12-30T02:00:00.000Z",
+        details: { items, amount },
+      },
+      new Date("2026-12-30T03:00:00.000Z"),
+    );
+  it("A2 C5: a meal reads its foods in lower case, in their order, then its amount", () => {
+    expect(
+      meal([
+        { id: "chao" },
+        { id: "thit_lon", fresh: true },
+        { own: U, name: "Bột Gói Gạo Sữa", groups: ["starch"], allergens: [] },
+      ]),
+    ).toBe("Ăn dặm · cháo, thịt lợn, bột gói gạo sữa · vừa");
+  });
+  it("A2 C6: a meal reads ít and nhiều like an old-style one", () => {
+    const items = [{ id: "chao" }, { id: "thit_lon", fresh: true }];
+    expect(meal(items, "little")).toBe("Ăn dặm · cháo, thịt lợn · ít");
+    expect(meal(items, "lots")).toBe("Ăn dặm · cháo, thịt lợn · nhiều");
+  });
+  it("A2 C7: a food the catalogue no longer has is left out", () => {
+    expect(meal([{ id: "mon_da_bo" }, { id: "chao" }])).toBe(
+      "Ăn dặm · cháo · vừa",
+    );
+  });
+  it("A2 C8: a meal with no food left to read keeps its amount alone", () => {
+    expect(meal([{ id: "mon_da_bo" }], "lots")).toBe("Ăn dặm · nhiều");
+  });
   it("falls back for invalid details", () => {
     expect(
       describeLog(

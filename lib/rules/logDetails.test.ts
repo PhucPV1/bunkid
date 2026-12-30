@@ -3,8 +3,10 @@ import {
   detailsSchemas,
   isTimerType,
   LOG_TYPES,
+  mealDetails,
   MEDICINE_UNITS,
 } from "@/lib/rules/logDetails";
+import { ALLERGENS, FOOD_GROUPS } from "@/lib/rules/weaning";
 
 describe("detailsSchemas", () => {
   it("accepts valid details for every type", () => {
@@ -103,9 +105,11 @@ describe("solids, water, bath and note (spec 2026-11-17 §3.1)", () => {
     expect(ok("solids", { ...solids, reaction: "r".repeat(201) })).toBe(false);
     expect(ok("solids", { ...solids, reaction: "" })).toBe(false);
     expect(ok("solids", { ...solids, extra: 1 })).toBe(false);
-    expect(
-      detailsSchemas.solids.parse({ ...solids, food: "  Cháo  " }).food,
-    ).toBe("Cháo");
+    const trimmed = detailsSchemas.solids.parse({
+      ...solids,
+      food: "  Cháo  ",
+    });
+    expect("food" in trimmed && trimmed.food).toBe("Cháo");
   });
 
   it("water: a whole number of ml from 1 to 500", () => {
@@ -170,6 +174,96 @@ describe("symptom (spec 2026-11-26 §3.1)", () => {
       detailsSchemas.symptom.parse({ codes: ["cough"], note: "  về đêm " })
         .note,
     ).toBe("về đêm");
+  });
+});
+
+// Spec 2026-12-30 R11: a meal as a list of foods. The shape above stays valid.
+describe("solids with foods (spec 2026-12-30 R11)", () => {
+  const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+  const NEW = {
+    items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+    amount: "some",
+  };
+  const own = (over: Record<string, unknown> = {}) => ({
+    own: U,
+    name: "Bột gói gạo sữa",
+    groups: ["starch", "protein"],
+    allergens: ["milk"],
+    ...over,
+  });
+  const meal = (items: unknown[]) => ({ items, amount: "some" });
+  const ids = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `mon_${i}` }));
+  const ok = (details: unknown) =>
+    detailsSchemas.solids.safeParse(details).success;
+
+  // Green before the new shape exists too: it is here to catch a schema that
+  // forgets .strict(), the 1–20 limit or the no-repeat rule.
+  it("A2 G6: refuses what is not a meal: no food, too many, a repeat, a stray key or code", () => {
+    const refused: [string, unknown][] = [
+      ["no item", meal([])],
+      ["21 items", meal(ids(21))],
+      ["the same id twice", meal([{ id: "chao" }, { id: "chao" }])],
+      ["the same own twice", meal([own(), own({ name: "Bột khác" })])],
+      ["a stray key in an item", meal([{ id: "chao", extra: 1 }])],
+      ["fresh: false", meal([{ id: "chao", fresh: false }])],
+      ["an id that is a name", meal([{ id: "Cháo" }])],
+      ["an own food of no group", meal([own({ groups: [] })])],
+      ["a group twice", meal([own({ groups: ["starch", "starch"] })])],
+      ["an unknown group", meal([own({ groups: ["sweet"] })])],
+      ["an allergen twice", meal([own({ allergens: ["milk", "milk"] })])],
+      ["an unknown allergen", meal([own({ allergens: ["gluten"] })])],
+      ["a blank name", meal([own({ name: "   " })])],
+      ["a name of 41 characters", meal([own({ name: "a".repeat(41) })])],
+      ["an own that is no uuid", meal([own({ own: "abc" })])],
+      ["a key of the old shape", { ...NEW, isNew: false }],
+      ["an unknown amount", { ...NEW, amount: "half" }],
+      ["an item that is both kinds", meal([{ id: "chao", ...own() }])],
+    ];
+    for (const [what, details] of refused)
+      expect(ok(details), what).toBe(false);
+  });
+
+  it("A2 C1: takes a meal of catalogue foods, and mealDetails reads it back as it was", () => {
+    expect(ok(NEW)).toBe(true);
+    expect(mealDetails(NEW)).toStrictEqual({
+      items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+      amount: "some",
+    });
+  });
+
+  it("A2 C2: takes a food of the family's own and trims its name", () => {
+    const parsed = detailsSchemas.solids.safeParse(
+      meal([own({ name: "  Bột gói gạo sữa  " })]),
+    );
+    expect(parsed.success).toBe(true);
+    const data = parsed.success ? parsed.data : null;
+    expect(data && "items" in data ? data.items : null).toStrictEqual([
+      {
+        own: U,
+        name: "Bột gói gạo sữa",
+        groups: ["starch", "protein"],
+        allergens: ["milk"],
+      },
+    ]);
+  });
+
+  it("A2 C3: takes 20 foods, an id the catalogue lacks, and an own food with no allergen, with every code, or new to the baby", () => {
+    expect(ok(meal(ids(20)))).toBe(true);
+    expect(ok({ items: [{ id: "mon_da_bo" }], amount: "little" })).toBe(true);
+    expect(ok(meal([own({ allergens: [] })]))).toBe(true);
+    expect(
+      ok(meal([own({ groups: [...FOOD_GROUPS], allergens: [...ALLERGENS] })])),
+    ).toBe(true);
+    expect(ok(meal([own({ fresh: true })]))).toBe(true);
+  });
+
+  it("A2 C4: mealDetails is null for the old shape and for what cannot be read", () => {
+    expect(
+      mealDetails({ food: "Cháo bí đỏ", amount: "some", isNew: false }),
+    ).toBeNull();
+    expect(mealDetails(null)).toBeNull();
+    expect(mealDetails({ items: [], amount: "some" })).toBeNull();
   });
 });
 
