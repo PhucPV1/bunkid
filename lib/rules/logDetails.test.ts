@@ -141,8 +141,8 @@ describe("symptom (spec 2026-11-26 §3.1)", () => {
     detailsSchemas.symptom.safeParse(details).success;
   const many = (n: number) => Array.from({ length: n }, (_, i) => `code_${i}`);
 
-  it("LOG_TYPES ends with symptom, which is not a timer", () => {
-    expect(LOG_TYPES).toHaveLength(13);
+  it("symptom is the thirteenth log type, and not a timer", () => {
+    expect(LOG_TYPES).toHaveLength(14);
     expect(LOG_TYPES[12]).toBe("symptom");
     expect(isTimerType("symptom")).toBe(false);
   });
@@ -264,6 +264,91 @@ describe("solids with foods (spec 2026-12-30 R11)", () => {
     ).toBeNull();
     expect(mealDetails(null)).toBeNull();
     expect(mealDetails({ items: [], amount: "some" })).toBeNull();
+  });
+});
+
+// Spec 2026-12-30 R10, R12, R13: what a baby showed after eating.
+describe("reaction (spec 2026-12-30 R10, R12)", () => {
+  const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+  const P = {
+    foods: [{ id: "trung" }],
+    signs: ["rash"],
+    note: "Sau 20 phút",
+  };
+  const many = (n: number) => Array.from({ length: n }, (_, i) => `ma_${i}`);
+  const ok = (details: unknown) =>
+    detailsSchemas.reaction.safeParse(details).success;
+
+  it("A2 C9: LOG_TYPES is the thirteen types in their old order, then reaction", () => {
+    expect(LOG_TYPES).toEqual([
+      "breast",
+      "bottle",
+      "sleep",
+      "diaper",
+      "medicine",
+      "temperature",
+      "pump",
+      "tummy",
+      "solids",
+      "water",
+      "bath",
+      "note",
+      "symptom",
+      "reaction",
+    ]);
+    expect(isTimerType("reaction")).toBe(false);
+  });
+
+  it("A2 C10: takes catalogue and own foods, up to ten of each list, and a sign the content lacks", () => {
+    const padded = detailsSchemas.reaction.safeParse({
+      ...P,
+      note: "  Sau 20 phút  ",
+    });
+    expect(padded.success).toBe(true);
+    expect(padded.success && padded.data.note).toBe("Sau 20 phút");
+    expect(
+      ok({ foods: [{ own: U, name: "Bột gói gạo sữa" }], signs: ["vomit"] }),
+    ).toBe(true);
+    expect(ok({ foods: many(10).map((id) => ({ id })), signs: many(10) })).toBe(
+      true,
+    );
+    expect(ok({ ...P, signs: ["dau_hieu_da_bo"] })).toBe(true);
+  });
+
+  it("A2 C11: refuses an empty or too long list, a repeat, a stray key and a note out of range", () => {
+    const refused: [string, unknown][] = [
+      ["no food", { ...P, foods: [] }],
+      ["11 foods", { ...P, foods: many(11).map((id) => ({ id })) }],
+      [
+        "the same id twice",
+        { ...P, foods: [{ id: "trung" }, { id: "trung" }] },
+      ],
+      [
+        "the same own twice",
+        {
+          ...P,
+          foods: [
+            { own: U, name: "Bột gói" },
+            { own: U, name: "Bột khác" },
+          ],
+        },
+      ],
+      [
+        "a name on a catalogue food",
+        { ...P, foods: [{ id: "trung", name: "x" }] },
+      ],
+      ["an own food without a name", { ...P, foods: [{ own: U }] }],
+      ["a blank name", { ...P, foods: [{ own: U, name: "   " }] }],
+      ["no sign", { ...P, signs: [] }],
+      ["11 signs", { ...P, signs: many(11) }],
+      ["the same sign twice", { ...P, signs: ["rash", "rash"] }],
+      ["a sign that is a name", { ...P, signs: ["Mẩn đỏ"] }],
+      ["an empty note", { ...P, note: "" }],
+      ["a note of 201 characters", { ...P, note: "a".repeat(201) }],
+      ["a stray key", { ...P, amount: "some" }],
+    ];
+    for (const [what, details] of refused)
+      expect(ok(details), what).toBe(false);
   });
 });
 

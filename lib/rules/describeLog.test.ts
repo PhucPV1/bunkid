@@ -183,6 +183,45 @@ describe("describeLog", () => {
   it("A2 C8: a meal with no food left to read keeps its amount alone", () => {
     expect(meal([{ id: "mon_da_bo" }], "lots")).toBe("Ăn dặm · nhiều");
   });
+  // Spec 2026-12-30 R13, R14: a reaction after eating.
+  const reaction = (details: unknown) =>
+    describeLog(
+      {
+        type: "reaction",
+        started_at: "2026-12-30T02:00:00.000Z",
+        ended_at: "2026-12-30T02:00:00.000Z",
+        details,
+      },
+      new Date("2026-12-30T03:00:00.000Z"),
+    );
+  const foods = [{ id: "trung" }, { own: U, name: "Bột Gói Gạo Sữa" }];
+  it("A2 C13: a reaction reads its foods, its signs, then its note as written", () => {
+    expect(
+      reaction({ foods, signs: ["rash", "vomit"], note: "Sau 20 phút" }),
+    ).toBe(
+      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ, nôn · Sau 20 phút",
+    );
+  });
+  it("A2 C14: a reaction without a note ends with its signs", () => {
+    expect(reaction({ foods, signs: ["rash", "vomit"] })).toBe(
+      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ, nôn",
+    );
+  });
+  it("A2 C15: a part with nothing left to read goes, and its dot with it", () => {
+    expect(reaction({ foods: [{ id: "mon_da_bo" }], signs: ["rash"] })).toBe(
+      "Phản ứng sau ăn · mẩn đỏ",
+    );
+    expect(
+      reaction({
+        foods: [{ id: "trung" }],
+        signs: ["dau_hieu_da_bo"],
+        note: "x",
+      }),
+    ).toBe("Phản ứng sau ăn · trứng · x");
+    expect(
+      reaction({ foods: [{ id: "mon_da_bo" }], signs: ["dau_hieu_da_bo"] }),
+    ).toBe("Phản ứng sau ăn");
+  });
   it("falls back for invalid details", () => {
     expect(
       describeLog(

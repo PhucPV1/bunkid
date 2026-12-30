@@ -25,8 +25,9 @@ export const MANUAL_TYPES: { value: LogType; label: string }[] = [
 // Spec 2026-11-17 §3.3: a note log's text is its "Nội dung" (details.text), so the
 // sheet's own "Ghi chú" field (the logs.note column) is not offered for it.
 // Spec 2026-11-26 §3.4: the same holds for a symptom log, whose note is details.note.
+// Spec 2026-12-30 R15: and for a reaction log.
 export function hasNoteField(type: LogType): boolean {
-  return type !== "note" && type !== "symptom";
+  return type !== "note" && type !== "symptom" && type !== "reaction";
 }
 
 export const LOG_FIELDS: Record<LogType, QuickField[]> = {
@@ -48,12 +49,14 @@ export const LOG_FIELDS: Record<LogType, QuickField[]> = {
     { key: "mlRight", label: "Số ml bên phải", kind: "number" },
   ],
   tummy: [],
+  // Spec 2026-12-30 R58: the foods and signs of a reaction are not edited here.
+  reaction: [],
 };
 
 export function defaultLogValues(type: LogType): QuickValues {
   if (type === "breast") return { side: "left" };
   if (type === "pump") return { mlLeft: "", mlRight: "" };
-  if (type === "sleep" || type === "tummy") return {};
+  if (type === "sleep" || type === "tummy" || type === "reaction") return {};
   return defaultQuickValues(type);
 }
 
@@ -102,6 +105,10 @@ export function buildLogDetails(
         ? { ok: true, details: p.data }
         : { ok: false, message: "Nhập số ml từ 0 đến 500" };
     }
+    // No sheet writes a reaction from fields. Only a reaction log whose
+    // details cannot be read gets here: it can be deleted, not saved.
+    case "reaction":
+      return { ok: false, message: "Bản ghi không hợp lệ" };
     default:
       return buildDetails(type, values);
   }

@@ -1,5 +1,6 @@
 import { foodById } from "@/lib/content/foods";
 import { TRIAGE } from "@/lib/content/triage";
+import { WEANING } from "@/lib/content/weaning";
 import {
   detailsSchemas,
   LOG_TYPES,
@@ -37,6 +38,8 @@ const TIMER_LABEL = {
   pump: "Hút sữa",
   tummy: "Nằm sấp",
 } as const;
+// The name of each sign of a reaction, by its code.
+const SIGN_NAME = new Map(WEANING.signs.map((sign) => [sign.code, sign.name]));
 
 function duration(log: LogLike, now: Date): string {
   const end = log.ended_at ? Date.parse(log.ended_at) : now.getTime();
@@ -123,6 +126,21 @@ export function describeLog(log: LogLike, now: Date): string {
       const d = parsed.data as LogDetails["symptom"];
       const names = symptomShorts(d.codes, TRIAGE.symptoms).join(", ");
       return `Triệu chứng${names ? `: ${names}` : ""}${d.note ? ` · ${d.note}` : ""}`;
+    }
+    // Spec 2026-12-30 R14: the foods, then the signs, both in the order they
+    // were saved, then the note as written. A part with nothing left to read
+    // goes, and its dot with it.
+    case "reaction": {
+      const d = parsed.data as LogDetails["reaction"];
+      const foods = lowerNames(
+        d.foods.map((food) =>
+          "id" in food ? foodById(food.id)?.name : food.name,
+        ),
+      );
+      const signs = lowerNames(d.signs.map((code) => SIGN_NAME.get(code)));
+      return ["Phản ứng sau ăn", foods, signs, d.note]
+        .filter(Boolean)
+        .join(" · ");
     }
   }
 }

@@ -31,13 +31,23 @@ describe("history", () => {
     ]);
   });
 
-  it("matchesFilter: Ăn dặm is solids and water; Khác is bath, note, pump and tummy", () => {
+  it("matchesFilter: Ăn dặm is solids, water and reaction; Khác is bath, note, pump and tummy", () => {
     const shown = (filter: "solids" | "other") =>
       LOG_TYPES.filter((type) => matchesFilter({ type }, filter));
-    expect(shown("solids")).toEqual(["solids", "water"]);
+    expect(shown("solids")).toEqual(["solids", "water", "reaction"]);
     expect(shown("other")).toEqual(["pump", "tummy", "bath", "note"]);
     expect(matchesFilter({ type: "water" }, "feed")).toBe(false);
     expect(matchesFilter({ type: "note" }, "all")).toBe(true);
+  });
+
+  // Spec 2026-12-30 R15.
+  it("A2 C16: a reaction log shows under Ăn dặm and Tất cả, and nowhere else", () => {
+    const shown = (filter: "solids" | "temperature" | "other" | "all") =>
+      matchesFilter({ type: "reaction" }, filter);
+    expect(shown("solids")).toBe(true);
+    expect(shown("temperature")).toBe(false);
+    expect(shown("other")).toBe(false);
+    expect(shown("all")).toBe(true);
   });
 
   it("spec 2026-11-26 §3.3: Nhiệt độ also shows symptom logs", () => {
@@ -99,6 +109,13 @@ describe("history", () => {
       started_at: "2026-11-14T02:00:00Z",
     };
     expect(historySheet(bottle)).toEqual({ kind: "log", log: bottle });
+  });
+
+  // Spec 2026-12-30 R58: a reaction log is a log of one moment, like any other.
+  it("A2 G7: a reaction row opens its edit sheet and reads its own time", () => {
+    const log = { type: "reaction", started_at: "2026-12-30T02:00:00.000Z" };
+    expect(historySheet(log)).toEqual({ kind: "log", log });
+    expect(logTimeText(log)).toBe("09:00");
   });
 
   it("historyPageRange covers 7 VN days per page", () => {

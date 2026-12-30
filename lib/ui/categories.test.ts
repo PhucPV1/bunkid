@@ -39,6 +39,7 @@ describe("log categories", () => {
       bath: { token: "cat-bath", icon: "bath", label: "Tắm" },
       note: { token: "cat-tummy", icon: "doc", label: "Ghi chú" },
       symptom: { token: "cat-med", icon: "pulse", label: "Triệu chứng" },
+      reaction: { token: "cat-solids", icon: "alert", label: "Phản ứng" },
     });
   });
 
@@ -58,6 +59,7 @@ describe("log categories", () => {
       bath: "bath",
       note: "note",
       symptom: "symptom",
+      reaction: "symptom",
     });
     for (const type of LOG_TYPES) {
       expect(CATEGORIES[type].art, type).toBe(ART_FOR_LOG[type]);
@@ -73,6 +75,18 @@ describe("log categories", () => {
       art: "solids",
       label: "Ăn dặm",
     });
+  });
+
+  // Spec 2026-12-30 R10: the tile of Triệu chứng in the orange of Ăn dặm.
+  it("A2 C12: reaction wears cat-solids with the alert icon and the art of Triệu chứng", () => {
+    expect(CATEGORIES.reaction).toEqual({
+      token: "cat-solids",
+      icon: "alert",
+      art: "symptom",
+      label: "Phản ứng",
+    });
+    expect(ART_FOR_LOG.reaction).toBe("symptom");
+    expect(categoryOf("reaction")).toBe(CATEGORIES.reaction);
   });
 
   it("categoryOf falls back to a neutral category for an unknown type", () => {

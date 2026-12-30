@@ -21,6 +21,9 @@ export const ART_FOR_LOG: Record<LogType, ArtIconName> = {
   bath: "bath",
   note: "note",
   symptom: "symptom",
+  // Spec 2026-12-30 R10: no art of its own; the tile of Triệu chứng in the
+  // orange of Ăn dặm.
+  reaction: "symptom",
 };
 
 type Category = {
@@ -53,6 +56,7 @@ export const CATEGORIES: Record<LogType, Category> = {
   bath: category("bath", "cat-bath", "bath", "Tắm"),
   note: category("note", "cat-tummy", "doc", "Ghi chú"),
   symptom: category("symptom", "cat-med", "pulse", "Triệu chứng"),
+  reaction: category("reaction", "cat-solids", "alert", "Phản ứng"),
 };
 
 // A log type this build does not know (written by a newer release while this

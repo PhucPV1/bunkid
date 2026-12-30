@@ -20,6 +20,7 @@ export const LOG_TYPES = [
   "bath",
   "note",
   "symptom",
+  "reaction",
 ] as const;
 export type LogType = (typeof LOG_TYPES)[number];
 
@@ -114,16 +115,23 @@ export type MealDetails = {
 };
 
 const noRepeat = (codes: string[]) => new Set(codes).size === codes.length;
+// A food is known by its id in the catalogue or by the id of the family's own
+// food; the two never meet, so a list has no repeat when its keys have none.
+const foodKey = (food: { id: string } | { own: string }) =>
+  "id" in food ? `id ${food.id}` : `own ${food.own}`;
+// An id of the catalogue, or the code of a sign of a reaction. One the content
+// no longer has is still valid here (spec 2026-12-30 R13); it is only skipped
+// when the log is shown or counted.
+const contentCode = z.string().regex(/^[a-z0-9_]{1,40}$/);
+const ownFoodName = z.string().trim().min(1).max(40);
 // A food the baby had not eaten before this meal; no other value is stored.
 const fresh = z.literal(true).optional();
 const mealItem = z.union([
-  // An id the catalogue no longer has is still valid here (spec 2026-12-30
-  // R13); it is only skipped when the meal is shown or counted.
-  z.object({ id: z.string().regex(/^[a-z0-9_]{1,40}$/), fresh }).strict(),
+  z.object({ id: contentCode, fresh }).strict(),
   z
     .object({
       own: z.uuid(),
-      name: z.string().trim().min(1).max(40),
+      name: ownFoodName,
       groups: z.array(z.enum(FOOD_GROUPS)).min(1).max(4).refine(noRepeat, {
         message: "Nhóm chất bị lặp",
       }),
@@ -141,15 +149,7 @@ const meal: z.ZodType<MealDetails> = z
     amount: z.enum(["little", "some", "lots"]),
   })
   .strict()
-  .refine(
-    (d) =>
-      noRepeat(
-        d.items.map((item) =>
-          "id" in item ? `id ${item.id}` : `own ${item.own}`,
-        ),
-      ),
-    { message: "Món bị lặp" },
-  );
+  .refine((d) => noRepeat(d.items.map(foodKey)), { message: "Món bị lặp" });
 // A meal typed by hand, as before, or a meal with foods.
 const solids = z.union([typedMeal, meal]);
 
@@ -176,6 +176,34 @@ const symptom = z
     message: "Triệu chứng bị lặp",
   });
 
+// A food of the family's own is kept with its name, to read the log by.
+export type ReactionFood = { id: string } | { own: string; name: string };
+export type ReactionDetails = {
+  foods: ReactionFood[];
+  signs: string[];
+  note?: string;
+};
+
+// Spec 2026-12-30 R12: what the baby showed after eating: the foods it may
+// come from, and the signs as codes of content/weaning.vi.json.
+const reaction: z.ZodType<ReactionDetails> = z
+  .object({
+    foods: z
+      .array(
+        z.union([
+          z.object({ id: contentCode }).strict(),
+          z.object({ own: z.uuid(), name: ownFoodName }).strict(),
+        ]),
+      )
+      .min(1)
+      .max(10),
+    signs: z.array(contentCode).min(1).max(10),
+    note: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict()
+  .refine((d) => noRepeat(d.foods.map(foodKey)), { message: "Món bị lặp" })
+  .refine((d) => noRepeat(d.signs), { message: "Dấu hiệu bị lặp" });
+
 export const detailsSchemas = {
   breast,
   bottle,
@@ -190,6 +218,7 @@ export const detailsSchemas = {
   bath: empty,
   note,
   symptom,
+  reaction,
 } satisfies Record<LogType, z.ZodType>;
 
 export type LogDetails = {

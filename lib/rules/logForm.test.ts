@@ -175,6 +175,33 @@ describe("logForm", () => {
     ]);
   });
 
+  // Spec 2026-12-30 R15: a reaction is not written from "Thêm bản ghi".
+  it("A2 G8: MANUAL_TYPES stays the ten types it was", () => {
+    expect(MANUAL_TYPES.map((t) => t.value)).toEqual([
+      "breast",
+      "bottle",
+      "sleep",
+      "diaper",
+      "medicine",
+      "temperature",
+      "solids",
+      "water",
+      "bath",
+      "note",
+    ]);
+  });
+
+  // Spec 2026-12-30 R15, R58: the sheet has no field of its own for a reaction.
+  it("A2 C17: a reaction log has no field, no note field, no default and nothing to build", () => {
+    expect(hasNoteField("reaction")).toBe(false);
+    expect(LOG_FIELDS.reaction).toEqual([]);
+    expect(defaultLogValues("reaction")).toEqual({});
+    expect(buildLogDetails("reaction", {})).toEqual({
+      ok: false,
+      message: "Bản ghi không hợp lệ",
+    });
+  });
+
   it("the new types take their fields and defaults from quick entry", () => {
     for (const type of ["solids", "water", "bath", "note"] as const)
       expect(LOG_FIELDS[type]).toBe(QUICK_FIELDS[type]);

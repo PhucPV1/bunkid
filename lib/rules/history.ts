@@ -33,7 +33,8 @@ const FILTER_TYPES: Record<Exclude<HistoryFilter, "all">, readonly string[]> = {
   // Spec 2026-11-26 §3.3: a symptom log sits with the temperature readings.
   temperature: ["temperature", "symptom"],
   // Spec 2026-11-17 §3.4: water sits with solids; "Khác" is every type without its own chip.
-  solids: ["solids", "water"],
+  // Spec 2026-12-30 R15: so does a reaction after eating.
+  solids: ["solids", "water", "reaction"],
   other: ["bath", "note", "pump", "tummy"],
 };
 
