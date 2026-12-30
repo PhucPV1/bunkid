@@ -440,6 +440,25 @@ describe("LogEditSheet: Bản ghi of a meal with foods", () => {
     expect(saved().patch.started_at).toBe(EDITED.started_at);
     expect(saved().patch.ended_at).toBe(EDITED.started_at);
     expect(saved().patch.note).toBeNull();
+
+    // "Lượng" alone is a change too: the same foods, in the order a save
+    // gives them, with the new amount.
+    keptState.reset();
+    writes.save.mockReset();
+    render();
+    chooseAmount({}, "some");
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    expect(saved().patch.details).toStrictEqual({
+      items: [
+        { id: "chao" },
+        OLD_PACK,
+        DELETED,
+        { id: "bi_do" },
+        { id: "mon_da_bo" },
+      ],
+      amount: "some",
+    });
   });
 
   it("B4b C16: the rows, the reactions and `fresh` follow the whole-life list", () => {
@@ -503,6 +522,10 @@ describe("LogEditSheet: Bản ghi of a meal with foods", () => {
       expect(state.asked, log.id).toEqual(asked(false, false));
       expect(seen.chooser, log.id).toBeNull();
     }
+    // Nor does someone who only reads the meal load anything for it.
+    render({ canModify: false });
+    expect(state.asked).toEqual(asked(false, false));
+    expect(seen.chooser).toBeNull();
   });
 
   it("B4b C20: Lưu with every chip unchosen asks for a food and writes nothing", () => {
