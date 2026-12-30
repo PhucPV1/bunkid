@@ -5,11 +5,13 @@ import {
   buildMeal,
   catalogueChoices,
   choiceRows,
+  mealChoices,
   mealGroups,
   mealVerdict,
   missingGroupsText,
   newKeys,
   orderedRows,
+  ownChoices,
   recentBowls,
 } from "./meal";
 import type { FoodHistory } from "./weaningHistory";
@@ -429,6 +431,187 @@ describe("recentBowls", () => {
         keys: ["id chao", "id thit_lon", "id bi_do"],
         label: "Cháo · thịt lợn · bí đỏ",
       },
+    ]);
+  });
+});
+
+// Spec 2026-12-30 R11, R16, R33, R36, R38, R115 (T10, T12, T13): the foods of
+// the family's own among the choices of the chooser.
+describe("the family's own foods among the choices", () => {
+  const U1 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01";
+  const U2 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e02";
+  const U3 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e03";
+  const U4 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e04";
+  // A row of own_foods.
+  const row = (
+    id: string,
+    name: string,
+    groups: string[],
+    allergens: string[] = [],
+  ) => ({
+    id,
+    name,
+    groups,
+    allergens,
+    baby_id: "b1",
+    created_by: "u1",
+    created_at: "2026-12-20T02:00:00.000Z",
+    updated_at: "2026-12-20T02:00:00.000Z",
+  });
+  // The cereal has its groups written out of order.
+  const GOI = row(U1, "Bột gói gạo sữa", ["protein", "starch"], ["milk"]);
+  const BANH = row(U2, "Bánh ăn dặm", ["starch"], ["wheat"]);
+  const SUP = row(U3, "Súp bí đỏ hộp", ["veg", "fat"], ["milk"]);
+  // What a meal keeps of each.
+  const GOI_ITEM: MealItem = {
+    own: U1,
+    name: "Bột gói gạo sữa",
+    groups: ["starch", "protein"],
+    allergens: ["milk"],
+  };
+  const SUP_ITEM: MealItem = {
+    own: U3,
+    name: "Súp bí đỏ hộp",
+    groups: ["veg", "fat"],
+    allergens: ["milk"],
+  };
+  const KEY_GOI = foodKey({ own: U1 });
+  const KEY_SUP = foodKey({ own: U3 });
+  const names = (list: { name: string }[]) => list.map((item) => item.name);
+  const had = (meals: Record<string, number>) =>
+    new Map<string, FoodHistory>(
+      Object.entries(meals).map(([key, count]) => [
+        key,
+        { meals: count, firstAt: "2026-12-20T02:00:00.000Z" },
+      ]),
+    );
+  const CATALOGUE_STARCH = [
+    "Cháo",
+    "Bột gạo",
+    "Cơm nát",
+    "Khoai lang",
+    "Khoai tây",
+    "Bún, phở",
+    "Mì, nui",
+    "Bánh mì",
+    "Yến mạch",
+    "Ngô",
+  ];
+
+  it("B3 C4: each own food is a choice, by name, in the row of its first group, with what a meal keeps of it", () => {
+    const choices = ownChoices([GOI, BANH]);
+    expect(names(choices)).toEqual(["Bánh ăn dặm", "Bột gói gạo sữa"]);
+    // The groups in the order of the four groups, though the row has đạm first.
+    expect(choices[1]).toStrictEqual({
+      key: KEY_GOI,
+      name: "Bột gói gạo sữa",
+      group: "starch",
+      item: GOI_ITEM,
+    });
+  });
+
+  it("B3 C5: the names are sorted as Vietnamese words, upper and lower case together", () => {
+    const rows = ["Ốc xay", "bánh quy", "Ăn liền", "Bột gói gạo sữa"].map(
+      (name, index) => row([U1, U2, U3, U4][index], name, ["veg"]),
+    );
+    expect(names(ownChoices(rows))).toEqual([
+      "Ăn liền",
+      "bánh quy",
+      "Bột gói gạo sữa",
+      "Ốc xay",
+    ]);
+  });
+
+  it("B3 C6: a row no meal could hold is left out, and codes this build does not know are dropped", () => {
+    const choices = ownChoices([
+      row("x", "Món", ["starch"]),
+      row(U1, "   ", ["starch"]),
+      row(U2, "a".repeat(41), ["starch"]),
+      row(U3, "Kẹo", ["sweet"]),
+      row(U4, "  Súp  ", ["fat", "sweet", "veg"], ["gluten", "milk"]),
+    ]);
+    expect(choices).toHaveLength(1);
+    const [soup] = choices;
+    expect(soup.name).toBe("Súp");
+    expect(soup.group).toBe("veg");
+    expect(soup.item).toStrictEqual({
+      own: U4,
+      name: "Súp",
+      groups: ["veg", "fat"],
+      allergens: ["milk"],
+    });
+    expect(mealDetails({ items: [soup.item], amount: "some" })).not.toBeNull();
+  });
+
+  it("B3 C7: the chips are the catalogue, then the family's own foods", () => {
+    expect(mealChoices()).toEqual(catalogueChoices());
+    expect(mealChoices()).toHaveLength(49);
+    const choices = mealChoices([GOI, BANH]);
+    expect(choices).toHaveLength(51);
+    expect(choices.slice(0, 49)).toEqual(catalogueChoices());
+    expect(names(choices.slice(49))).toEqual([
+      "Bánh ăn dặm",
+      "Bột gói gạo sữa",
+    ]);
+  });
+
+  it("B3 C8: in a row, an own food the baby has had stands by its meals, after a catalogue food with as many; the others come last, by name", () => {
+    const choices = mealChoices([GOI, BANH]);
+    const history = had({
+      "id chao": 5,
+      "id bot_gao": 2,
+      [KEY_GOI]: 2,
+      "id khoai_lang": 1,
+    });
+    expect(names(orderedRows(history, choices).starch)).toEqual([
+      "Cháo",
+      "Bột gạo",
+      "Bột gói gạo sữa",
+      "Khoai lang",
+      "Cơm nát",
+      "Khoai tây",
+      "Bún, phở",
+      "Mì, nui",
+      "Bánh mì",
+      "Yến mạch",
+      "Ngô",
+      "Bánh ăn dặm",
+    ]);
+    expect(names(orderedRows(null, choices).starch)).toEqual([
+      ...CATALOGUE_STARCH,
+      "Bánh ăn dặm",
+      "Bột gói gạo sữa",
+    ]);
+  });
+
+  it("B3 C9: a saved meal has the own foods after the catalogue's in each group, with their copy, and fresh when new", () => {
+    const meal = buildMeal({
+      selected: [KEY_SUP, "id bi_do", KEY_GOI, "id chao"],
+      choices: mealChoices([GOI, SUP]),
+      amount: "some",
+      history: had({ [KEY_GOI]: 1 }),
+    });
+    expect(meal?.items).toStrictEqual([
+      { id: "chao", fresh: true },
+      GOI_ITEM,
+      { id: "bi_do", fresh: true },
+      { ...SUP_ITEM, fresh: true },
+    ]);
+    expect(mealDetails(meal)).not.toBeNull();
+  });
+
+  it("B3 C10: a bowl is named by what the own food is called now, not by the name the meal kept", () => {
+    const at = "2026-12-26T02:00:00.000Z";
+    const MEAL_GOI = {
+      type: "solids",
+      started_at: at,
+      ended_at: at,
+      details: { items: [GOI_ITEM, { id: "bi_do" }], amount: "some" },
+    };
+    expect(
+      recentBowls([MEAL_GOI], mealChoices([{ ...GOI, name: "Bột gói mới" }])),
+    ).toStrictEqual([
+      { keys: [KEY_GOI, "id bi_do"], label: "Bột gói mới · bí đỏ" },
     ]);
   });
 });

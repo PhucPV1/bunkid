@@ -6,7 +6,7 @@ import {
   type MealDetails,
   type MealItem,
 } from "./logDetails";
-import { FOOD_GROUPS, type FoodGroup } from "./weaning";
+import { ALLERGENS, FOOD_GROUPS, type FoodGroup } from "./weaning";
 import type { FoodHistory } from "./weaningHistory";
 
 // Spec 2026-12-30 §7.0: the food groups a list of foods covers, in the order
@@ -92,6 +92,49 @@ export function catalogueChoices(): FoodChoice[] {
     name: food.name,
     group: food.group,
   }));
+}
+
+// A row of own_foods, as far as the chooser reads it.
+export type OwnFoodLike = {
+  id: string;
+  name: string;
+  groups: readonly string[];
+  allergens: readonly string[];
+};
+
+// R33, R38: the family's own foods as choices, by name: in the order of the
+// Vietnamese alphabet, upper and lower case together. Each sits in the row of
+// its first group and carries what a meal keeps of it: its name, and its
+// groups and allergens in the order of FOOD_GROUPS and ALLERGENS, without a
+// code this build does not know. A row no meal could hold (R11) is left out:
+// a meal with it would be one the schema refuses.
+export function ownChoices(rows: readonly OwnFoodLike[]): FoodChoice[] {
+  const choices: FoodChoice[] = [];
+  for (const row of rows) {
+    const item = {
+      own: row.id,
+      name: row.name.trim(),
+      groups: FOOD_GROUPS.filter((group) => row.groups.includes(group)),
+      allergens: ALLERGENS.filter((code) => row.allergens.includes(code)),
+    } satisfies MealItem;
+    if (mealDetails({ items: [item], amount: "some" }) === null) continue;
+    choices.push({
+      key: foodKey(item),
+      item,
+      name: item.name,
+      group: item.groups[0],
+    });
+  }
+  // Two names that sort alike keep one order, whatever order the rows came in.
+  return choices.sort(
+    (a, b) => a.name.localeCompare(b.name, "vi") || a.key.localeCompare(b.key),
+  );
+}
+
+// R33, R115: every chip of the chooser: the catalogue in its order, then the
+// family's own foods. Without a list of those (not loaded), the catalogue.
+export function mealChoices(own?: readonly OwnFoodLike[]): FoodChoice[] {
+  return [...catalogueChoices(), ...ownChoices(own ?? [])];
 }
 
 // R33: the chips of each group row, keeping the order they come in.

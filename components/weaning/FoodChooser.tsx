@@ -48,7 +48,8 @@ export function FoodChooser({
   // The groups the bowl covers.
   present: readonly FoodGroup[];
   verdict: MealVerdict;
-  // The chips that carry the tag "mới": foods the baby has not had yet.
+  // Foods the baby has not had yet: those of the catalogue carry the tag
+  // "mới". A food of the family's own carries "của nhà" instead.
   newKeys?: ReadonlySet<string>;
   // "Bát gần đây": a tap on one puts its foods in place of the chosen ones.
   bowls?: readonly Bowl[];
@@ -142,6 +143,14 @@ export function FoodChooser({
                 : alarm
                   ? `! ${choice.name}`
                   : choice.name;
+              // R34: a food of the family's own says so, new or not; of the
+              // catalogue's foods, those the baby has not had are "mới".
+              const tag =
+                "own" in choice.item
+                  ? "của nhà"
+                  : newKeys?.has(choice.key)
+                    ? "mới"
+                    : null;
               return (
                 <button
                   key={choice.key}
@@ -157,14 +166,14 @@ export function FoodChooser({
                         : "glass font-medium text-ink",
                   )}
                 >
-                  {newKeys?.has(choice.key) ? (
+                  {tag ? (
                     <>
                       {/* The space is for whoever hears the name read out. */}
                       {`${label} `}
                       {/* In the chip's own text colour, on or off: it reads
                           on both, without a faded shade. */}
                       <span className="ml-1.5 rounded-full border border-current px-1.5 text-[11px] leading-[14px] font-semibold">
-                        mới
+                        {tag}
                       </span>
                     </>
                   ) : (

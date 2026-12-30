@@ -9,6 +9,7 @@ import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
 import { findElements, hostElements } from "@/components/ui/testTree";
 import { FOODS } from "@/lib/content/foods";
+import { foodKey } from "@/lib/rules/logDetails";
 import {
   catalogueChoices,
   choiceRows,
@@ -42,12 +43,18 @@ type Answer<T> = {
   isError?: boolean;
   error?: unknown;
 };
-// The two queries of Ăn dặm: what each was asked with, and what it answers.
-// `data` undefined is a list, or a first meal, that has not loaded.
+// The two queries of Ăn dặm and the list of the family's own foods: what each
+// was asked with, and what it answers. `data` undefined is a list, or a first
+// meal, that has not loaded.
 const state = vi.hoisted(() => ({
   logs: { data: undefined } as Answer<unknown[]>,
   first: { data: undefined } as Answer<string | null>,
-  asked: { logs: [] as unknown[][], first: [] as unknown[][] },
+  own: { data: undefined } as Answer<unknown[]>,
+  asked: {
+    logs: [] as unknown[][],
+    first: [] as unknown[][],
+    own: [] as unknown[][],
+  },
 }));
 vi.mock("@/lib/data/weaning", () => ({
   useWeaningLogs: (...args: unknown[]) => {
@@ -57,6 +64,12 @@ vi.mock("@/lib/data/weaning", () => ({
   useFirstSolidsAt: (...args: unknown[]) => {
     state.asked.first.push(args);
     return state.first;
+  },
+}));
+vi.mock("@/lib/data/ownFoods", () => ({
+  useOwnFoods: (...args: unknown[]) => {
+    state.asked.own.push(args);
+    return state.own;
   },
 }));
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
@@ -93,7 +106,8 @@ beforeEach(() => {
   seen.chooser = null;
   state.logs = { data: undefined };
   state.first = { data: undefined };
-  state.asked = { logs: [], first: [] };
+  state.own = { data: undefined };
+  state.asked = { logs: [], first: [], own: [] };
   add.mockReset();
   onSaved.mockReset();
   onClose.mockReset();
@@ -688,5 +702,114 @@ describe("MealSheet, pinned after the review", () => {
       "Bột gạo",
       "Cháo · thịt lợn",
     ]);
+  });
+});
+
+// Rows of own_foods: a bought cereal, with its groups written out of order,
+// and a biscuit.
+const U1 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01";
+const U2 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e02";
+const ownRow = (
+  id: string,
+  name: string,
+  groups: string[],
+  allergens: string[],
+) => ({
+  id,
+  name,
+  groups,
+  allergens,
+  baby_id: "b1",
+  created_by: "u1",
+  created_at: "2026-12-20T02:00:00.000Z",
+  updated_at: "2026-12-20T02:00:00.000Z",
+});
+const GOI = ownRow(U1, "Bột gói gạo sữa", ["protein", "starch"], ["milk"]);
+const BANH = ownRow(U2, "Bánh ăn dặm", ["starch"], ["wheat"]);
+// What a meal keeps of each.
+const GOI_ITEM = {
+  own: U1,
+  name: "Bột gói gạo sữa",
+  groups: ["starch", "protein"],
+  allergens: ["milk"],
+};
+const BANH_ITEM = {
+  own: U2,
+  name: "Bánh ăn dặm",
+  groups: ["starch"],
+  allergens: ["wheat"],
+};
+const KEY_GOI = foodKey({ own: U1 });
+const KEY_BANH = foodKey({ own: U2 });
+// The cereal and pumpkin, on 26/12/2026.
+const MEAL_GOI = log("mg", "solids", "2026-12-26T02:00:00.000Z", {
+  items: [GOI_ITEM, { id: "bi_do" }],
+  amount: "some",
+});
+const bowlLabels = () => seen.chooser?.bowls?.map((bowl) => bowl.label);
+
+// Spec 2026-12-30 R17, R33–R36, R38, R115, R120 (T10, T12, T13): the foods of
+// the family's own on the meal sheet.
+describe("MealSheet and the foods of the family's own", () => {
+  it("B3 G8: a meal with an own food that is no longer there gives no bowl and no chip", () => {
+    state.own.data = [];
+    state.logs.data = [MEAL1, MEAL_GOI];
+    const html = render();
+    expect(bowlLabels()).toEqual(["Cháo · thịt lợn"]);
+    expect(html).not.toContain("Bột gói gạo sữa");
+  });
+
+  it("B3 C14: while the own foods have not loaded, or could not be, the sheet has the catalogue alone", () => {
+    for (const own of [
+      { data: undefined },
+      { data: undefined, isError: true },
+    ]) {
+      keptState.reset();
+      state.own = own;
+      state.asked.own = [];
+      const html = render();
+      expect(seen.chooser?.rows).toEqual(choiceRows(catalogueChoices()));
+      // No chip is tagged as a food of the family's own.
+      expect(html).not.toMatch(/>của nhà</);
+      expect(state.asked.own.length).toBeGreaterThan(0);
+      for (const args of state.asked.own) expect(args).toEqual(["b1", true]);
+    }
+  });
+
+  const openWithOwnFoods = () => {
+    state.own.data = [GOI, BANH];
+    state.logs.data = [MEAL1, MEAL_GOI];
+    state.first.data = "2026-12-01T02:00:00.000Z";
+    return render();
+  };
+
+  it("B3 C15: an own food is a chip of its row, by its meals; it counts for the tag mới, the bowls and the groups", () => {
+    openWithOwnFoods();
+    const starch = seen.chooser?.rows.starch.map((choice) => choice.name) ?? [];
+    expect(starch.slice(0, 2)).toEqual(["Cháo", "Bột gói gạo sữa"]);
+    expect(starch[starch.length - 1]).toBe("Bánh ăn dặm");
+    expect(starch).toHaveLength(12);
+    expect(seen.chooser?.newKeys?.has(KEY_BANH)).toBe(true);
+    expect(seen.chooser?.newKeys?.has(KEY_GOI)).toBe(false);
+    expect(bowlLabels()).toEqual([
+      "Bột gói gạo sữa · bí đỏ",
+      "Cháo · thịt lợn",
+    ]);
+    const html = toggle(KEY_GOI);
+    expect(seen.chooser?.present).toEqual(["starch", "protein"]);
+    expect(verdicts(html).map((line) => line.text)).toEqual([
+      "Thiếu rau quả và chất béo.",
+    ]);
+  });
+
+  it("B3 C16: Lưu writes the own foods with a copy of their name, groups and allergens, fresh when new", () => {
+    openWithOwnFoods();
+    toggle(KEY_GOI, KEY_BANH);
+    pressSave();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(written()[0].details).toStrictEqual({
+      items: [{ ...BANH_ITEM, fresh: true }, GOI_ITEM],
+      amount: "some",
+    });
   });
 });

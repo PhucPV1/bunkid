@@ -8,11 +8,12 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useAddInstant } from "@/lib/data/logs";
+import { useOwnFoods } from "@/lib/data/ownFoods";
 import { useFirstSolidsAt, useWeaningLogs } from "@/lib/data/weaning";
 import { mealDetails } from "@/lib/rules/logDetails";
 import {
   buildMeal,
-  catalogueChoices,
+  mealChoices,
   mealGroups,
   mealVerdict,
   newKeys,
@@ -55,6 +56,9 @@ function asAmount(value: string): MealAmount | null {
 // others are tagged "mới" and saved as fresh, and a bowl that lacks groups is
 // not marked during the 14 learning days. Until those have loaded the sheet
 // works without them (R114, R123).
+// R17, R115: the foods of the family's own are chips like the others, each
+// saved with a copy of its name, groups and allergens. Until their list has
+// loaded the sheet has the catalogue alone.
 export function MealSheet({
   babyId,
   userId,
@@ -74,6 +78,7 @@ export function MealSheet({
   const add = useAddInstant(babyId, userId);
   const logs = useWeaningLogs(babyId, true);
   const first = useFirstSolidsAt(babyId, true);
+  const own = useOwnFoods(babyId, true);
   const formId = useId();
   // Keys of the chosen foods, in the order they were tapped.
   const [selected, setSelected] = useState<string[]>([]);
@@ -84,7 +89,10 @@ export function MealSheet({
   // time, a write that failed.
   const [message, setMessage] = useState<string | null>(null);
 
-  const choices = useMemo(() => catalogueChoices(), []);
+  // The chips: the catalogue, then the family's own foods. Worked out once
+  // for each list of those: what is below is worked out from it.
+  const ownFoods = own.data;
+  const choices = useMemo(() => mealChoices(ownFoods), [ownFoods]);
   // What the list of meals says, worked out once for each list: with a few
   // thousand logs, doing it at every tap on a chip would be felt.
   const list = logs.data;

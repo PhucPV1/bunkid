@@ -105,6 +105,24 @@ describe("tidyRestored", () => {
     expect(tidied.clientState.queries[0].state.data).toBe(list);
   });
 
+  // Spec 2026-12-30 R17: the family's own foods are there to read while
+  // offline, also at the next start of the app.
+  it("B3 G7: the list of the family's own foods is kept as it was, however old", () => {
+    const list = [
+      {
+        id: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01",
+        baby_id: "b1",
+        name: "Bột gói gạo sữa",
+        groups: ["protein", "starch"],
+        allergens: ["milk"],
+      },
+    ];
+    const kept = query(["own-foods", "b1"], list, NOW - 30 * DAY);
+    const tidied = tidyRestored(saved(kept), NOW);
+    expect(tidied.clientState.queries).toEqual([kept]);
+    expect(tidied.clientState.queries[0].state.data).toBe(list);
+  });
+
   it("does not trip over a saved shape it does not know", () => {
     const odd = [
       query(["logs", "b1", "history"], undefined),

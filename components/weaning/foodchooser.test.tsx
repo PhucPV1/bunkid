@@ -7,8 +7,13 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { hostElements, type TreeProps } from "@/components/ui/testTree";
-import type { MealItem } from "@/lib/rules/logDetails";
-import { catalogueChoices, choiceRows, mealVerdict } from "@/lib/rules/meal";
+import { foodKey, type MealItem } from "@/lib/rules/logDetails";
+import {
+  catalogueChoices,
+  choiceRows,
+  mealChoices,
+  mealVerdict,
+} from "@/lib/rules/meal";
 import { FOOD_GROUP_DOT } from "@/lib/ui/categories";
 import { FoodChooser } from "./FoodChooser";
 
@@ -357,5 +362,82 @@ describe("FoodChooser and a food that caused a reaction", () => {
       "Trứng từng gây phản ứng ngày 27/12.",
       "Sữa chua từng gây phản ứng ngày 27/12.",
     ]);
+  });
+});
+
+// Spec 2026-12-30 R34, §5.5 item 14 (T10): a food of the family's own on a chip.
+describe("FoodChooser and the foods of the family's own", () => {
+  const U1 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01";
+  const U2 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e02";
+  const GOI = {
+    id: U1,
+    name: "Bột gói gạo sữa",
+    groups: ["protein", "starch"],
+    allergens: ["milk"],
+  };
+  const BANH = {
+    id: U2,
+    name: "Bánh ăn dặm",
+    groups: ["starch"],
+    allergens: ["wheat"],
+  };
+  const KEY_GOI = foodKey({ own: U1 });
+  const KEY_BANH = foodKey({ own: U2 });
+  // The chooser with the two own foods among its chips; the biscuit and the
+  // corn are foods the baby has not had.
+  const drawOwn = (props: Partial<Props> = {}) =>
+    draw({
+      rows: choiceRows(mealChoices([GOI, BANH])),
+      newKeys: new Set([KEY_BANH, "id ngo"]),
+      ...props,
+    });
+  const chip = (html: string, name: string) =>
+    buttons(html).find((button) =>
+      button.text.replace(/^[✓!] /, "").startsWith(name),
+    );
+  // The small tags inside a chip: their classes and their words.
+  const tags = (inner: string | undefined) =>
+    [...(inner ?? "").matchAll(/<span class="([^"]*)">([^<]*)<\/span>/g)].map(
+      (match) => ({ classes: match[1], text: match[2] }),
+    );
+
+  it("B3 C11: an own food carries the tag của nhà in place of mới, and the two tags look the same", () => {
+    const html = drawOwn();
+    const biscuit = chip(html, "Bánh ăn dặm");
+    expect(biscuit?.inner).toMatch(/^Bánh ăn dặm ?<span[^>]*>của nhà<\/span>$/);
+    expect(biscuit?.inner).not.toContain("mới");
+    const corn = chip(html, "Ngô");
+    expect(corn?.inner).toMatch(/^Ngô ?<span[^>]*>mới<\/span>$/);
+    expect(tags(biscuit?.inner)).toHaveLength(1);
+    expect(tags(corn?.inner)).toHaveLength(1);
+    expect(tags(biscuit?.inner)[0].classes).toBe(tags(corn?.inner)[0].classes);
+    // The cereal the baby has had is tagged too: the tag says whose food it is.
+    expect(chip(html, "Bột gói gạo sữa")?.inner).toMatch(
+      /^Bột gói gạo sữa ?<span[^>]*>của nhà<\/span>$/,
+    );
+    expect(html.match(/<span[^>]*>của nhà<\/span>/g)).toHaveLength(2);
+    expect(html.match(/<span[^>]*>mới<\/span>/g)).toHaveLength(1);
+  });
+
+  it("B3 C12: a chosen own food is ticked and filled like every chosen chip, and keeps its tag", () => {
+    const html = drawOwn({ selected: [KEY_GOI] });
+    const cereal = chip(html, "Bột gói gạo sữa");
+    expect(cereal?.inner).toMatch(
+      /^✓ Bột gói gạo sữa ?<span[^>]*>của nhà<\/span>$/,
+    );
+    expect(cereal?.attrs).toContain(' aria-pressed="true"');
+    for (const name of ["bg-ink", "text-bg"])
+      expect(has(cereal?.classes ?? "", name), name).toBe(true);
+  });
+
+  it("B3 C13: an own food that caused a reaction is marked with ! on the soft red, and keeps its tag", () => {
+    const html = drawOwn({ reacted: new Map([[KEY_GOI, "27/12"]]) });
+    const cereal = chip(html, "Bột gói gạo sữa");
+    expect(cereal?.inner).toMatch(
+      /^! Bột gói gạo sữa ?<span[^>]*>của nhà<\/span>$/,
+    );
+    expect(cereal?.attrs).toContain(' aria-pressed="false"');
+    for (const name of ["bg-danger-soft", "text-danger-ink"])
+      expect(has(cereal?.classes ?? "", name), name).toBe(true);
   });
 });
