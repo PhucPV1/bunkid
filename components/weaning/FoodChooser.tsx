@@ -1,0 +1,112 @@
+import { FIELD_LABEL } from "@/components/quick/styles";
+import { FOODS } from "@/lib/content/foods";
+import type { FoodChoice, MealVerdict } from "@/lib/rules/meal";
+import { FOOD_GROUPS, type FoodGroup } from "@/lib/rules/weaning";
+import { FOOD_GROUP_DOT } from "@/lib/ui/categories";
+import { cx } from "@/lib/ui/cx";
+
+// The name of each group, from the content file.
+const GROUP_NAME = new Map(
+  FOODS.groups.map((group) => [group.code, group.name]),
+);
+const nameOf = (group: FoodGroup) => GROUP_NAME.get(group) ?? group;
+
+const TONE = {
+  muted: "text-muted",
+  good: "text-good",
+  warn: "text-warn",
+} as const;
+
+// A row of chips that never wraps: it scrolls sideways and runs to the edges
+// of the sheet, whose body has px-5.
+const CHIP_ROW =
+  "-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+// Spec 2026-12-30 R33–R35: what a meal is chosen with. On top, four tiles say
+// which food groups the bowl has, with one line under them; then one row of
+// chips for each group. A chosen food and a group the bowl has are ticked and
+// a missing group has a dashed border, so nothing reads by colour alone.
+// No state and no hook of its own: the sheet holds the chosen keys.
+export function FoodChooser({
+  rows,
+  selected,
+  onToggle,
+  present,
+  verdict,
+}: {
+  // The chips of each row, in the order to draw them.
+  rows: Record<FoodGroup, FoodChoice[]>;
+  // Keys of the chosen foods.
+  selected: readonly string[];
+  onToggle: (key: string) => void;
+  // The groups the bowl covers.
+  present: readonly FoodGroup[];
+  verdict: MealVerdict;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-4 gap-1.5">
+          {FOOD_GROUPS.map((group) => {
+            const has = present.includes(group);
+            return (
+              <span
+                key={group}
+                className={cx(
+                  "flex h-8 items-center justify-center rounded-[10px] px-1 text-xs leading-4 whitespace-nowrap",
+                  has
+                    ? "bg-good-soft font-semibold text-good-ink"
+                    : "border border-dashed border-muted text-muted",
+                )}
+              >
+                {has ? `✓ ${nameOf(group)}` : nameOf(group)}
+              </span>
+            );
+          })}
+        </div>
+        {verdict.text !== null && (
+          <p
+            className={cx(
+              "text-[13px] leading-[18px] font-semibold",
+              TONE[verdict.tone],
+            )}
+          >
+            {verdict.text}
+          </p>
+        )}
+      </div>
+      {FOOD_GROUPS.map((group) => (
+        <div key={group} className="flex flex-col gap-2">
+          <span className={cx(FIELD_LABEL, "flex items-center gap-1.5")}>
+            <span
+              aria-hidden="true"
+              className={cx("size-2 rounded-full", FOOD_GROUP_DOT[group])}
+            />
+            {nameOf(group)}
+          </span>
+          <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
+            {rows[group].map((choice) => {
+              const on = selected.includes(choice.key);
+              return (
+                <button
+                  key={choice.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onToggle(choice.key)}
+                  className={cx(
+                    "min-h-11 shrink-0 rounded-full px-4 text-[15px] whitespace-nowrap",
+                    on
+                      ? "bg-ink font-semibold text-bg"
+                      : "glass font-medium text-ink",
+                  )}
+                >
+                  {on ? `✓ ${choice.name}` : choice.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

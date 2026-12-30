@@ -68,6 +68,24 @@ describe("undo toasts", () => {
     });
   });
 
+  // Spec 2026-12-30 R38: the meal sheet shows the toast of every quick entry.
+  it("B1 G3: a meal with foods is described by its foods, and undo deletes it", () => {
+    expect(
+      instantToast({
+        id: "m1",
+        type: "solids",
+        details: {
+          items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+          amount: "some",
+        },
+        at: new Date("2026-12-30T02:00:00.000Z"),
+      }),
+    ).toEqual({
+      message: "Đã ghi Ăn dặm · cháo, thịt lợn · vừa lúc 09:00",
+      undo: { kind: "delete", id: "m1" },
+    });
+  });
+
   it("a log made after the fact: its length and end time, undo deletes it", () => {
     expect(
       timedToast({

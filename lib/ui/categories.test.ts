@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ART_ICON_NAMES } from "@/lib/art/iconMarkup";
 import { LOG_TYPES } from "@/lib/rules/logDetails";
+import { FOOD_GROUPS } from "@/lib/rules/weaning";
 import {
   ART_FOR_LOG,
   CATEGORIES,
@@ -8,6 +9,7 @@ import {
   CATEGORY_RING,
   CATEGORY_TINT,
   categoryOf,
+  FOOD_GROUP_DOT,
   FOOD_GROUP_TOKEN,
 } from "./categories";
 import { ICON_PATHS } from "./icons";
@@ -156,6 +158,18 @@ describe("category class maps", () => {
       veg: "cat-tummy",
       fat: "cat-bath",
     });
+  });
+
+  // A class written out in full, so Tailwind sees it.
+  it("B1 C1: FOOD_GROUP_DOT is the class of each food group's dot, made from its token", () => {
+    expect(FOOD_GROUP_DOT).toEqual({
+      starch: "bg-cat-diaper",
+      protein: "bg-cat-med",
+      veg: "bg-cat-tummy",
+      fat: "bg-cat-bath",
+    });
+    for (const group of FOOD_GROUPS)
+      expect(FOOD_GROUP_DOT[group]).toBe(`bg-${FOOD_GROUP_TOKEN[group]}`);
   });
 
   // Spec 2026-12-24 R16: the solid fills of the line-icon circles are gone.

@@ -16,6 +16,7 @@ import { QuickEntrySheet } from "@/components/home/QuickEntrySheet";
 import { StopAtSheet } from "@/components/home/StopAtSheet";
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { useToast } from "@/components/ui/Toast";
+import { MealSheet } from "@/components/weaning/MealSheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { cacheHasLog } from "@/lib/data/logCache";
 import {
@@ -32,6 +33,7 @@ import {
   useStopTimer,
   useTimerPress,
 } from "@/lib/data/logs";
+import { useWeaningPhase } from "@/lib/hooks/useWeaningPhase";
 import { canModifyLog } from "@/lib/rules/history";
 import type { LogType } from "@/lib/rules/logDetails";
 import {
@@ -63,7 +65,9 @@ import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { tapFeedback } from "@/lib/ui/haptics";
 
 // Spec 2026-11-27 §4.1: Triệu chứng opens the day sheet; every other type
-// the quick-entry sheet with its time chips.
+// the quick-entry sheet with its time chips. Spec 2026-12-30 R4, R6: on a
+// device where the phase of Ăn dặm is open, Ăn dặm opens the sheet that picks
+// foods; elsewhere it keeps the sheet with the typed food.
 export function InstantSheet({
   sheet,
   baby,
@@ -81,12 +85,22 @@ export function InstantSheet({
   onSaved: Parameters<typeof QuickEntrySheet>[0]["onSaved"];
   onClose: () => void;
 }) {
+  const phase = useWeaningPhase(baby.dob, member.role);
   if (sheet.type === "symptom")
     return (
       <SymptomDaySheet
         baby={baby}
         userId={userId}
         canModify={(createdBy) => canModifyLog(member, createdBy)}
+        onClose={onClose}
+      />
+    );
+  if (sheet.type === "solids" && phase === "open")
+    return (
+      <MealSheet
+        babyId={baby.id}
+        userId={userId}
+        onSaved={onSaved}
         onClose={onClose}
       />
     );

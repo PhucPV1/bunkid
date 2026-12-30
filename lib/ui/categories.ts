@@ -127,3 +127,12 @@ export const FOOD_GROUP_TOKEN: Record<FoodGroup, CategoryToken> = {
   veg: "cat-tummy",
   fat: "cat-bath",
 };
+
+// The dot itself: the token as a background, each class written out in full so
+// Tailwind sees it.
+export const FOOD_GROUP_DOT: Record<FoodGroup, string> = {
+  starch: "bg-cat-diaper",
+  protein: "bg-cat-med",
+  veg: "bg-cat-tummy",
+  fat: "bg-cat-bath",
+};
