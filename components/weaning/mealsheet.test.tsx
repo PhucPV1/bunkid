@@ -33,11 +33,20 @@ vi.mock("react", async (importOriginal) => {
 vi.mock("@/lib/data/logs", () => ({
   useAddInstant: () => ({ mutate: add, isPending: false }),
 }));
+// What a query hands the sheet: `data`, and what React Query says of a read
+// that is in flight or that failed.
+type Answer<T> = {
+  data: T | undefined;
+  isFetching?: boolean;
+  isStale?: boolean;
+  isError?: boolean;
+  error?: unknown;
+};
 // The two queries of Ăn dặm: what each was asked with, and what it answers.
 // `data` undefined is a list, or a first meal, that has not loaded.
 const state = vi.hoisted(() => ({
-  logs: { data: undefined as unknown[] | undefined },
-  first: { data: undefined as string | null | undefined },
+  logs: { data: undefined } as Answer<unknown[]>,
+  first: { data: undefined } as Answer<string | null>,
   asked: { logs: [] as unknown[][], first: [] as unknown[][] },
 }));
 vi.mock("@/lib/data/weaning", () => ({
@@ -317,9 +326,9 @@ describe("MealSheet", () => {
     expect(seen.sheet?.dirty).toBe(true);
   });
 
-  // Not a row of the plan. The schema takes at most 20 foods (R11): "Lưu"
-  // must not write a meal that no screen could read afterwards.
-  it("a bowl of more than 20 foods is refused, and nothing is written", () => {
+  // R130 (T34). The schema takes at most 20 foods (R11): "Lưu" must not write
+  // a meal that no screen could read afterwards.
+  it("B3 G6: a bowl of more than 20 foods is refused, and nothing is written", () => {
     render();
     expect(seen.chooser?.rows).toEqual(choiceRows(catalogueChoices()));
     toggle(...FOODS.foods.slice(0, 21).map((food) => `id ${food.id}`));
@@ -481,7 +490,8 @@ describe("MealSheet and the meals already logged", () => {
     ]);
   });
 
-  it("B2a C15: logs of other types and meals typed by hand in the list change nothing", () => {
+  // R129 (T34): the kept list may hold logs of any type this device wrote.
+  it("B2a C15, B3 G5: logs of other types and meals typed by hand in the list change nothing", () => {
     const meals = [MEAL1, MEAL2, MEAL3];
     const history = foodHistory(meals);
     state.logs.data = [MEAL1, BOTTLE, MEAL2, TYPED, MEAL3];
@@ -496,6 +506,73 @@ describe("MealSheet and the meals already logged", () => {
       seen.chooser?.rows.starch.slice(0, 3).map((choice) => choice.name),
     ).toEqual(["Cháo", "Ngô", "Bột gạo"]);
     expect(seen.chooser?.newKeys?.size).toBe(45);
+    // The bowls are those of the three meals with foods, and no other.
+    expect(seen.chooser?.bowls?.map((bowl) => bowl.label)).toEqual([
+      "Ngô",
+      "Cháo · bí đỏ",
+      "Cháo · thịt lợn",
+    ]);
+    toggle("id com_nat");
+    pressSave();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(savedItems()).toStrictEqual([{ id: "com_nat", fresh: true }]);
+  });
+});
+
+// Spec 2026-12-30 R127, R128 (T34): what the device kept is used while it is
+// read again, and after a re-read that failed. The sheet reads `data` alone.
+describe("MealSheet and a kept copy that is being read again", () => {
+  const FAILED = {
+    isFetching: false,
+    isError: true,
+    error: new Error("mất mạng"),
+  };
+  const READING = { isFetching: true, isStale: true };
+
+  // R127: the tag "mới" and `fresh` follow the kept list, and "Lưu" does not
+  // wait for the re-read.
+  const savesFromTheKeptList = () => {
+    state.first.data = "2026-12-01T02:00:00.000Z";
+    render();
+    toggle("id ngo", "id chao");
+    expect(seen.chooser?.newKeys?.has("id ngo")).toBe(true);
+    expect(seen.chooser?.newKeys?.has("id chao")).toBe(false);
+    pressSave();
+    // Inside the call itself: nothing was awaited, and no timer was started.
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(savedItems()).toStrictEqual([
+      { id: "chao" },
+      { id: "ngo", fresh: true },
+    ]);
+  };
+
+  it("B3 G1: while the kept list is read again, the tag mới and fresh follow it, and Lưu writes at once", () => {
+    state.logs = { data: [MEAL1], ...READING };
+    savesFromTheKeptList();
+  });
+
+  it("B3 G2: after a re-read of the list that failed, the tag mới and fresh still follow the kept list", () => {
+    state.logs = { data: [MEAL1], ...FAILED };
+    savesFromTheKeptList();
+  });
+
+  it("B3 G3: while the kept first meal is read again, the bowl is marked by it", () => {
+    state.first = { data: "2026-12-01T02:00:00.000Z", ...READING };
+    state.logs.data = [];
+    render();
+    expect(verdicts(toggle("id chao")).map((line) => line.text)).toEqual([
+      "Thiếu đạm, rau quả và chất béo.",
+    ]);
+  });
+
+  it("B3 G4: after a re-read of the first meal that failed, the learning days still count from the kept one", () => {
+    state.first = { data: "2026-12-28T02:00:00.000Z", ...FAILED };
+    state.logs.data = [];
+    render();
+    expect(verdicts(toggle("id chao")).map((line) => line.text)).toEqual([
+      "Đang tập ăn, chưa chấm thiếu.",
+    ]);
   });
 });
 
