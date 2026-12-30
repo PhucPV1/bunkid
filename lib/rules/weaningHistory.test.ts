@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  allergenStates,
   foodHistory,
   isLearningDay,
   latestReactions,
   learningStart,
   reactedDays,
   solidsTimes,
+  triedCount,
+  type AllergenState,
   type FoodHistory,
 } from "./weaningHistory";
 
@@ -224,5 +227,270 @@ describe("reactedDays", () => {
       signs: ["rash"],
     });
     expect(reactedDays(latestReactions([late])).get("id trung")).toBe("27/12");
+  });
+});
+
+// The data of plan B4a: a food of the family's own as a meal keeps it, meals
+// and reactions at 09:00 in Vietnam on a day of December 2026.
+const U1 = "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01";
+const PACK = {
+  own: U1,
+  name: "Bột gói gạo sữa",
+  groups: ["starch", "protein"],
+  allergens: ["milk"],
+};
+const at = (day: number) => `2026-12-${day}T02:00:00.000Z`;
+const bowl = (id: string, day: number, items: unknown[]) =>
+  log(id, "solids", at(day), { items, amount: "some" });
+const ate = (id: string, day: number, ...ids: string[]) =>
+  bowl(
+    id,
+    day,
+    ids.map((food) => ({ id: food })),
+  );
+const reaction = (id: string, day: number, foods: unknown[], signs: string[]) =>
+  log(id, "reaction", at(day), { foods, signs });
+// Three meals: four foods the book can show, and an id the catalogue no
+// longer has.
+const THREE_MEALS = [
+  ate("m1", 20, "chao", "thit_lon"),
+  ate("m2", 21, "chao", "bi_do"),
+  bowl("m3", 22, [PACK, { id: "mon_da_bo" }]),
+];
+
+// Spec 2026-12-30 R50 (T16): how many foods the baby has tried, and how many
+// of them caused a reaction.
+describe("triedCount", () => {
+  it("B4a C28: no meal with foods: nothing tried", () => {
+    const none = { tried: 0, reacted: 0, text: "Chưa thử món nào" };
+    expect(triedCount([])).toEqual(none);
+    expect(triedCount([TYPED, BOTTLE])).toEqual(none);
+  });
+
+  it("B4a C29: each food of the catalogue and each food of the family's own counts once; an id the catalogue no longer has does not", () => {
+    expect(triedCount(THREE_MEALS)).toEqual({
+      tried: 4,
+      reacted: 0,
+      text: "4 món",
+    });
+  });
+
+  it("B4a C30: the foods a reaction names are counted, one of the family's own too", () => {
+    expect(
+      triedCount([
+        ...THREE_MEALS,
+        reaction(
+          "r1",
+          23,
+          [{ id: "thit_lon" }, { own: U1, name: "Bột gói gạo sữa" }],
+          ["rash"],
+        ),
+      ]),
+    ).toEqual({ tried: 4, reacted: 2, text: "4 món · 2 món có phản ứng" });
+  });
+
+  it("B4a C31: a reaction whose meal is gone is still counted, and the line still says nothing was tried", () => {
+    expect(
+      triedCount([reaction("r1", 21, [{ id: "trung" }], ["rash"])]),
+    ).toEqual({ tried: 0, reacted: 1, text: "Chưa thử món nào" });
+  });
+
+  // The row says "as C28", which cannot give four foods: its list is the
+  // three meals of C29 (plan B4a, Execution Log). Both lists are tried here.
+  it("B4a C42: a reaction to a food the catalogue no longer has is not counted", () => {
+    const gone = reaction("r9", 23, [{ id: "mon_da_bo" }], ["rash"]);
+    expect(triedCount([...THREE_MEALS, gone])).toEqual({
+      tried: 4,
+      reacted: 0,
+      text: "4 món",
+    });
+    expect(triedCount([TYPED, BOTTLE, gone])).toEqual({
+      tried: 0,
+      reacted: 0,
+      text: "Chưa thử món nào",
+    });
+  });
+});
+
+// Spec 2026-12-30 R51 (T16): the nine groups of common allergens: those with
+// a reaction first, then those tried, then the rest.
+describe("allergenStates", () => {
+  const untried = (...codes: string[]) =>
+    codes.map((code) => ({ code, state: "untried" }));
+  const of = (states: AllergenState[], code: string) =>
+    states.find((state) => state.code === code);
+  // An egg reaction, two meals with dairy (one of them with two dairy foods).
+  const EGG_AND_MILK = [
+    ate("m1", 20, "trung", "chao"),
+    ate("m2", 21, "sua_chua", "pho_mai"),
+    ate("m3", 22, "sua_chua"),
+    reaction("r1", 21, [{ id: "trung" }], ["rash", "hives"]),
+  ];
+  const EGG_THEN_MILK = [
+    {
+      code: "egg",
+      state: "reacted",
+      food: "Trứng",
+      day: "21/12",
+      sign: "mẩn đỏ",
+    },
+    { code: "milk", state: "tried", meals: 2 },
+    ...untried(
+      "fish",
+      "shellfish",
+      "peanut",
+      "wheat",
+      "soy",
+      "sesame",
+      "treenut",
+    ),
+  ];
+
+  it("B4a C32: with no log the nine groups are untried, in the spec's order", () => {
+    expect(allergenStates([])).toEqual(
+      untried(
+        "egg",
+        "milk",
+        "fish",
+        "shellfish",
+        "peanut",
+        "wheat",
+        "soy",
+        "sesame",
+        "treenut",
+      ),
+    );
+  });
+
+  it("B4a C33: a group with a reaction comes first with the food, the day and the first sign; a group only eaten counts its meals", () => {
+    expect(allergenStates(EGG_AND_MILK)).toEqual(EGG_THEN_MILK);
+  });
+
+  it("B4a C34: the latest reaction of the group is the one shown, whatever the order of the list", () => {
+    const states = allergenStates([
+      reaction("r2", 27, [{ id: "trung" }], ["vomit", "hives"]),
+      ate("m1", 20, "trung"),
+      reaction("r1", 21, [{ id: "trung" }], ["rash"]),
+    ]);
+    expect(states[0]).toEqual({
+      code: "egg",
+      state: "reacted",
+      food: "Trứng",
+      day: "27/12",
+      sign: "nôn",
+    });
+  });
+
+  it("B4a C35: each group names its own food of the log, and a sign the content no longer has is passed over", () => {
+    const states = allergenStates([
+      ate("m1", 26, "ca", "tom"),
+      reaction("r1", 27, [{ id: "ca" }, { id: "tom" }], ["dau_la", "hives"]),
+    ]);
+    expect(states.slice(0, 2)).toEqual([
+      {
+        code: "fish",
+        state: "reacted",
+        food: "Cá",
+        day: "27/12",
+        sign: "nổi mề đay",
+      },
+      {
+        code: "shellfish",
+        state: "reacted",
+        food: "Tôm",
+        day: "27/12",
+        sign: "nổi mề đay",
+      },
+    ]);
+    expect(states.slice(2).every((state) => state.state === "untried")).toBe(
+      true,
+    );
+  });
+
+  it("B4a C36: a food of the family's own carries, for a reaction, the allergens its latest meal kept, under the name the reaction kept", () => {
+    const states = allergenStates([
+      bowl("m1", 20, [PACK]),
+      bowl("m2", 25, [
+        {
+          own: U1,
+          name: "Bột gói mới",
+          groups: ["starch"],
+          allergens: ["milk", "soy"],
+        },
+      ]),
+      reaction("r1", 26, [{ own: U1, name: "Bột gói gạo sữa" }], ["rash"]),
+    ]);
+    const shown = {
+      state: "reacted",
+      food: "Bột gói gạo sữa",
+      day: "26/12",
+      sign: "mẩn đỏ",
+    };
+    expect(states.slice(0, 2)).toEqual([
+      { code: "milk", ...shown },
+      { code: "soy", ...shown },
+    ]);
+    expect(states.slice(2).every((state) => state.state === "untried")).toBe(
+      true,
+    );
+  });
+
+  it("B4a C37: a reaction to a food of the family's own that no meal of the list has touches no group", () => {
+    const states = allergenStates([
+      reaction("r1", 26, [{ own: U1, name: "Bột gói gạo sữa" }], ["rash"]),
+    ]);
+    expect(states).toHaveLength(9);
+    expect(states.every((state) => state.state === "untried")).toBe(true);
+  });
+
+  it("B4a C38: a reaction none of whose signs the content still has shows no sign", () => {
+    const states = allergenStates([
+      ate("m1", 20, "trung"),
+      reaction("r1", 21, [{ id: "trung" }], ["dau_la"]),
+    ]);
+    expect(states[0]).toEqual({
+      code: "egg",
+      state: "reacted",
+      food: "Trứng",
+      day: "21/12",
+      sign: null,
+    });
+  });
+
+  it("B4a C39: a log of another type, a meal typed by hand and a meal it cannot read change nothing", () => {
+    const more = [BOTTLE, ...EGG_AND_MILK, TYPED, ODD];
+    expect(allergenStates(more)).toEqual(EGG_THEN_MILK);
+    expect(allergenStates(more)).toEqual(allergenStates(EGG_AND_MILK));
+    expect(triedCount(more)).toEqual(triedCount(EGG_AND_MILK));
+    expect(triedCount(more)).toEqual({
+      tried: 4,
+      reacted: 1,
+      text: "4 món · 1 món có phản ứng",
+    });
+  });
+
+  it("B4a C40: a group that was eaten comes before the groups that were not", () => {
+    expect(allergenStates([ate("m1", 20, "banh_mi")])).toEqual([
+      { code: "wheat", state: "tried", meals: 1 },
+      ...untried(
+        "egg",
+        "milk",
+        "fish",
+        "shellfish",
+        "peanut",
+        "soy",
+        "sesame",
+        "treenut",
+      ),
+    ]);
+  });
+
+  it("B4a C41: in a meal, a food of the family's own carries the allergens that meal kept", () => {
+    const states = allergenStates([bowl("m1", 20, [PACK])]);
+    expect(states[0]).toEqual({ code: "milk", state: "tried", meals: 1 });
+    expect(of(states, "soy")).toEqual({ code: "soy", state: "untried" });
+    expect(states.slice(1).every((state) => state.state === "untried")).toBe(
+      true,
+    );
   });
 });
