@@ -259,6 +259,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"own_foods": {
+                  Row: {
+                    "allergens": (string)[],"baby_id": string,"created_at": string,"created_by": string,"groups": (string)[],"id": string,"name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allergens"?: (string)[],"baby_id": string,"created_at"?: string,"created_by"?: string,"groups": (string)[],"id"?: string,"name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "allergens"?: (string)[],"baby_id"?: string,"created_at"?: string,"created_by"?: string,"groups"?: (string)[],"id"?: string,"name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "own_foods_baby_id_fkey"
+      columns: ["baby_id"]
+isOneToOne: false
+      referencedRelation: "babies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"photos": {
                   Row: {
                     "baby_id": string,"caption": string | null,"created_at": string,"created_by": string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"title": string | null,"visit_id": string | null
