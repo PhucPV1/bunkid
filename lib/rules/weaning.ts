@@ -31,3 +31,25 @@ export function weaningPhase(ageDays: number): WeaningPhase {
   if (ageDays >= PREVIEW_FROM_DAY) return "preview";
   return "closed";
 }
+
+// Spec 2026-12-30 R5: whether Cài đặt has the try-out row: the owner's, and
+// only until the phase opens by age.
+export function showsTryOutRow(input: {
+  ageDays: number;
+  owner: boolean;
+}): boolean {
+  return input.owner && weaningPhase(input.ageDays) !== "open";
+}
+
+// R5: the phase this device shows. The try-out the owner turned on opens it
+// early; it counts only while its row is there, so it means nothing on another
+// member's device and nothing from day 183 on.
+export function deviceWeaningPhase(input: {
+  ageDays: number;
+  owner: boolean;
+  tryOut: boolean;
+}): WeaningPhase {
+  return input.tryOut && showsTryOutRow(input)
+    ? "open"
+    : weaningPhase(input.ageDays);
+}

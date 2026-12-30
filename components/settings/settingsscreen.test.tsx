@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Baby, FamilyMember } from "@/lib/supabase/rows";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -22,10 +22,10 @@ const baby = {
 } as unknown as Baby;
 const member = { display_name: "Mẹ", role: "owner" } as FamilyMember;
 
-const page = () =>
+const page = (who: FamilyMember = member) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <SettingsScreen member={member} baby={baby} userId="u1" />
+      <SettingsScreen member={who} baby={baby} userId="u1" />
     </QueryClientProvider>,
   );
 
@@ -50,5 +50,33 @@ describe("SettingsScreen", () => {
       /<a [^>]*href="\/cai-app\?tu=cai-dat"[^>]*>.*Cài Kim Bun lên màn hình chính/,
     );
     expect(html).not.toContain('href="/cai-app"');
+  });
+});
+
+// Spec 2026-12-30 R5, R107 (T2): the row that opens Ăn dặm early on this
+// device. The baby above is 111 days old at this clock: the phase is closed.
+describe("SettingsScreen and the try-out of Ăn dặm", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-30T03:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("B1 G1: someone who is not the owner has no try-out row", () => {
+    const html = page({ ...member, role: "member" });
+    expect(html).not.toContain("Xem thử Ăn dặm");
+    expect(html).toContain("Cài Kim Bun lên màn hình chính");
+  });
+
+  it("B1 C18: the owner's try-out row is the last of Ứng dụng, after the install row", () => {
+    const html = page();
+    const install = html.indexOf(">Cài Kim Bun lên màn hình chính</span>");
+    const tryOut = html.indexOf(">Xem thử Ăn dặm trên máy này</span>");
+    const account = html.indexOf(">Tài khoản</h2>");
+    expect(install).toBeGreaterThan(-1);
+    expect(tryOut).toBeGreaterThan(install);
+    expect(account).toBeGreaterThan(tryOut);
   });
 });

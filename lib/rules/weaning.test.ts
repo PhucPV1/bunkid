@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ALLERGENS, FOOD_GROUPS, weaningPhase } from "./weaning";
+import {
+  ALLERGENS,
+  deviceWeaningPhase,
+  FOOD_GROUPS,
+  showsTryOutRow,
+  weaningPhase,
+} from "./weaning";
 
 // Spec 2026-12-30 R20, R21.
 describe("the codes of Ăn dặm", () => {
@@ -29,5 +35,52 @@ describe("weaningPhase", () => {
     ]);
     expect([153, 182].map(weaningPhase)).toEqual(["preview", "preview"]);
     expect([183, 2000].map(weaningPhase)).toEqual(["open", "open"]);
+  });
+});
+
+// Spec 2026-12-30 R5: the owner can open Ăn dặm early on one device.
+describe("deviceWeaningPhase", () => {
+  it("B1 C1: the owner's try-out opens the phase before it opens by age", () => {
+    expect(
+      [111, 163].map((ageDays) =>
+        deviceWeaningPhase({ ageDays, owner: true, tryOut: true }),
+      ),
+    ).toEqual(["open", "open"]);
+  });
+
+  it("B1 C2: without the try-out, or on a device that is not the owner's, the phase follows the age", () => {
+    expect(
+      deviceWeaningPhase({ ageDays: 111, owner: true, tryOut: false }),
+    ).toBe("closed");
+    expect(
+      deviceWeaningPhase({ ageDays: 163, owner: true, tryOut: false }),
+    ).toBe("preview");
+    expect(
+      deviceWeaningPhase({ ageDays: 111, owner: false, tryOut: true }),
+    ).toBe("closed");
+    expect(
+      deviceWeaningPhase({ ageDays: 163, owner: false, tryOut: true }),
+    ).toBe("preview");
+  });
+
+  it("B1 C3: from day 183 the phase is open for everyone, whatever the try-out says", () => {
+    expect(
+      deviceWeaningPhase({ ageDays: 183, owner: true, tryOut: true }),
+    ).toBe("open");
+    expect(
+      deviceWeaningPhase({ ageDays: 183, owner: false, tryOut: false }),
+    ).toBe("open");
+    expect(
+      deviceWeaningPhase({ ageDays: 212, owner: false, tryOut: false }),
+    ).toBe("open");
+  });
+});
+
+describe("showsTryOutRow", () => {
+  it("B1 C4: only the owner has the row, and only before day 183", () => {
+    expect(showsTryOutRow({ ageDays: 0, owner: true })).toBe(true);
+    expect(showsTryOutRow({ ageDays: 182, owner: true })).toBe(true);
+    expect(showsTryOutRow({ ageDays: 183, owner: true })).toBe(false);
+    expect(showsTryOutRow({ ageDays: 111, owner: false })).toBe(false);
   });
 });

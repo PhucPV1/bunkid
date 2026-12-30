@@ -16,6 +16,7 @@ import { supabase } from "@/lib/supabase/client";
 import type { Baby, FamilyMember } from "@/lib/supabase/rows";
 import { AppearanceGroup } from "./AppearanceGroup";
 import { NotificationsGroup } from "./NotificationsGroup";
+import { WeaningTryOutRow } from "./WeaningTryOutRow";
 
 const PROFILE_CARD =
   "glass flex items-center gap-3.5 rounded-[26px] p-4 text-ink";
@@ -102,6 +103,7 @@ export function SettingsScreen({
           iconColor="cat-temp"
           href="/cai-app?tu=cai-dat"
         />
+        <WeaningTryOutRow dob={baby.dob} role={member.role} />
       </ListGroup>
 
       <ListGroup title="Tài khoản">
