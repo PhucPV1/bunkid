@@ -1,0 +1,133 @@
+"use client";
+
+// Temporary page for the final check of milestone B (plan B4b): copied to app/fixture-b/page.tsx, which is never committed.
+// The real Hôm nay screen, or Nhật ký with ?v=history, for a made-up baby.
+// ?age=<days>: the baby's age (default 212: open by age; 111: the phase is closed)
+// ?first=<days>: how many days ago the first meal was (default 30: outside the learning days; 3: inside them)
+// ?logs=<n>: how many more meals with foods the whole-life list holds (default 6; the measurement uses 3000)
+// ?role=member: whoever holds the phone is not the owner and wrote none of the logs ("Bản ghi" is read-only)
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { persistQueryClientSubscribe } from "@tanstack/react-query-persist-client";
+import { useEffect, useState } from "react";
+import { ActionChrome } from "@/components/actions/ActionChrome";
+import { ChromeVisibilityProvider } from "@/components/actions/ChromeVisibility";
+import { QuickActionsProvider } from "@/components/actions/QuickActions";
+import { HistoryScreen } from "@/components/history/HistoryScreen";
+import { HomeScreen } from "@/components/home/HomeScreen";
+import { SyncBarProvider } from "@/components/sync/SyncSlot";
+import { localDb } from "@/lib/data/localDb";
+import { logsKey } from "@/lib/data/logs";
+import { ownFoodsKey } from "@/lib/data/ownFoods";
+import { createDexiePersister } from "@/lib/data/persister";
+import { firstSolidsKey, weaningLogsKey } from "@/lib/data/weaning";
+import type { Baby, FamilyMember, LogRow, OwnFoodRow } from "@/lib/supabase/rows";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const BOWLS = [["chao", "thit_lon", "bi_do", "dau_an"], ["chao", "ca", "rau_ngot"], ["bot_gao", "trung"], ["khoai_lang", "thit_ga", "ca_rot", "dau_me"]];
+const OWN = [
+  { id: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01", name: "Bột gói gạo sữa", groups: ["protein", "starch"], allergens: ["milk"] },
+  { id: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e02", name: "Bánh ăn dặm", groups: ["starch"], allergens: ["wheat"] },
+];
+// A meal "Bản ghi" has to keep as it is: an old copy of an own food, a food the catalogue no longer has, an own food that was deleted.
+const EDIT = {
+  items: [
+    { id: "chao" },
+    { own: OWN[0].id, name: "Bột gói (tên cũ)", groups: ["starch"], allergens: [], fresh: true },
+    { id: "mon_da_bo" },
+    { id: "bi_do" },
+    { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e09", name: "Món đã xóa", groups: ["protein", "fat"], allergens: ["egg"] },
+  ],
+  amount: "little",
+};
+
+// Nothing reaches a server: the page's own QueryClient holds made-up rows and never fetches
+// (`enabled: false`, and what a hook enables itself stays fresh), every request for own_foods is
+// answered here, and the build points at an address nothing listens on. Logs written here go to
+// this origin's own IndexedDB outbox and stay there: nobody is signed in, so the flush sends nothing.
+function make(q: URLSearchParams) {
+  const userId = "fixture-user-b";
+  const guest = q.get("role") === "member";
+  const writer = guest ? "fixture-user-other" : userId;
+  const baby = { id: "fixture-baby-b", family_id: "fixture-family-b", name: "Bun", dob: new Date(Date.now() - Number(q.get("age") ?? "212") * DAY).toISOString().slice(0, 10), feed_interval_min: 180 } as unknown as Baby;
+  const member = { user_id: userId, family_id: baby.family_id, role: guest ? "member" : "owner", display_name: "Mẹ" } as unknown as FamilyMember;
+  const minute = Math.floor(Date.now() / 60_000) * 60_000;
+  const row = (id: string, type: string, at: number, details: object, note: string | null = null) => {
+    const iso = new Date(at).toISOString();
+    return { id, baby_id: baby.id, type, started_at: iso, ended_at: iso, details, note, created_by: writer, created_at: iso, updated_at: iso } as unknown as LogRow;
+  };
+  const loaded = new Date(minute).toISOString();
+  const own = OWN.map((food) => ({ ...food, baby_id: baby.id, created_by: userId, created_at: loaded, updated_at: loaded }) as OwnFoodRow);
+  const recent = [
+    row("fixture-diaper", "diaper", minute - 2 * HOUR, { wet: true, dirty: false }),
+    row("fixture-meal-edit", "solids", minute - 3 * HOUR, EDIT),
+    row("fixture-meal-fresh", "solids", minute - 5 * HOUR, { items: [{ id: "chao" }, { id: "ngo", fresh: true }], amount: "some" }),
+    row("fixture-meal-full", "solids", minute - 26 * HOUR, { items: BOWLS[0].map((id) => ({ id })), amount: "some" }, "ăn ngon"),
+    row("fixture-meal-typed", "solids", minute - 28 * HOUR, { food: "Cháo bí đỏ", amount: "some", isNew: false }),
+  ];
+  const older = Array.from({ length: Number(q.get("logs") ?? "6") }, (_, i) =>
+    row(`fixture-meal-${i}`, "solids", minute - (i + 6) * 8 * HOUR, { items: BOWLS[i % BOWLS.length].map((id) => ({ id })), amount: "some" }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, staleTime: Infinity } } });
+  client.setQueryData(logsKey(baby.id), recent);
+  client.setQueryData([...logsKey(baby.id), "history"], { pages: [recent], pageParams: [0] });
+  client.setQueryData(weaningLogsKey(baby.id), [...recent.filter((log) => log.type === "solids"), ...older]);
+  client.setQueryData(firstSolidsKey(baby.id), new Date(minute - Number(q.get("first") ?? "30") * DAY).toISOString());
+  client.setQueryData(ownFoodsKey(baby.id), own);
+  client.setQueryData(["members", baby.family_id], [member]);
+  // As in the app: every change of the cache is copied to this origin's IndexedDB a second later.
+  persistQueryClientSubscribe({ queryClient: client, persister: createDexiePersister(), buster: "fixture-b", dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.data !== undefined } });
+  // In place of the server for own_foods: a read gets the list, a new name is added to it, and a name
+  // that is taken is refused like the unique index does.
+  const served = [...own];
+  const calls: string[] = [];
+  const network = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.includes("/rest/v1/own_foods")) return network(input, init);
+    const answer = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    const method = init?.method ?? "GET";
+    if (method !== "POST") {
+      calls.push(method);
+      return answer(served, 200);
+    }
+    const sent = JSON.parse(String(init?.body)) as Pick<OwnFoodRow, "name" | "groups" | "allergens">;
+    const same = (name: string) => name.trim().toLowerCase() === sent.name.trim().toLowerCase();
+    if (served.some((food) => same(food.name))) {
+      calls.push(`POST ${sent.name}: 409`);
+      return answer({ code: "23505", details: null, hint: null, message: "duplicate key value violates unique constraint" }, 409);
+    }
+    const added = { ...own[0], ...sent, id: crypto.randomUUID() } as OwnFoodRow;
+    served.push(added);
+    calls.push(`POST ${sent.name}: 201`);
+    return answer(added, 201);
+  };
+  // For the scripts: this origin's local database, whose entries are this page's, and what own_foods was asked.
+  (window as unknown as { kb: unknown }).kb = { db: localDb(), userId, calls };
+  return { baby, member, userId, client };
+}
+
+export default function Page() {
+  // Made in the browser only: the page reads its address and the clock, and replaces window.fetch.
+  const [made, setMade] = useState<(ReturnType<typeof make> & { history: boolean }) | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setMade({ ...make(q), history: q.get("v") === "history" });
+  }, []);
+  if (!made) return null;
+  const View = made.history ? HistoryScreen : HomeScreen;
+  return (
+    <QueryClientProvider client={made.client}>
+      <QuickActionsProvider baby={made.baby} member={made.member} userId={made.userId}>
+        <ChromeVisibilityProvider>
+          <SyncBarProvider userId={made.userId}>
+            <div className="pb-[120px]">
+              <View baby={made.baby} member={made.member} userId={made.userId} />
+            </div>
+          </SyncBarProvider>
+          <ActionChrome babyName={made.baby.name} />
+        </ChromeVisibilityProvider>
+      </QuickActionsProvider>
+    </QueryClientProvider>
+  );
+}
