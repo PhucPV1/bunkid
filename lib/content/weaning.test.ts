@@ -217,5 +217,16 @@ describe("content/weaning.vi.json", () => {
       false,
     );
     expect(changed((copy) => delete copy.severeBody)).toBe(false);
+    // A stray key at every other level.
+    expect(changed((copy) => (stage(copy, 1).extra = 1))).toBe(false);
+    expect(changed((copy) => (sign(copy, 0).extra = 1))).toBe(false);
+    expect(
+      changed((copy) => (stage(copy, 1).meals = { min: 1, max: 2, extra: 1 })),
+    ).toBe(false);
+    expect(
+      changed(
+        (copy) => ((copy.sources as Record<string, unknown>[])[0].extra = 1),
+      ),
+    ).toBe(false);
   });
 });

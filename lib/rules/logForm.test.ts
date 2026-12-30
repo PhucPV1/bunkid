@@ -228,6 +228,14 @@ describe("logForm", () => {
       signs: ["rash"],
       note: "Sau 20 phút",
     };
+    const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+    // Valid, though the name would be trimmed by the schema.
+    const PADDED_MEAL = {
+      items: [
+        { own: U, name: "  Bột gói  ", groups: ["starch"], allergens: [] },
+      ],
+      amount: "some",
+    };
     const kept = {
       type: "solids" as const,
       values: {},
@@ -280,6 +288,15 @@ describe("logForm", () => {
           note: "bé ăn ngoan",
         },
       });
+      // What is kept is what is stored, not what the schema reads from it:
+      // a name saved with spaces around it keeps them.
+      const padded = buildLogPatch({ ...kept, keep: PADDED_MEAL });
+      expect(padded.ok && padded.patch.details).toStrictEqual({
+        items: [
+          { own: U, name: "  Bột gói  ", groups: ["starch"], allergens: [] },
+        ],
+        amount: "some",
+      });
     });
 
     it("A2 C22: a kept reaction is saved untouched, and never with a note of the log", () => {
@@ -291,6 +308,16 @@ describe("logForm", () => {
       });
       expect(built.ok && built.patch.details).toEqual(P);
       expect(built.ok && built.patch.note).toBeNull();
+      const padded = buildLogPatch({
+        ...kept,
+        type: "reaction",
+        keep: { ...P, note: "  Sau 20 phút  " },
+      });
+      expect(padded.ok && padded.patch.details).toStrictEqual({
+        foods: [{ id: "trung" }],
+        signs: ["rash"],
+        note: "  Sau 20 phút  ",
+      });
     });
 
     it("A2 C23: keep does not excuse a start in the future", () => {

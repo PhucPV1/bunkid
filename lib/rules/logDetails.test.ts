@@ -180,6 +180,7 @@ describe("symptom (spec 2026-11-26 §3.1)", () => {
 // Spec 2026-12-30 R11: a meal as a list of foods. The shape above stays valid.
 describe("solids with foods (spec 2026-12-30 R11)", () => {
   const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+  const U2 = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
   const NEW = {
     items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
     amount: "some",
@@ -219,6 +220,13 @@ describe("solids with foods (spec 2026-12-30 R11)", () => {
       ["a key of the old shape", { ...NEW, isNew: false }],
       ["an unknown amount", { ...NEW, amount: "half" }],
       ["an item that is both kinds", meal([{ id: "chao", ...own() }])],
+      ["an empty id", meal([{ id: "" }])],
+      ["an id of 41 characters", meal([{ id: "a".repeat(41) }])],
+      ["an id with a stray character at its end", meal([{ id: "chao!" }])],
+      [
+        "the same own in another letter case",
+        meal([own(), own({ own: U.toUpperCase(), name: "Bột khác" })]),
+      ],
     ];
     for (const [what, details] of refused)
       expect(ok(details), what).toBe(false);
@@ -256,6 +264,12 @@ describe("solids with foods (spec 2026-12-30 R11)", () => {
       ok(meal([own({ groups: [...FOOD_GROUPS], allergens: [...ALLERGENS] })])),
     ).toBe(true);
     expect(ok(meal([own({ fresh: true })]))).toBe(true);
+    // The limits themselves, and two foods of the family's own side by side.
+    expect(ok(meal([{ id: "a".repeat(40) }]))).toBe(true);
+    expect(ok(meal([own({ name: "a".repeat(40) })]))).toBe(true);
+    expect(ok(meal([own(), own({ own: U2, name: "Cháo yến mạch" })]))).toBe(
+      true,
+    );
   });
 
   it("A2 C4: mealDetails is null for the old shape and for what cannot be read", () => {
@@ -270,6 +284,7 @@ describe("solids with foods (spec 2026-12-30 R11)", () => {
 // Spec 2026-12-30 R10, R12, R13: what a baby showed after eating.
 describe("reaction (spec 2026-12-30 R10, R12)", () => {
   const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
+  const U2 = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
   const P = {
     foods: [{ id: "trung" }],
     signs: ["rash"],
@@ -313,6 +328,20 @@ describe("reaction (spec 2026-12-30 R10, R12)", () => {
       true,
     );
     expect(ok({ ...P, signs: ["dau_hieu_da_bo"] })).toBe(true);
+    // The limits themselves, and two foods of the family's own side by side.
+    expect(ok({ ...P, note: "a".repeat(200) })).toBe(true);
+    expect(
+      ok({
+        ...P,
+        foods: [
+          { own: U, name: "a".repeat(40) },
+          { own: U2, name: "Cháo yến mạch" },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      ok({ foods: [{ id: "a".repeat(40) }], signs: ["a".repeat(40)] }),
+    ).toBe(true);
   });
 
   it("A2 C11: refuses an empty or too long list, a repeat, a stray key and a note out of range", () => {
@@ -346,6 +375,34 @@ describe("reaction (spec 2026-12-30 R10, R12)", () => {
       ["an empty note", { ...P, note: "" }],
       ["a note of 201 characters", { ...P, note: "a".repeat(201) }],
       ["a stray key", { ...P, amount: "some" }],
+      [
+        "a stray key in an own food",
+        { ...P, foods: [{ own: U, name: "x", extra: 1 }] },
+      ],
+      ["an own that is no uuid", { ...P, foods: [{ own: "abc", name: "x" }] }],
+      [
+        "an own name of 41 characters",
+        { ...P, foods: [{ own: U, name: "a".repeat(41) }] },
+      ],
+      [
+        "the same own in another letter case",
+        {
+          ...P,
+          foods: [
+            { own: U, name: "Bột gói" },
+            { own: U.toUpperCase(), name: "Bột khác" },
+          ],
+        },
+      ],
+      ["an empty food id", { ...P, foods: [{ id: "" }] }],
+      ["a food id of 41 characters", { ...P, foods: [{ id: "a".repeat(41) }] }],
+      [
+        "a food id with a stray character at its end",
+        { ...P, foods: [{ id: "trung!" }] },
+      ],
+      ["an empty sign", { ...P, signs: [""] }],
+      ["a sign of 41 characters", { ...P, signs: ["a".repeat(41)] }],
+      ["a sign with a stray character at its end", { ...P, signs: ["rash!"] }],
     ];
     for (const [what, details] of refused)
       expect(ok(details), what).toBe(false);

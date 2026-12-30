@@ -117,8 +117,9 @@ export type MealDetails = {
 const noRepeat = (codes: string[]) => new Set(codes).size === codes.length;
 // A food is known by its id in the catalogue or by the id of the family's own
 // food; the two never meet, so a list has no repeat when its keys have none.
+// A uuid is the same in either letter case.
 const foodKey = (food: { id: string } | { own: string }) =>
-  "id" in food ? `id ${food.id}` : `own ${food.own}`;
+  "id" in food ? `id ${food.id}` : `own ${food.own.toLowerCase()}`;
 // An id of the catalogue, or the code of a sign of a reaction. One the content
 // no longer has is still valid here (spec 2026-12-30 R13); it is only skipped
 // when the log is shown or counted.

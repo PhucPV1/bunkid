@@ -88,6 +88,7 @@ const NEW = {
   amount: "some",
 };
 const P = { foods: [{ id: "trung" }], signs: ["rash"], note: "Sau 20 phút" };
+const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
 
 const render = (log: LogRow, canModify = true) => {
   keptState.rewind();
@@ -186,5 +187,39 @@ describe("LogEditSheet and the logs of Ăn dặm", () => {
       note: "Sau 20 phút",
     });
     expect(input.patch.note).toBeNull();
+  });
+
+  // What is stored is written back, not what the schema reads from it: a
+  // name or a note saved with spaces around it keeps them.
+  it("A2 C25, C26: the details go back as they are stored, spaces and all", () => {
+    const savedDetails = () =>
+      (writes.save.mock.calls[0] as [{ patch: Record<string, unknown> }])[0]
+        .patch.details;
+    render(
+      row("solids", {
+        items: [
+          { own: U, name: "  Bột gói  ", groups: ["starch"], allergens: [] },
+        ],
+        amount: "some",
+      }),
+    );
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    expect(savedDetails()).toStrictEqual({
+      items: [
+        { own: U, name: "  Bột gói  ", groups: ["starch"], allergens: [] },
+      ],
+      amount: "some",
+    });
+    keptState.reset();
+    writes.save.mockReset();
+    render(row("reaction", { ...P, note: "  Sau 20 phút  " }));
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    expect(savedDetails()).toStrictEqual({
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+      note: "  Sau 20 phút  ",
+    });
   });
 });

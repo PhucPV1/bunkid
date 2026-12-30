@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(32);
 
 -- A owns the family, B is a member, C is an outsider. The family has two babies.
 insert into auth.users (id, email) values
@@ -151,6 +151,40 @@ select is_empty(
   $$ select id from public.own_foods
      where name = 'Bột gạo sữa' and baby_id = 'ba000000-0000-0000-0000-000000000020' $$,
   'C53: the food is gone');
+
+-- What C43, C50, C51 and C52 leave open. There the outsider's statements have a
+-- WHERE and a RETURNING, so the select policy alone turns them away; and the
+-- food is edited by the member who added it and deleted by the owner, which a
+-- policy of "owner or creator" would allow too.
+insert into public.own_foods (baby_id, name, groups, created_by)
+  values ('ba000000-0000-0000-0000-000000000020', 'Súp bí', '{veg}', 'aaaaaaaa-0000-0000-0000-000000000020');
+
+-- As C (outsider): no WHERE, no RETURNING, so only the update and delete policies decide.
+select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-0000-0000-000000000020","email":"wc@example.com","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok(
+  $$ update public.own_foods set name = 'X' $$,
+  'an outsider''s bare update finds no food to change');
+select lives_ok(
+  $$ delete from public.own_foods $$,
+  'an outsider''s bare delete finds no food to delete');
+reset role;
+select is(
+  (select count(*)::int from public.own_foods
+     where name in ('Bột gói gạo sữa', 'Cháo yến mạch', 'Súp bí')),
+  3,
+  'the three foods are still there under their names');
+
+-- As B (member): a food the owner added, so B is neither its creator nor the owner.
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-000000000020","email":"wb@example.com","role":"authenticated"}', true);
+set local role authenticated;
+select isnt_empty(
+  $$ update public.own_foods set groups = '{veg,fat}' where name = 'Súp bí' returning id $$,
+  'a member edits a food another member added');
+select isnt_empty(
+  $$ delete from public.own_foods where name = 'Súp bí' returning id $$,
+  'a member deletes a food another member added');
+reset role;
 
 select * from finish();
 rollback;

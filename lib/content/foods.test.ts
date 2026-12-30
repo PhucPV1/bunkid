@@ -190,6 +190,18 @@ describe("content/foods.vi.json", () => {
     expect(changed((copy) => (food(copy, 0).animal = "plant"))).toBe(false);
     expect(changed((copy) => (food(copy, 0).allergen = "gluten"))).toBe(false);
     expect(changed((copy) => delete copy.sources)).toBe(false);
+    // A stray key at every other level, and the two ends of an id.
+    for (const list of ["sources", "groups", "allergens"])
+      expect(
+        changed(
+          (copy) => ((copy[list] as Record<string, unknown>[])[0].extra = 1),
+        ),
+        list,
+      ).toBe(false);
+    expect(changed((copy) => (food(copy, 0).id = ""))).toBe(false);
+    expect(changed((copy) => (food(copy, 0).id = "a".repeat(41)))).toBe(false);
+    expect(changed((copy) => (food(copy, 0).id = "chao!"))).toBe(false);
+    expect(changed((copy) => (food(copy, 0).id = "a".repeat(40)))).toBe(true);
   });
 
   it("A1 C19: foodById finds a food by its id, and nothing for an id it does not know", () => {
