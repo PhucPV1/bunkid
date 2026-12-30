@@ -895,3 +895,20 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 48 — Ăn dặm, mốc A: màu cam (spec 2026-12-30)
+
+Mốc A của Ăn dặm chỉ đặt nền (danh mục món, nội dung lộ trình, dạng bản ghi mới, một bảng mới trong database), chưa có màn mới nào. Thứ duy nhất đổi trên màn hình là màu của Ăn dặm: trước đây chung màu với Bú bình, nay là cam. Lần mở đầu tiên sau khi cập nhật còn là bản cũ: mở app, đợi khoảng 30 giây, đóng hẳn rồi mở lại. Mục 2 ghi dữ liệu thật: làm xong thì xóa.
+
+1. Bấm "+". Kỳ vọng: ô "Ăn dặm" màu cam, không còn cùng màu với Bú bình. Chạm ô đó. Kỳ vọng: đầu phiếu cũng mang màu cam.
+2. Trong phiếu đó ghi một bữa thử: "Món" là "Cháo", "Lượng" là "Vừa", rồi "Lưu". Kỳ vọng: dòng "Ăn dặm · Cháo · vừa" ở "Gần đây" và trong Nhật ký có ô màu cam. Chạm dòng đó. Kỳ vọng: phiếu "Bản ghi" vẫn có đủ bốn ô "Món", "Lượng", "Món mới", "Phản ứng (nếu có)" như trước. Dọn: xóa bản ghi thử.
+3. Cài đặt → "Giao diện": chọn một "Nền sáng" khác, rồi chọn "Tối", mỗi lần mở lại "+". Kỳ vọng: ô "Ăn dặm" vẫn màu cam và đọc rõ. Bật "Ban đêm theo lịch" và chỉnh "Giờ ban đêm" cho trùm giờ hiện tại. Kỳ vọng: ô "Ăn dặm" cùng màu hổ phách với các ô khác, như trước. Trả các lựa chọn về như cũ.
+4. Thống kê. Kỳ vọng: "Bữa ăn dặm" vẫn màu cũ; trang Thống kê không đổi ở spec này.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |
