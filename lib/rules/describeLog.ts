@@ -47,12 +47,13 @@ function duration(log: LogLike, now: Date): string {
   return log.ended_at ? text : `${text} (đang chạy)`;
 }
 
-// The names that can still be read, in lower case, joined by ", ".
-function lowerNames(names: (string | undefined)[]): string {
+// The names that can still be read, in lower case, joined by ", " unless
+// another joiner is given.
+function lowerNames(names: (string | undefined)[], joiner = ", "): string {
   return names
     .filter((name) => name !== undefined)
     .map((name) => name.toLocaleLowerCase("vi"))
-    .join(", ");
+    .join(joiner);
 }
 
 function isLogType(type: string): type is LogType {
@@ -129,7 +130,8 @@ export function describeLog(log: LogLike, now: Date): string {
     }
     // Spec 2026-12-30 R14: the foods, then the signs, both in the order they
     // were saved, then the note as written. A part with nothing left to read
-    // goes, and its dot with it.
+    // goes, and its dot with it. D49: the signs are joined by "; ", because
+    // the names of two of them have commas of their own.
     case "reaction": {
       const d = parsed.data as LogDetails["reaction"];
       const foods = lowerNames(
@@ -137,7 +139,10 @@ export function describeLog(log: LogLike, now: Date): string {
           "id" in food ? foodById(food.id)?.name : food.name,
         ),
       );
-      const signs = lowerNames(d.signs.map((code) => SIGN_NAME.get(code)));
+      const signs = lowerNames(
+        d.signs.map((code) => SIGN_NAME.get(code)),
+        "; ",
+      );
       return ["Phản ứng sau ăn", foods, signs, d.note]
         .filter(Boolean)
         .join(" · ");

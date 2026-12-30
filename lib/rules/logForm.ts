@@ -1,9 +1,4 @@
-import {
-  detailsSchemas,
-  isTimerType,
-  mealDetails,
-  type LogType,
-} from "./logDetails";
+import { detailsSchemas, isTimerType, type LogType } from "./logDetails";
 import {
   buildDetails,
   defaultQuickValues,
@@ -69,13 +64,20 @@ export function defaultLogValues(type: LogType): QuickValues {
 // with foods, and a reaction. The sheet draws no field for them and saves them
 // back as they are. What comes back is the stored object itself, not the
 // schema's reading of it.
+// R124: a meal is locked by its key `items` alone, whatever that key holds. One
+// that this build's schema does not take (a newer build wrote it, or it is
+// broken) must not get the four fields of a typed meal: saving from them would
+// write over its foods.
 export function lockedDetails(
   type: LogType,
   details: unknown,
 ): Record<string, unknown> | null {
   const locked =
     type === "solids"
-      ? mealDetails(details) !== null
+      ? typeof details === "object" &&
+        details !== null &&
+        !Array.isArray(details) &&
+        "items" in details
       : type === "reaction" &&
         detailsSchemas.reaction.safeParse(details).success;
   return locked ? (details as Record<string, unknown>) : null;

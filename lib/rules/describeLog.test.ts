@@ -195,17 +195,36 @@ describe("describeLog", () => {
       new Date("2026-12-30T03:00:00.000Z"),
     );
   const foods = [{ id: "trung" }, { own: U, name: "Bột Gói Gạo Sữa" }];
-  it("A2 C13: a reaction reads its foods, its signs, then its note as written", () => {
+  // Spec 2026-12-30 R14, D49: the names of the signs are joined by "; ", the
+  // names of the foods by ", ".
+  it("A2 C13: a reaction reads its foods, its signs, then its note as written, B1 C4", () => {
     expect(
       reaction({ foods, signs: ["rash", "vomit"], note: "Sau 20 phút" }),
     ).toBe(
-      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ, nôn · Sau 20 phút",
+      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ; nôn · Sau 20 phút",
     );
   });
-  it("A2 C14: a reaction without a note ends with its signs", () => {
+  it("A2 C14: a reaction without a note ends with its signs, B1 C4", () => {
     expect(reaction({ foods, signs: ["rash", "vomit"] })).toBe(
-      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ, nôn",
+      "Phản ứng sau ăn · trứng, bột gói gạo sữa · mẩn đỏ; nôn",
     );
+  });
+  it("B1 C5: signs whose names have commas of their own stay apart", () => {
+    expect(
+      reaction({
+        foods: [{ id: "trung" }],
+        signs: ["swelling", "breathing", "floppy"],
+      }),
+    ).toBe(
+      "Phản ứng sau ăn · trứng · sưng mặt, môi, lưỡi hoặc họng; khó thở; tím tái, lừ đừ hoặc mềm oặt",
+    );
+  });
+  // Spec 2026-12-30 R14, R124.
+  it("B1 G3: the foods of a meal are still joined by a comma, and a meal this build cannot read is Bản ghi không hợp lệ", () => {
+    expect(meal([{ id: "chao" }, { id: "thit_lon", fresh: true }])).toBe(
+      "Ăn dặm · cháo, thịt lợn · vừa",
+    );
+    expect(meal([{ id: "chao", grams: 20 }])).toBe("Bản ghi không hợp lệ");
   });
   it("A2 C15: a part with nothing left to read goes, and its dot with it", () => {
     expect(reaction({ foods: [{ id: "mon_da_bo" }], signs: ["rash"] })).toBe(

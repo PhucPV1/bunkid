@@ -223,3 +223,41 @@ describe("LogEditSheet and the logs of Ăn dặm", () => {
     });
   });
 });
+
+// Spec 2026-12-30 R124 (T33): a meal with `items` that this build's schema
+// does not take, as a newer build may write one.
+describe("LogEditSheet and a meal with foods it cannot read", () => {
+  const ODD = { items: [{ id: "chao", grams: 20 }], amount: "some" };
+
+  it("B1 C2: it has its line, the time, the note, Lưu and Xóa, and no field of the old sheet", () => {
+    const html = render(row("solids", ODD, "bé ăn ngoan"));
+    expect(html).toContain("Bản ghi không hợp lệ");
+    expect(seen.fields?.fields).toEqual([]);
+    expect(html).toContain(">Lúc</span>");
+    expect(html).toMatch(
+      />Ghi chú<\/span><textarea[^>]*>bé ăn ngoan<\/textarea>/,
+    );
+    expect(html).toContain(">Lưu</button>");
+    expect(html).toContain("Xóa bản ghi");
+    expect(html).not.toContain("Món mới");
+    expect(html).not.toContain("Phản ứng (nếu có)");
+  });
+
+  it("B1 C3: Lưu, with nothing changed, writes its details back as they were", () => {
+    const log = row("solids", ODD, "bé ăn ngoan");
+    render(log);
+    pressSave();
+    expect(writes.save).toHaveBeenCalledTimes(1);
+    const [input] = writes.save.mock.calls[0] as [
+      { id: string; type: string; patch: Record<string, unknown> },
+    ];
+    expect(input.id).toBe("solids-1");
+    expect(input.type).toBe("solids");
+    expect(input.patch.details).toStrictEqual({
+      items: [{ id: "chao", grams: 20 }],
+      amount: "some",
+    });
+    expect(input.patch.started_at).toBe(AT);
+    expect(input.patch.note).toBe("bé ăn ngoan");
+  });
+});

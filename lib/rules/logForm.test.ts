@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { FOODS } from "@/lib/content/foods";
+import { detailsSchemas } from "./logDetails";
 import {
   buildLogDetails,
   buildLogPatch,
@@ -327,6 +329,60 @@ describe("logForm", () => {
           start: new Date("2026-12-30T03:02:00.000Z"),
         }),
       ).toEqual({ ok: false, message: "Giờ bắt đầu không được ở tương lai" });
+    });
+  });
+
+  // Spec 2026-12-30 R124: a meal with `items` that this build cannot read is
+  // locked like a meal with foods, so "Lưu" never writes over its foods.
+  describe("a meal with foods this build cannot read (spec 2026-12-30 R124)", () => {
+    const OLD = { food: "Cháo bí đỏ", amount: "some", isNew: false };
+    const NEW = {
+      items: [{ id: "chao" }, { id: "thit_lon", fresh: true }],
+      amount: "some",
+    };
+    const P = {
+      foods: [{ id: "trung" }],
+      signs: ["rash"],
+      note: "Sau 20 phút",
+    };
+    // A key this build's schema does not know.
+    const ODD = { items: [{ id: "chao", grams: 20 }], amount: "some" };
+
+    it("B1 G1: a typed meal, details without items and another type are not locked", () => {
+      expect(lockedDetails("solids", OLD)).toBeNull();
+      expect(lockedDetails("solids", { foo: 1 })).toBeNull();
+      expect(lockedDetails("diaper", ODD)).toBeNull();
+    });
+
+    it("B1 G2: a meal with foods and a reaction come back as the object given", () => {
+      expect(lockedDetails("solids", NEW)).toBe(NEW);
+      expect(lockedDetails("reaction", P)).toBe(P);
+    });
+
+    it("B1 G4: only an object with the key items is locked", () => {
+      expect(lockedDetails("solids", null)).toBeNull();
+      expect(lockedDetails("solids", "items")).toBeNull();
+      expect(lockedDetails("solids", [{ items: [] }])).toBeNull();
+    });
+
+    it("B1 C1: details with the key items are locked whatever the schema says of them", () => {
+      const tooMany = {
+        items: FOODS.foods.slice(0, 21).map((food) => ({ id: food.id })),
+        amount: "some",
+      };
+      expect(tooMany.items).toHaveLength(21);
+      const unreadable: unknown[] = [
+        ODD,
+        { items: [], amount: "some" },
+        { items: "x" },
+        { items: [{ id: "chao" }], amount: "some", extra: true },
+        tooMany,
+      ];
+      for (const details of unreadable) {
+        // None of them is a meal the schema takes.
+        expect(detailsSchemas.solids.safeParse(details).success).toBe(false);
+        expect(lockedDetails("solids", details)).toBe(details);
+      }
     });
   });
 
