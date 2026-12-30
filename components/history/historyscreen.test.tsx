@@ -274,6 +274,16 @@ describe("HistoryScreen and the phase of Ăn dặm", () => {
     expect(html).not.toContain("Thiếu");
   });
 
+  // Spec 2026-12-30 R43, R44.
+  it("B4b C26: hands the phase of Ăn dặm to its log sheets", () => {
+    state.weaningOpen = true;
+    draw();
+    expect(sheets.props?.weaningOpen).toBe(true);
+    state.weaningOpen = false;
+    draw();
+    expect(sheets.props?.weaningOpen).toBe(false);
+  });
+
   it("B4a C26: the day is not known until the query has an answer, and a kept answer is used while it is read again", () => {
     state.weaningOpen = true;
     state.first = { data: undefined };

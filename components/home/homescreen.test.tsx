@@ -52,6 +52,11 @@ const sheets = vi.hoisted(() => ({
   props: null as Record<string, unknown> | null,
 }));
 const useRangeLogs = vi.hoisted(() => vi.fn());
+// The two queries of Ăn dặm, watched: Hôm nay may not call them itself.
+const weaning = vi.hoisted(() => ({
+  useWeaningLogs: vi.fn(() => ({ data: undefined })),
+  useFirstSolidsAt: vi.fn(() => ({ data: undefined })),
+}));
 const startEpisode = vi.hoisted(() => vi.fn());
 const updateEpisode = vi.hoisted(() => vi.fn());
 const markStored = vi.hoisted(() => vi.fn());
@@ -63,6 +68,7 @@ vi.mock("@/lib/data/logs", () => ({
   useFirstLogAt: () => ({ data: null }),
   useRangeLogs,
 }));
+vi.mock("@/lib/data/weaning", () => weaning);
 vi.mock("@/lib/data/illness", () => ({
   useEpisodes: () => state.episodes,
   useEpisodeActions: () => ({
@@ -274,6 +280,8 @@ beforeEach(() => {
     updateEpisode,
     markStored,
     toast,
+    weaning.useWeaningLogs,
+    weaning.useFirstSolidsAt,
   ])
     mock.mockClear();
   useRangeLogs.mockReset();
@@ -651,6 +659,29 @@ describe("HomeScreen and the six tiles of Ghi nhanh", () => {
     expect(closed).not.toContain("size-[52px]");
     expect(closed.match(/size-\[58px\]/g)).toHaveLength(10);
     expect(closed).not.toContain(">Ăn dặm</span>");
+  });
+});
+
+// Spec 2026-12-30 R18, R43, R44, §5.1 (T19): "Bản ghi" and "Thêm bản ghi" get
+// the phase; the page itself reads neither query of Ăn dặm.
+describe("HomeScreen and the log sheets of Ăn dặm", () => {
+  it("B4b G4: with no sheet open, neither query of Ăn dặm is called, whatever the phase", () => {
+    for (const open of [undefined, false, true]) {
+      state.weaningOpen = open;
+      loaded(DAY);
+      expect(sheets.props?.sheet).toBeNull();
+    }
+    expect(weaning.useWeaningLogs).not.toHaveBeenCalled();
+    expect(weaning.useFirstSolidsAt).not.toHaveBeenCalled();
+  });
+
+  it("B4b C26: hands the phase of Ăn dặm to its log sheets", () => {
+    state.weaningOpen = true;
+    loaded(DAY);
+    expect(sheets.props?.weaningOpen).toBe(true);
+    state.weaningOpen = false;
+    loaded(DAY);
+    expect(sheets.props?.weaningOpen).toBe(false);
   });
 });
 

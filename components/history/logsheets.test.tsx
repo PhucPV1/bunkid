@@ -104,6 +104,18 @@ describe("LogSheets", () => {
     expect([may("u1"), may("u2")]).toEqual([true, false]);
   });
 
+  // Spec 2026-12-30 R43, R44.
+  it("B4b C25: hands the phase of Ăn dặm on to the edit sheet", () => {
+    const mine = historySheet(log("solids", "u1"));
+    render({ sheet: mine, weaningOpen: true });
+    expect(seen.edit?.weaningOpen).toBe(true);
+    render({ sheet: mine });
+    expect(seen.edit?.weaningOpen).not.toBe(true);
+    // "Thêm bản ghi" gets it too.
+    render({ sheet: { kind: "log", log: null }, weaningOpen: true });
+    expect(seen.edit).toMatchObject({ log: null, weaningOpen: true });
+  });
+
   it("draws nothing while no log is open", () => {
     expect(render({})).toBe("");
     expect(seen).toEqual({ edit: null, symptoms: null });

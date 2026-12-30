@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ClockInput } from "@/components/quick/ClockInput";
 import { DayLine } from "@/components/quick/DayLine";
 import { FieldList } from "@/components/quick/FieldList";
@@ -8,10 +8,15 @@ import { MedicineWarnings } from "@/components/quick/MedicineWarnings";
 import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
+import { FoodChooser } from "@/components/weaning/FoodChooser";
+import { OwnFoodSheet } from "@/components/weaning/OwnFoodSheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useDeleteLog, useHoldDelete, useSaveLog } from "@/lib/data/logs";
 import type { HeldDelete } from "@/lib/data/outbox";
+import { useOwnFoods } from "@/lib/data/ownFoods";
+import { useFirstSolidsAt, useWeaningLogs } from "@/lib/data/weaning";
 import { medicineWarnings } from "@/lib/rules/alerts";
 import { describeLog } from "@/lib/rules/describeLog";
 import {
@@ -26,7 +31,13 @@ import {
   stepMinutes,
   type EditEvent,
 } from "@/lib/rules/editTimes";
-import { isTimerType, type LogType } from "@/lib/rules/logDetails";
+import {
+  foodKey,
+  isTimerType,
+  mealDetails,
+  type LogType,
+  type MealDetails,
+} from "@/lib/rules/logDetails";
 import {
   buildLogPatch,
   defaultLogValues,
@@ -36,9 +47,20 @@ import {
   MANUAL_TYPES,
   valuesFromDetails,
 } from "@/lib/rules/logForm";
+import {
+  mealGroups,
+  mealVerdict,
+  newKeys,
+  orderedRows,
+  type MealAmount,
+} from "@/lib/rules/meal";
+import { chosenKeys, editChoices, editedItems } from "@/lib/rules/mealEdit";
 import { changeMedicineForm } from "@/lib/rules/medicineForm";
-import type { QuickValues } from "@/lib/rules/quickEntry";
-import { formatVnTime } from "@/lib/rules/time";
+import {
+  SOLIDS_AMOUNT_OPTIONS,
+  type QuickValues,
+} from "@/lib/rules/quickEntry";
+import { formatVnTime, vnDateString } from "@/lib/rules/time";
 import type { TimerType } from "@/lib/rules/timerMinutes";
 import { timeOf } from "@/lib/rules/typedTime";
 import {
@@ -48,10 +70,35 @@ import {
   loggedToast,
   type UndoToast,
 } from "@/lib/rules/undo";
+import {
+  foodHistory,
+  isLearningDay,
+  latestReactions,
+  learningStart,
+  reactedDays,
+} from "@/lib/rules/weaningHistory";
 import type { LogRow } from "@/lib/supabase/rows";
 import { categoryOf } from "@/lib/ui/categories";
 import { MinutesField } from "./MinutesField";
 
+// "Lượng" hands back a string: only one of the three amounts is taken.
+function asAmount(value: string): MealAmount | null {
+  return value === "little" || value === "some" || value === "lots"
+    ? value
+    : null;
+}
+
+// One component for "Bản ghi" (a saved log) and "Thêm bản ghi" (log null).
+// Spec 2026-12-30 R43, R45: a meal with foods is edited with the chooser of
+// the meal sheet in place of the old fields, in every phase: the foods, how
+// much, and as before the time and the note. Foods the sheet cannot show, the
+// copy a meal kept of an own food and an old `fresh` mark are saved as they
+// were (lib/rules/mealEdit.ts).
+// R18: the whole-life list and the first meal are read only by such a sheet,
+// only while it is open and only where the phase is open. The three query
+// hooks are called at every render, as hooks must be, and switched on for a
+// meal with foods alone; a query that is off still hands back what the device
+// kept, which is then not read.
 export function LogEditSheet({
   babyId,
   userId,
@@ -60,6 +107,7 @@ export function LogEditSheet({
   who,
   recentLogs,
   ageDays = null,
+  weaningOpen = false,
   onSaved,
   onDeleted,
   onClose,
@@ -72,6 +120,8 @@ export function LogEditSheet({
   recentLogs: LogRow[];
   // Spec 2026-11-26 §3.5: filters the symptom chips; null shows them all.
   ageDays?: number | null;
+  // Whether the phase of Ăn dặm on this device is open.
+  weaningOpen?: boolean;
   // Spec 2026-12-24 (lần 2) R72: the toast of what "Lưu" just wrote, with
   // its undo. Called right before onClose.
   onSaved?: (toast: UndoToast) => void;
@@ -102,16 +152,85 @@ export function LogEditSheet({
   const [asked, setAsked] = useState(false);
   // R73: the panel "Xóa bản ghi này?" is up.
   const [deleting, setDeleting] = useState(false);
-  // What the form held when it opened, to tell whether the user has changed anything.
-  const [opened] = useState(() => ({
-    fields: JSON.stringify({ type, values, note }),
-    times,
-  }));
 
   const readOnly = log !== null && !canModify;
   // Spec 2026-12-30 R46, R58: a meal with foods and a reaction have no field
-  // here; "Lưu" writes their details back as they are.
+  // here; "Lưu" writes their details back as they are, unless the foods or
+  // the amount of the meal were changed (R45).
   const locked = log ? lockedDetails(type, log.details) : null;
+  // The meal with foods of the log, as this build reads it; null for a meal
+  // typed by hand, for one it cannot read (R124) and for every other type.
+  const storedMeal = useMemo(
+    () => (log && log.type === "solids" ? mealDetails(log.details) : null),
+    [log],
+  );
+  // R43: whether the sheet has the chooser. Whoever may not change the meal
+  // reads it as before (R121).
+  const mealMode = log !== null && !readOnly && storedMeal !== null;
+  const wholeLife = mealMode && weaningOpen;
+  const weaningLogs = useWeaningLogs(babyId, wholeLife);
+  const firstSolids = useFirstSolidsAt(babyId, wholeLife);
+  const ownFoods = useOwnFoods(babyId, mealMode);
+  // Keys of the chosen foods, in the order they were tapped; on opening, the
+  // meal's foods that have a chip. An own food always has one, from own_foods
+  // or from the meal's copy, so this does not wait for the list to load.
+  const [selected, setSelected] = useState<string[]>(() =>
+    storedMeal ? chosenKeys(storedMeal, editChoices(storedMeal)) : [],
+  );
+  const [amount, setAmount] = useState<MealAmount>(
+    () => storedMeal?.amount ?? "some",
+  );
+  // Whether the screen "Món của nhà" stands in place of this sheet.
+  const [addingOwn, setAddingOwn] = useState(false);
+  // What the form held when it opened, to tell whether the user has changed anything.
+  const [opened] = useState(() => ({
+    fields: JSON.stringify({
+      type,
+      values,
+      note,
+      foods: [...selected].sort(),
+      amount,
+    }),
+    times,
+  }));
+
+  // What the three queries know, read only when they are on.
+  const list = wholeLife ? weaningLogs.data : undefined;
+  const own = mealMode ? ownFoods.data : undefined;
+  // The chips: the catalogue, then the family's own foods with those the meal
+  // alone still has. Worked out once for each list.
+  const choices = useMemo(
+    () => (mealMode ? editChoices(storedMeal, own) : []),
+    [mealMode, storedMeal, own],
+  );
+  // What the list of meals says, worked out once for each list: with a few
+  // thousand logs, doing it at every tap on a chip would be felt. The meal
+  // being edited is in the list, so its own foods are not new.
+  const editedId = log?.id ?? null;
+  const book = useMemo(() => {
+    const history = list ? foodHistory(list) : null;
+    // The earliest meal of the list other than the one being edited.
+    let earliest: string | null = null;
+    for (const other of list ?? []) {
+      if (other.type !== "solids" || other.id === editedId) continue;
+      if (
+        earliest === null ||
+        Date.parse(other.started_at) < Date.parse(earliest)
+      )
+        earliest = other.started_at;
+    }
+    return {
+      history,
+      rows: orderedRows(history, choices),
+      fresh: newKeys(history, choices),
+      reacted: list
+        ? reactedDays(latestReactions(list))
+        : new Map<string, string>(),
+      earliest,
+    };
+  }, [list, choices, editedId]);
+  // The foods as "Lưu" would write them now; `fresh` is settled at "Lưu".
+  const edited = editedItems({ meal: storedMeal, selected, choices });
   const timer = isTimerType(type);
   const allowOpenEnd = log !== null && log.ended_at === null;
   const startAt = times.start;
@@ -124,10 +243,83 @@ export function LogEditSheet({
   const busy = save.isPending || deletePending;
   const dirty =
     !readOnly &&
-    (JSON.stringify({ type, values, note }) !== opened.fields ||
+    (JSON.stringify({
+      type,
+      values,
+      note,
+      foods: [...selected].sort(),
+      amount,
+    }) !== opened.fields ||
       !sameTimes(times, opened.times));
   const category = categoryOf(type);
   const lengthLine = asked && !log ? lengthAsk(type, times) : null;
+
+  // R35: the day the meal is judged by is the day of the time being edited; a
+  // field without a valid time counts as the time the meal has, and on a new
+  // log as now.
+  const judgedAt = startValid
+    ? startAt
+    : log
+      ? new Date(log.started_at)
+      : new Date();
+  // §7.0: the day the learning days start on. The meal being edited is in
+  // hand with its new time: when it is the baby's first meal, what the query
+  // says of it is set aside and the meals in hand decide. Not known while the
+  // query is off or has no answer (R114).
+  const firstAt = !wholeLife
+    ? undefined
+    : log &&
+        typeof firstSolids.data === "string" &&
+        Date.parse(firstSolids.data) === Date.parse(log.started_at)
+      ? null
+      : firstSolids.data;
+  const learningFrom = mealMode
+    ? learningStart(firstAt, [
+        ...(book.earliest === null ? [] : [book.earliest]),
+        judgedAt.toISOString(),
+      ])
+    : null;
+  const learning =
+    learningFrom === null
+      ? null
+      : isLearningDay(vnDateString(judgedAt), learningFrom);
+
+  function toggleFood(key: string) {
+    setSelected((keys) =>
+      keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+    );
+  }
+
+  // R45: what "Lưu" writes for the meal. With the foods chosen as they were
+  // when the sheet opened and the amount as it was, the stored details go
+  // back untouched: changing the time or the note leaves the foods alone.
+  function mealToSave():
+    | { ok: true; details: Record<string, unknown> }
+    | { ok: false; message: string } {
+    if (storedMeal && locked) {
+      const before = chosenKeys(storedMeal, choices);
+      const now = new Set(selected);
+      if (
+        amount === storedMeal.amount &&
+        before.length === now.size &&
+        before.every((key) => now.has(key))
+      )
+        return { ok: true, details: locked };
+    }
+    const { shown, hidden } = editedItems({
+      meal: storedMeal,
+      selected,
+      choices,
+      history: book.history,
+    });
+    if (shown.length === 0)
+      return { ok: false, message: "Chọn ít nhất một món" };
+    const details: MealDetails = { items: [...shown, ...hidden], amount };
+    // The schema takes at most 20 foods (R11), those without a chip counted.
+    if (mealDetails(details) === null)
+      return { ok: false, message: "Chọn tối đa 20 món" };
+    return { ok: true, details };
+  }
 
   function changeValues(next: QuickValues) {
     if (type !== "medicine") {
@@ -171,10 +363,19 @@ export function LogEditSheet({
       setMessage(null);
       return;
     }
+    let keep = locked;
+    if (mealMode) {
+      const meal = mealToSave();
+      if (!meal.ok) {
+        setMessage(meal.message);
+        return;
+      }
+      keep = meal.details;
+    }
     const built = buildLogPatch({
       type,
       values,
-      keep: locked,
+      keep,
       start: times.start,
       end: times.end,
       note,
@@ -247,6 +448,27 @@ export function LogEditSheet({
     times.startText,
     (time) => edit({ kind: "start", time, type, now: new Date() }),
   );
+
+  // R39, R43: a second sheet, not this one with other contents: a Sheet that
+  // was closed stays below the screen until its dialog is gone. Every hook of
+  // this component is above, so what was chosen and typed here is there again
+  // when this sheet comes back.
+  if (mealMode && addingOwn)
+    return (
+      <OwnFoodSheet
+        babyId={babyId}
+        // Empty while the list has not loaded: the server then refuses a
+        // name that is taken.
+        taken={(own ?? []).map((food) => food.name)}
+        onSaved={(row) => {
+          // The write has put the row among the family's foods already.
+          const key = foodKey({ own: row.id });
+          setSelected((keys) => (keys.includes(key) ? keys : [...keys, key]));
+          setAddingOwn(false);
+        }}
+        onClose={() => setAddingOwn(false)}
+      />
+    );
 
   return (
     <Sheet
@@ -380,8 +602,34 @@ export function LogEditSheet({
               now={new Date()}
               onPick={(day) => edit({ kind: "day", day })}
             />
+            {mealMode && (
+              <>
+                <FoodChooser
+                  rows={book.rows}
+                  selected={selected}
+                  onToggle={toggleFood}
+                  present={mealGroups(edited.shown)}
+                  verdict={mealVerdict({ items: edited.shown, learning })}
+                  newKeys={book.fresh}
+                  reacted={book.reacted}
+                  onAddOwn={() => setAddingOwn(true)}
+                />
+                <div className="flex flex-col gap-1.5">
+                  <span className={FIELD_LABEL}>Lượng</span>
+                  <Segmented
+                    label="Lượng"
+                    options={SOLIDS_AMOUNT_OPTIONS}
+                    value={amount}
+                    onChange={(next) => {
+                      const picked = asAmount(next);
+                      if (picked) setAmount(picked);
+                    }}
+                  />
+                </div>
+              </>
+            )}
             <FieldList
-              fields={locked ? [] : LOG_FIELDS[type]}
+              fields={locked || mealMode ? [] : LOG_FIELDS[type]}
               values={values}
               onChange={changeValues}
               ageDays={ageDays}

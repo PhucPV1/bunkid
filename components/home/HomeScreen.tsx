@@ -256,6 +256,7 @@ export function HomeScreen({
         rows={rows}
         now={now}
         nameOf={nameOf}
+        weaningOpen={actions.weaningOpen}
         onSaved={actions.showUndo}
         onDeleted={actions.showDeleted}
         onClose={() => setSheet(null)}

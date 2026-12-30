@@ -28,6 +28,14 @@ vi.mock("@/lib/data/logs", () => ({
   useDeleteLog: () => ({ mutate: writes.remove, isPending: false }),
   useHoldDelete: () => ({ mutate: writes.hold, isPending: false }),
 }));
+// The two queries of Ăn dặm and the family's own foods: nothing has loaded.
+vi.mock("@/lib/data/weaning", () => ({
+  useWeaningLogs: () => ({ data: undefined }),
+  useFirstSolidsAt: () => ({ data: undefined }),
+}));
+vi.mock("@/lib/data/ownFoods", () => ({
+  useOwnFoods: () => ({ data: undefined }),
+}));
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
   return {

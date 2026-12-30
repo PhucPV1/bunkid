@@ -5,6 +5,7 @@ import type { FieldList } from "@/components/quick/FieldList";
 import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
 import { hostElements } from "@/components/ui/testTree";
+import type { FoodChooser } from "@/components/weaning/FoodChooser";
 import type { LogRow } from "@/lib/supabase/rows";
 import { LogEditSheet } from "./LogEditSheet";
 
@@ -14,10 +15,12 @@ const writes = vi.hoisted(() => ({
   remove: vi.fn(),
   hold: vi.fn(),
 }));
-// What the sheet hands its Sheet and its fields; both are still drawn.
+// What the sheet hands its Sheet, its fields and its food chooser; all are
+// still drawn. The chooser is null when the latest draw had none.
 const seen = vi.hoisted(() => ({
   sheet: null as ComponentProps<typeof Sheet> | null,
   fields: null as ComponentProps<typeof FieldList> | null,
+  chooser: null as ComponentProps<typeof FoodChooser> | null,
 }));
 vi.mock("react", async (importOriginal) => {
   const { withKeptState } = await import("@/components/ui/testState");
@@ -28,6 +31,24 @@ vi.mock("@/lib/data/logs", () => ({
   useDeleteLog: () => ({ mutate: writes.remove, isPending: false }),
   useHoldDelete: () => ({ mutate: writes.hold, isPending: false }),
 }));
+// The two queries of Ăn dặm and the family's own foods: nothing has loaded.
+vi.mock("@/lib/data/weaning", () => ({
+  useWeaningLogs: () => ({ data: undefined }),
+  useFirstSolidsAt: () => ({ data: undefined }),
+}));
+vi.mock("@/lib/data/ownFoods", () => ({
+  useOwnFoods: () => ({ data: undefined }),
+}));
+vi.mock("@/components/weaning/FoodChooser", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/weaning/FoodChooser")>();
+  return {
+    FoodChooser: (props: ComponentProps<typeof FoodChooser>) => {
+      seen.chooser = props;
+      return actual.FoodChooser(props);
+    },
+  };
+});
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/Sheet")>();
   return {
@@ -59,6 +80,7 @@ beforeEach(() => {
   keptState.reset();
   seen.sheet = null;
   seen.fields = null;
+  seen.chooser = null;
   writes.save.mockReset();
   writes.remove.mockReset();
   writes.hold.mockReset();
@@ -92,6 +114,7 @@ const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
 
 const render = (log: LogRow, canModify = true) => {
   keptState.rewind();
+  seen.chooser = null;
   return renderToStaticMarkup(
     <LogEditSheet
       babyId="b1"
@@ -156,7 +179,7 @@ describe("LogEditSheet and the logs of Ăn dặm", () => {
     expect(html).not.toContain("Phản ứng (nếu có)");
   });
 
-  it("A2 C25: Lưu on a meal with foods, with nothing changed, writes its details back as they were", () => {
+  it("A2 C25, B4b G1: Lưu on a meal with foods, with nothing changed, writes its details back as they were", () => {
     const log = row("solids", NEW, "bé ăn ngoan");
     render(log);
     pressSave();
@@ -191,7 +214,7 @@ describe("LogEditSheet and the logs of Ăn dặm", () => {
 
   // What is stored is written back, not what the schema reads from it: a
   // name or a note saved with spaces around it keeps them.
-  it("A2 C25, C26: the details go back as they are stored, spaces and all", () => {
+  it("A2 C25, C26, B4b G1: the details go back as they are stored, spaces and all", () => {
     const savedDetails = () =>
       (writes.save.mock.calls[0] as [{ patch: Record<string, unknown> }])[0]
         .patch.details;
@@ -229,10 +252,11 @@ describe("LogEditSheet and the logs of Ăn dặm", () => {
 describe("LogEditSheet and a meal with foods it cannot read", () => {
   const ODD = { items: [{ id: "chao", grams: 20 }], amount: "some" };
 
-  it("B1 C2: it has its line, the time, the note, Lưu and Xóa, and no field of the old sheet", () => {
+  it("B1 C2, B4b G2: it has its line, the time, the note, Lưu and Xóa, and no field of the old sheet, nor the food chooser", () => {
     const html = render(row("solids", ODD, "bé ăn ngoan"));
     expect(html).toContain("Bản ghi không hợp lệ");
     expect(seen.fields?.fields).toEqual([]);
+    expect(seen.chooser).toBeNull();
     expect(html).toContain(">Lúc</span>");
     expect(html).toMatch(
       />Ghi chú<\/span><textarea[^>]*>bé ăn ngoan<\/textarea>/,
@@ -243,9 +267,10 @@ describe("LogEditSheet and a meal with foods it cannot read", () => {
     expect(html).not.toContain("Phản ứng (nếu có)");
   });
 
-  it("B1 C3: Lưu, with nothing changed, writes its details back as they were", () => {
+  it("B1 C3, B4b G2: Lưu, with nothing changed, writes its details back as they were", () => {
     const log = row("solids", ODD, "bé ăn ngoan");
     render(log);
+    expect(seen.chooser).toBeNull();
     pressSave();
     expect(writes.save).toHaveBeenCalledTimes(1);
     const [input] = writes.save.mock.calls[0] as [

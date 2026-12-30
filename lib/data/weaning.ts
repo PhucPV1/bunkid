@@ -10,8 +10,9 @@ import { withPending } from "./outbox";
 // the baby's logs key, so a meal written while offline is in the list at once
 // and a flush loads it again. For the same reason the outbox puts every log
 // just written into this list, whatever its type: who reads the list filters
-// by type. Only the meal sheet and the pages of Ăn dặm may use it; Hôm nay,
-// Nhật ký and Chiều cao must not.
+// by type. Only the meal sheet, "Bản ghi" of a meal with foods and the pages
+// of Ăn dặm may use it, and only where the phase is open; Hôm nay, Nhật ký and
+// Chiều cao must not: a sheet opened on one of them reads it while it is open.
 export const weaningLogsKey = (babyId: string) =>
   [...logsKey(babyId), "weaning"] as const;
 

@@ -16,6 +16,7 @@ export function LogSheets({
   rows,
   now,
   nameOf,
+  weaningOpen,
   onSaved,
   onDeleted,
   onClose,
@@ -27,6 +28,9 @@ export function LogSheets({
   rows: LogRow[];
   now: Date;
   nameOf: (userId: string) => string;
+  // Spec 2026-12-30 R43, R44: whether the phase of Ăn dặm on this device is
+  // open, for "Bản ghi" and "Thêm bản ghi". From the page: no hook here.
+  weaningOpen?: boolean;
   // Spec 2026-12-24 (lần 2) R72: the toast of a log written or changed in
   // "Thêm bản ghi" or "Bản ghi".
   onSaved?: (toast: UndoToast) => void;
@@ -56,6 +60,7 @@ export function LogSheets({
       who={log ? nameOf(log.created_by) : ""}
       recentLogs={rows}
       ageDays={ageDays(baby.dob, now)}
+      weaningOpen={weaningOpen}
       onSaved={onSaved}
       onDeleted={onDeleted}
       onClose={onClose}
