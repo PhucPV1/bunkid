@@ -461,6 +461,13 @@ describe("FoodChooser and Thêm món của nhà", () => {
     expect(attrs).not.toContain("aria-pressed");
     for (const name of ["min-h-11", "text-accent-text"])
       expect(has(classOf(attrs), name), name).toBe(true);
+    // What no test here can see, measured in a browser (plan B3, task 4):
+    // the 44 px reach 13 px up into the gap above the label line and stop
+    // where the chips start, 6 px under it (reaching into the chips would
+    // hand them the taps on that strip), and the padding keeps the words on
+    // the label's line.
+    for (const name of ["-mt-[13px]", "-mb-1.5", "pt-[7px]"])
+      expect(has(classOf(attrs), name), name).toBe(true);
     // After the name of the first group, before its row of chips.
     const at = [
       "></span>Tinh bột<",

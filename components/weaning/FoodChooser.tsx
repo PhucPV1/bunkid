@@ -147,11 +147,14 @@ export function FoodChooser({
                 {/* 44 px to tap on a line of 18: the button reaches 13 px up
                   into the gap above the line and stops where the chips
                   start. Reaching into the chips would hand them the taps on
-                  that strip: they come later in the tree. */}
+                  that strip: they come later in the tree. The row centres
+                  what is left of the button after its margins, whose middle
+                  is 3.5 px above the label's: the padding puts the words
+                  back on the label's line. */}
                 <button
                   type="button"
                   onClick={onAddOwn}
-                  className="-mt-[13px] -mb-1.5 inline-flex min-h-11 items-center text-[13px] leading-[18px] font-semibold whitespace-nowrap text-accent-text"
+                  className="-mt-[13px] -mb-1.5 inline-flex min-h-11 items-center pt-[7px] text-[13px] leading-[18px] font-semibold whitespace-nowrap text-accent-text"
                 >
                   Thêm món của nhà
                 </button>

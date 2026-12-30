@@ -224,7 +224,10 @@ describe("OwnFoodSheet", () => {
 
   it("B3 C28: a tap ticks and fills a group or an allergen, a second tap takes it off, and what was tapped makes the sheet ask before it closes", () => {
     render();
-    const html = press("Đạm", "Sữa bò");
+    press("Đạm");
+    // A group alone is something entered.
+    expect(seen.sheet?.dirty).toBe(true);
+    const html = press("Sữa bò");
     for (const text of ["✓ Đạm", "✓ Sữa bò"]) {
       const chip = chipOf(html, text);
       expect(chip?.attrs, text).toContain(' aria-pressed="true"');
@@ -244,6 +247,9 @@ describe("OwnFoodSheet", () => {
     taken = ["Bột gói gạo sữa"];
     render();
     expect(alertOf(pressSave())).toBe("Nhập tên món");
+    // Spaces alone are no name: nothing to ask about before closing.
+    typeName("   ");
+    expect(seen.sheet?.dirty).toBe(false);
     typeName("Súp");
     // A typed name alone is something to ask about before closing.
     expect(seen.sheet?.dirty).toBe(true);
@@ -277,7 +283,8 @@ describe("OwnFoodSheet", () => {
     pressSave();
     sent()[1].onError({ code: "23505", message: "duplicate key" });
     expect(alertOf(render())).toBe("Đã có món tên này");
-    pressSave();
+    // The line goes when the food is sent again.
+    expect(alertOf(pressSave())).toBeNull();
     expect(mutate).toHaveBeenCalledTimes(2);
     sent(1)[1].onError({ message: "Failed to fetch" });
     expect(alertOf(render())).toBe("Mất kết nối mạng, thử lại sau.");
@@ -299,8 +306,11 @@ describe("OwnFoodSheet", () => {
 
   it("B3 C33: while the food is being saved the button is busy and off", () => {
     state.pending = true;
-    const html = render();
+    const html = fillSoup();
     expect(saveButton(html)).toContain(' aria-busy="true"');
     expect(saveButton(html)).toMatch(/ disabled=""/);
+    // The Enter key sends the form without the button: nothing is sent twice.
+    pressSave();
+    expect(mutate).not.toHaveBeenCalled();
   });
 });
