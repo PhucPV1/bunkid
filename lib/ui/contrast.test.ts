@@ -19,6 +19,8 @@ const TEXT: TokenName[] = [
   "cat-med",
   "cat-temp",
   "cat-bath",
+  // Spec 2026-12-30 R27 (plan A1, C3).
+  "cat-solids",
 ];
 const PAIRS: [TokenName, TokenName][] = [
   ["on-accent", "accent"],
@@ -85,6 +87,8 @@ describe.each(THEME_NAMES)("theme %s", (name) => {
     "cat-diaper",
     "cat-feed",
     "cat-sleep",
+    // Spec 2026-12-30 R27 (plan A1, C4): the Ăn dặm card of the Lớn lên page.
+    "cat-solids",
   ] as const)(
     "ink and muted read at ≥ 4.5:1 on the 10% tint of %s",
     (token) => {

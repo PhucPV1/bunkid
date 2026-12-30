@@ -62,6 +62,22 @@ describe("Sheet", () => {
     ).toBe("");
   });
 
+  // Spec 2026-12-30 R25.
+  it("A1 C7: the chip takes the orange of Ăn dặm", () => {
+    const html = renderToStaticMarkup(
+      <Sheet
+        open
+        title="Ăn dặm"
+        art="solids"
+        iconColor="cat-solids"
+        onClose={noop}
+      >
+        <p>Thân</p>
+      </Sheet>,
+    );
+    expect(html).toContain("rounded-full bg-cat-solids/15 text-cat-solids");
+  });
+
   it("is a dialog labelled by its title, with handle, close button, body and footer", () => {
     const html = renderToStaticMarkup(
       <Sheet

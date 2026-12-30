@@ -41,6 +41,15 @@ describe("ListRow", () => {
     expect(html).toContain("min-h-[52px]");
   });
 
+  // Spec 2026-12-30 R25.
+  it("A1 C7: the icon chip takes the orange of Ăn dặm", () => {
+    const html = renderToStaticMarkup(
+      <ListRow label="Ăn dặm" icon="bowl" iconColor="cat-solids" href="/x" />,
+    );
+    expect(html).toContain("text-bg bg-cat-solids");
+    expect(html).toContain(`d="${ICON_PATHS.bowl}"`);
+  });
+
   it("a row with a switch shows no chevron and no link", () => {
     const html = renderToStaticMarkup(
       <ListRow

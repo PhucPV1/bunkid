@@ -47,7 +47,7 @@ export const CATEGORIES: Record<LogType, Category> = {
   tummy: category("tummy", "cat-tummy", "smile", "Nằm sấp"),
   medicine: category("medicine", "cat-med", "pill", "Thuốc"),
   temperature: category("temperature", "cat-temp", "thermo", "Nhiệt độ"),
-  solids: category("solids", "cat-bottle", "bowl", "Ăn dặm"),
+  solids: category("solids", "cat-solids", "bowl", "Ăn dặm"),
   water: category("water", "cat-pump", "glass", "Uống nước"),
   bath: category("bath", "cat-bath", "bath", "Tắm"),
   note: category("note", "cat-tummy", "doc", "Ghi chú"),
@@ -80,6 +80,7 @@ export const CATEGORY_CHIP: Record<CategoryToken, string> = {
   "cat-med": "bg-cat-med/15 text-cat-med",
   "cat-temp": "bg-cat-temp/15 text-cat-temp",
   "cat-bath": "bg-cat-bath/15 text-cat-bath",
+  "cat-solids": "bg-cat-solids/15 text-cat-solids",
 };
 
 // Spec 2026-12-24 D20: the fill of a tile of the Lớn lên page, the category
@@ -96,6 +97,7 @@ export const CATEGORY_TINT: Record<CategoryToken, string> = {
   "cat-med": "bg-bg bg-linear-to-b from-cat-med/10 to-cat-med/10",
   "cat-temp": "bg-bg bg-linear-to-b from-cat-temp/10 to-cat-temp/10",
   "cat-bath": "bg-bg bg-linear-to-b from-cat-bath/10 to-cat-bath/10",
+  "cat-solids": "bg-bg bg-linear-to-b from-cat-solids/10 to-cat-solids/10",
 };
 
 // Spec 2026-12-24 R9: a running art-icon tile keeps its tint and gains a ring
@@ -110,4 +112,5 @@ export const CATEGORY_RING: Record<CategoryToken, string> = {
   "cat-med": "ring-[3px] ring-cat-med/45",
   "cat-temp": "ring-[3px] ring-cat-temp/45",
   "cat-bath": "ring-[3px] ring-cat-bath/45",
+  "cat-solids": "ring-[3px] ring-cat-solids/45",
 };

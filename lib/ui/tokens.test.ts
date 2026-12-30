@@ -70,6 +70,38 @@ describe("globals.css matches lib/ui/tokens.ts", () => {
   });
 });
 
+// Spec 2026-12-30 R25: the orange of Ăn dặm, theme by theme.
+const SOLIDS = {
+  light: "#B5490B",
+  rose: "#A3420A",
+  peach: "#A3420A",
+  lavender: "#A3420A",
+  sea: "#A3420A",
+  dark: "#FFA366",
+  night: "#D9895C",
+} as const;
+
+describe("cat-solids, the orange of Ăn dặm (spec 2026-12-30 R25)", () => {
+  it("A1 C1: has the spec's colour in each of the seven themes", () => {
+    expect(
+      Object.fromEntries(
+        THEME_NAMES.map((name) => [name, THEMES[name]["cat-solids"]]),
+      ),
+    ).toEqual(SOLIDS);
+  });
+
+  it("A1 C2: every colour block of globals.css declares it with that value", () => {
+    expect(
+      Object.fromEntries(
+        THEME_NAMES.map((name) => [
+          name,
+          block(OPENERS[name])["cat-solids"]?.toUpperCase(),
+        ]),
+      ),
+    ).toEqual(SOLIDS);
+  });
+});
+
 const LEGACY = [
   "surface",
   "soft",

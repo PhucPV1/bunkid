@@ -121,12 +121,19 @@ describe("QuickEntrySheet", () => {
     } as LogRow;
     const html = render({ type: "solids", recentLogs: [chao] });
     expect(html).toContain(">Ăn dặm</h2>");
-    expect(html).toContain("bg-cat-bottle/15 text-cat-bottle");
+    expect(html).toContain("bg-cat-solids/15 text-cat-solids");
     expect(html).toContain(artMark("solids"));
     expect(html).toContain(">Cháo bí đỏ</button>");
     expect(html.indexOf(">Phản ứng (nếu có)</span>")).toBeLessThan(
       html.indexOf(">Lúc nào?</span>"),
     );
+  });
+
+  // Spec 2026-12-30 R26.
+  it("A1 C8: the Ăn dặm sheet wears its own orange, no longer the bottle's colour", () => {
+    const html = render({ type: "solids" });
+    expect(html).toContain("bg-cat-solids/15 text-cat-solids");
+    expect(html).not.toContain("bg-cat-bottle/15 text-cat-bottle");
   });
 
   it("spec 2026-11-27 §4.1: no symptom fields here; Lưu is never off up front", () => {

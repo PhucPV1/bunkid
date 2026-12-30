@@ -58,6 +58,16 @@ describe("QuickActionGrid", () => {
       expect(html).not.toContain(`d="${ICON_PATHS[icon]}"`);
   });
 
+  // Spec 2026-12-30 R26.
+  it("A1 C9: the Ăn dặm tile wears the orange of Ăn dặm", () => {
+    const tiles = html
+      .split("<button")
+      .filter((part) => part.includes(">Ăn dặm</span>"));
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]).toContain("bg-cat-solids/15 text-cat-solids");
+    expect(tiles[0]).not.toContain("bg-cat-bottle/15");
+  });
+
   // Spec 2026-11-19 §5.4.
   it("draws Bấm giờ as one row of five 58 px round buttons, like the home page", () => {
     const timers = sectionsOf(html)[2];

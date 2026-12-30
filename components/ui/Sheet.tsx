@@ -42,6 +42,7 @@ const CHIP: Record<CategoryToken, string> = {
   "cat-med": "bg-cat-med/15 text-cat-med",
   "cat-temp": "bg-cat-temp/15 text-cat-temp",
   "cat-bath": "bg-cat-bath/15 text-cat-bath",
+  "cat-solids": "bg-cat-solids/15 text-cat-solids",
 };
 
 const BOTTOM_PAD = "pb-[calc(20px+env(safe-area-inset-bottom))]";

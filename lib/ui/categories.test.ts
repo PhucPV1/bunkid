@@ -33,7 +33,7 @@ describe("log categories", () => {
       tummy: { token: "cat-tummy", icon: "smile", label: "Nằm sấp" },
       medicine: { token: "cat-med", icon: "pill", label: "Thuốc" },
       temperature: { token: "cat-temp", icon: "thermo", label: "Nhiệt độ" },
-      solids: { token: "cat-bottle", icon: "bowl", label: "Ăn dặm" },
+      solids: { token: "cat-solids", icon: "bowl", label: "Ăn dặm" },
       water: { token: "cat-pump", icon: "glass", label: "Uống nước" },
       bath: { token: "cat-bath", icon: "bath", label: "Tắm" },
       note: { token: "cat-tummy", icon: "doc", label: "Ghi chú" },
@@ -64,6 +64,16 @@ describe("log categories", () => {
     }
   });
 
+  // Spec 2026-12-30 R26: Ăn dặm has its own orange; icon, art and label stay.
+  it("A1 C5: solids wears cat-solids with the bowl, its art and its label", () => {
+    expect(CATEGORIES.solids).toEqual({
+      token: "cat-solids",
+      icon: "bowl",
+      art: "solids",
+      label: "Ăn dặm",
+    });
+  });
+
   it("categoryOf falls back to a neutral category for an unknown type", () => {
     expect(categoryOf("sleep")).toBe(CATEGORIES.sleep);
     expect(categoryOf("vaccine")).toEqual({
@@ -87,13 +97,13 @@ describe("log categories", () => {
 describe("category class maps", () => {
   it("CATEGORY_CHIP tints every category with its own colour", () => {
     expect(CATEGORY_CHIP["cat-feed"]).toBe("bg-cat-feed/15 text-cat-feed");
-    expect(Object.keys(CATEGORY_CHIP)).toHaveLength(9);
+    expect(Object.keys(CATEGORY_CHIP)).toHaveLength(10);
   });
 
   // Spec 2026-12-24 R9: the mark of a running timer on an art-icon tile.
   it("CATEGORY_RING rings every category in its colour, without a fill", () => {
     expect(CATEGORY_RING["cat-sleep"]).toBe("ring-[3px] ring-cat-sleep/45");
-    expect(Object.keys(CATEGORY_RING)).toHaveLength(9);
+    expect(Object.keys(CATEGORY_RING)).toHaveLength(10);
     for (const classes of Object.values(CATEGORY_RING))
       expect(classes).not.toContain("bg-");
   });
@@ -103,11 +113,24 @@ describe("category class maps", () => {
     expect(CATEGORY_TINT["cat-temp"]).toBe(
       "bg-bg bg-linear-to-b from-cat-temp/10 to-cat-temp/10",
     );
-    expect(Object.keys(CATEGORY_TINT)).toHaveLength(9);
+    expect(Object.keys(CATEGORY_TINT)).toHaveLength(10);
     for (const [token, classes] of Object.entries(CATEGORY_TINT))
       expect(classes).toBe(
         `bg-bg bg-linear-to-b from-${token}/10 to-${token}/10`,
       );
+  });
+
+  // Spec 2026-12-30 R25.
+  it("A1 C6: each of the three maps has a cat-solids line, ten lines in all", () => {
+    expect(CATEGORY_CHIP["cat-solids"]).toBe(
+      "bg-cat-solids/15 text-cat-solids",
+    );
+    expect(CATEGORY_TINT["cat-solids"]).toBe(
+      "bg-bg bg-linear-to-b from-cat-solids/10 to-cat-solids/10",
+    );
+    expect(CATEGORY_RING["cat-solids"]).toBe("ring-[3px] ring-cat-solids/45");
+    for (const map of [CATEGORY_CHIP, CATEGORY_TINT, CATEGORY_RING])
+      expect(Object.keys(map)).toHaveLength(10);
   });
 
   // Spec 2026-12-24 R16: the solid fills of the line-icon circles are gone.

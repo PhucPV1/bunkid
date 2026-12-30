@@ -144,6 +144,49 @@ describe("HistoryList", () => {
     expect(html.match(/aria-label="Chờ đồng bộ"/g)).toHaveLength(1);
   });
 
+  // Spec 2026-12-30 R26.
+  it("A1 C10: the row of an old-style Ăn dặm meal wears the orange of Ăn dặm", () => {
+    const meal = log(
+      "m1",
+      "solids",
+      "2026-11-14T03:30:00.000Z",
+      "2026-11-14T03:30:00.000Z",
+      { food: "Cháo bí đỏ", amount: "some", isNew: false },
+    );
+    const html = renderToStaticMarkup(
+      <HistoryList
+        groups={[
+          {
+            day: "2026-11-14",
+            summary: "1 cữ",
+            symptoms: [],
+            periods: [
+              {
+                key: "morning",
+                label: "Sáng · 6–12 giờ",
+                summary: "1 cữ",
+                logs: [bottle, meal],
+                kind: "logs",
+                open: true,
+              },
+            ],
+          },
+        ]}
+        now={NOW}
+        nameOf={() => "Ba"}
+        pending={new Set()}
+        onOpen={() => {}}
+        onToggle={() => {}}
+      />,
+    );
+    const rows = html
+      .split("<button")
+      .filter((part) => part.includes("Ăn dặm · Cháo bí đỏ · vừa"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain("bg-cat-solids/15 text-cat-solids");
+    expect(rows[0]).not.toContain("bg-cat-bottle/15");
+  });
+
   // Spec 2026-11-27 (Nhật ký theo buổi) §4.1.
   it("symptom rows come first, read Cả ngày, and sit outside every period", () => {
     const html = render();

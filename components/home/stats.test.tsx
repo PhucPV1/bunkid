@@ -180,6 +180,31 @@ describe("RecentCard", () => {
     expect(html).not.toContain(">11:00</span>");
   });
 
+  // Spec 2026-12-30 R26.
+  it("A1 C10: the row of an old-style Ăn dặm meal wears the orange of Ăn dặm", () => {
+    const meal = {
+      ...bottle(2),
+      id: "m1",
+      type: "solids",
+      details: { food: "Cháo bí đỏ", amount: "some", isNew: false },
+    } as LogRow;
+    const html = renderToStaticMarkup(
+      <RecentCard
+        logs={[bottle(1), meal]}
+        now={NOW}
+        nameOf={() => "Ba"}
+        pending={new Set()}
+        onOpen={() => {}}
+      />,
+    );
+    const rows = html
+      .split("<button")
+      .filter((part) => part.includes("Ăn dặm · Cháo bí đỏ · vừa"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain("bg-cat-solids/15 text-cat-solids");
+    expect(rows[0]).not.toContain("bg-cat-bottle/15");
+  });
+
   // Spec 2026-12-16 R34 (T14).
   it("every row is a button with a chevron that opens its log", () => {
     const logs = [1, 2, 3, 4, 5, 6, 7].map(bottle);
