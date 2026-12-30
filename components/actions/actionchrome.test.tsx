@@ -162,3 +162,28 @@ describe("ActionChrome action sheet groups", () => {
     expect(groupTitles(html)).toEqual(["Khác"]);
   });
 });
+
+// Spec 2026-12-30 R6, R31 (T9): the sheet reads the phase of Ăn dặm from the
+// shared context.
+describe("ActionChrome and the phase of Ăn dặm", () => {
+  const sectionOf = (html: string, title: string) =>
+    html
+      .split("<section")
+      .slice(1)
+      .find((part) => part.includes(`>${title}</h3>`)) ?? "";
+
+  it("B4a C10: Ăn dặm is a tile of Ghi nhanh while the context says the phase is open, of Khác while it says it is not", () => {
+    sheet.state = { actionSheetOpen: true, weaningOpen: true };
+    const open = render();
+    expect(open).toContain('aria-expanded="true"');
+    expect(sectionOf(open, "Ghi nhanh")).toContain(">Ăn dặm</span>");
+    expect(sectionOf(open, "Khác")).not.toContain("Ăn dặm");
+    expect(open.match(/>Ăn dặm<\/span>/g)).toHaveLength(1);
+
+    sheet.state = { actionSheetOpen: true, weaningOpen: false };
+    const closed = render();
+    expect(sectionOf(closed, "Khác")).toContain(">Ăn dặm</span>");
+    expect(sectionOf(closed, "Ghi nhanh")).not.toContain("Ăn dặm");
+    expect(closed.match(/>Ăn dặm<\/span>/g)).toHaveLength(1);
+  });
+});

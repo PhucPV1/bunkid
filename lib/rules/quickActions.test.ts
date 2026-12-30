@@ -8,6 +8,7 @@ import {
   NEXT_SIDE_LABEL,
   QUICK_ACTION_GROUPS,
   QUICK_ACTIONS,
+  quickActionsFor,
   sheetGroups,
   shouldAskPumpAmounts,
   tileLabel,
@@ -115,6 +116,55 @@ describe("QUICK_ACTIONS", () => {
       kind: "instant",
       category: "temperature",
       instant: "temperature",
+    });
+  });
+});
+
+// Spec 2026-12-30 R31 (T9): where the phase of Ăn dặm is open, the "+" sheet
+// has Ăn dặm in "Ghi nhanh", right after Thay tã. QUICK_ACTIONS never changes.
+describe("quickActionsFor", () => {
+  const labelsOf = (actions: typeof QUICK_ACTIONS, group: string) =>
+    actions.filter((a) => a.group === group).map((a) => a.label);
+
+  it("B4a C5: where the phase is not open it is QUICK_ACTIONS itself, not a copy", () => {
+    expect(quickActionsFor(false)).toBe(QUICK_ACTIONS);
+  });
+
+  it("B4a C6: where the phase is open Ăn dặm is the third of Ghi nhanh, and QUICK_ACTIONS is left as it was", () => {
+    const before = structuredClone(QUICK_ACTIONS);
+    const open = quickActionsFor(true);
+    expect(open).not.toBe(QUICK_ACTIONS);
+    expect(open).toHaveLength(14);
+    expect(new Set(open.map((a) => a.key)).size).toBe(14);
+    expect(labelsOf(open, "quick")).toEqual([
+      "Bú bình",
+      "Thay tã",
+      "Ăn dặm",
+      "Thuốc",
+      "Tắm",
+    ]);
+    expect(labelsOf(open, "other")).toEqual([
+      "Triệu chứng",
+      "Nhiệt độ",
+      "Uống nước",
+      "Ghi chú",
+    ]);
+    // The timers are the very entries of QUICK_ACTIONS, in their order.
+    expect(open.filter((a) => a.group === "timer")).toEqual(
+      QUICK_ACTIONS.slice(0, 5),
+    );
+    // Every other entry is the original too; Ăn dặm differs in its group alone.
+    for (const action of open.filter((a) => a.key !== "solids"))
+      expect(QUICK_ACTIONS, action.key).toContain(action);
+    expect(open.find((a) => a.key === "solids")).toEqual({
+      ...byKey("solids"),
+      group: "quick",
+    });
+    expect(QUICK_ACTIONS).toEqual(before);
+    expect(QUICK_ACTIONS[11]).toMatchObject({
+      key: "solids",
+      label: "Ăn dặm",
+      group: "other",
     });
   });
 });

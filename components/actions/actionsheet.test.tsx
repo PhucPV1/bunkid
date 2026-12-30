@@ -220,6 +220,109 @@ describe("QuickActionGrid groups", () => {
   });
 });
 
+// Spec 2026-12-30 R6, R31, R32 (T9): where the phase of Ăn dặm is open, Ăn dặm
+// is a tile of "Ghi nhanh", which then has five tiles on two rows.
+describe("QuickActionGrid and the phase of Ăn dặm", () => {
+  const tileLabels = (html: string) =>
+    [...html.matchAll(/font-semibold whitespace-nowrap">([^<]+)<\/span>/g)].map(
+      (m) => m[1],
+    );
+
+  it("B4a G3: without `weaningOpen`, and with it false, Ăn dặm is the third tile of Khác", () => {
+    const plain = renderToStaticMarkup(
+      <QuickActionGrid running={[]} onPick={() => {}} />,
+    );
+    const off = renderToStaticMarkup(
+      <QuickActionGrid running={[]} onPick={() => {}} weaningOpen={false} />,
+    );
+    expect(off).toBe(plain);
+    const [other, quick] = sectionsOf(plain);
+    expect(tileLabels(other)).toEqual([
+      "Triệu chứng",
+      "Nhiệt độ",
+      "Ăn dặm",
+      "Uống nước",
+      "Ghi chú",
+    ]);
+    expect(tileLabels(quick)).toEqual(["Bú bình", "Thay tã", "Thuốc", "Tắm"]);
+  });
+
+  it("B4a C7: with `weaningOpen`, Ghi nhanh has five tiles with Ăn dặm third and Khác has four without it", () => {
+    const html = renderToStaticMarkup(
+      <QuickActionGrid running={[]} onPick={() => {}} weaningOpen />,
+    );
+    expect(titlesOf(html)).toEqual(["Khác", "Ghi nhanh", "Bấm giờ"]);
+    const [other, quick, timers] = sectionsOf(html);
+    // Five tiles in the same four columns: the fifth starts a second row.
+    expect(quick).toContain('<div class="grid grid-cols-4 gap-2">');
+    expect(quick.match(/<button/g)).toHaveLength(5);
+    expect(tileLabels(quick)).toEqual([
+      "Bú bình",
+      "Thay tã",
+      "Ăn dặm",
+      "Thuốc",
+      "Tắm",
+    ]);
+    expect(other).toContain('<div class="grid grid-cols-4 gap-2">');
+    expect(other.match(/<button/g)).toHaveLength(4);
+    expect(tileLabels(other)).toEqual([
+      "Triệu chứng",
+      "Nhiệt độ",
+      "Uống nước",
+      "Ghi chú",
+    ]);
+    expect(other).not.toContain("Ăn dặm");
+    const solids = quick.split("<button")[3];
+    expect(solids).toContain(">Ăn dặm</span>");
+    expect(solids).toMatch(/h-\[84px\][^"]*rounded-\[20px\]/);
+    expect(solids).toContain("rounded-full bg-cat-solids/15 text-cat-solids");
+    expect(solids).toContain(artMark("solids"));
+    // The timers and the count of tiles are as before.
+    expect(timers.match(/<button/g)).toHaveLength(5);
+    expect(html.match(/<button/g)).toHaveLength(14);
+    expect(html.match(/>Ăn dặm<\/span>/g)).toHaveLength(1);
+  });
+
+  it("B4a C8: with `weaningOpen`, the third tile of Ghi nhanh reports the Ăn dặm action", () => {
+    const onPick = vi.fn();
+    const sections = hostElements(
+      QuickActionGrid({ running: [], onPick, weaningOpen: true }),
+      "section",
+    );
+    expect(sections).toHaveLength(3);
+    const tiles = hostElements(sections[1], "button");
+    expect(tiles).toHaveLength(5);
+    (tiles[2].props.onClick as () => void)();
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        key: "solids",
+        kind: "instant",
+        instant: "solids",
+      }),
+    );
+  });
+
+  it("B4a C9: with `weaningOpen`, a sheet of Khác alone has four tiles and no Ăn dặm", () => {
+    const html = renderToStaticMarkup(
+      <QuickActionGrid
+        running={[]}
+        onPick={() => {}}
+        weaningOpen
+        groups={["other"]}
+      />,
+    );
+    expect(titlesOf(html)).toEqual(["Khác"]);
+    expect(html.match(/<button/g)).toHaveLength(4);
+    expect(tileLabels(html)).toEqual([
+      "Triệu chứng",
+      "Nhiệt độ",
+      "Uống nước",
+      "Ghi chú",
+    ]);
+    expect(html).not.toContain("Ăn dặm");
+  });
+});
+
 describe("ActionSheetView", () => {
   it("is a floating sheet titled for the baby, without the old clock legend", () => {
     const html = renderToStaticMarkup(

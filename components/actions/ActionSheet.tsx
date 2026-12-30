@@ -9,7 +9,7 @@ import {
   isActionRunning,
   isSuggestedSide,
   NEXT_SIDE_LABEL,
-  QUICK_ACTIONS,
+  quickActionsFor,
   sheetGroups,
   tileLabel,
   type QuickAction,
@@ -25,12 +25,16 @@ import { useQuickActions } from "./QuickActions";
 // 84 px tiles, four to a row. Every label stays on one line at 375 px.
 // Spec 2026-11-26 §3.3: tile labels are 11 px, so the longest one, "Triệu chứng",
 // keeps clear of the tile's edge at 375 px; the timer row keeps 12 px.
+// Spec 2026-12-30 R31: where the phase of Ăn dặm is open, Ăn dặm is a tile of
+// "Ghi nhanh"; its five tiles fall on two rows of the same grid. The phase
+// comes as a prop: this component has no hook.
 export function QuickActionGrid({
   running,
   onPick,
   suggestSide = null,
   groups,
   onLate,
+  weaningOpen,
 }: {
   running: RunningLog[];
   onPick: (action: QuickAction) => void;
@@ -40,7 +44,10 @@ export function QuickActionGrid({
   groups?: QuickActionGroup[];
   // Spec 2026-12-13 R34: opens "Ghi sau"; the button sits beside "Bấm giờ".
   onLate?: () => void;
+  // Whether the phase of Ăn dặm on this device is open (R31).
+  weaningOpen?: boolean;
 }) {
+  const actions = quickActionsFor(weaningOpen === true);
   // Like TimerButtons: a running timer's label is "Dừng" (spec 2026-12-24
   // lần 2, R71); "Dừng …" with its name is read out.
   const roundButton = (action: QuickAction) => {
@@ -131,9 +138,9 @@ export function QuickActionGrid({
                 timers ? "grid grid-cols-5 gap-1" : "grid grid-cols-4 gap-2"
               }
             >
-              {QUICK_ACTIONS.filter((action) => action.group === group).map(
-                timers ? roundButton : tile,
-              )}
+              {actions
+                .filter((action) => action.group === group)
+                .map(timers ? roundButton : tile)}
             </div>
           </section>
         );
@@ -151,6 +158,7 @@ export function ActionSheetView({
   suggestSide = null,
   groups,
   onLate,
+  weaningOpen,
 }: {
   open: boolean;
   onClose: () => void;
@@ -160,6 +168,7 @@ export function ActionSheetView({
   suggestSide?: BreastSide | null;
   groups?: QuickActionGroup[];
   onLate?: () => void;
+  weaningOpen?: boolean;
 }) {
   return (
     <Sheet
@@ -174,6 +183,7 @@ export function ActionSheetView({
         suggestSide={suggestSide}
         groups={groups}
         onLate={onLate}
+        weaningOpen={weaningOpen}
       />
     </Sheet>
   );
@@ -200,6 +210,7 @@ export function ActionSheet({
       running={actions.running}
       suggestSide={actions.suggestSide}
       groups={groups}
+      weaningOpen={actions.weaningOpen}
       onLate={() => {
         onClose();
         actions.openLate();

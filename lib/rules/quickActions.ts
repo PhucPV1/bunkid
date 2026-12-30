@@ -180,6 +180,25 @@ export const QUICK_ACTIONS: QuickAction[] = [
   },
 ];
 
+// Spec 2026-12-30 R31: where the phase of Ăn dặm is open a meal is logged every
+// day, so in the "+" sheet Ăn dặm sits in "Ghi nhanh", right after Thay tã.
+// QUICK_ACTIONS itself never changes: the home page's timer row reads it.
+function withSolidsInQuick(): QuickAction[] {
+  const solids = QUICK_ACTIONS.find((action) => action.key === "solids");
+  if (!solids) return QUICK_ACTIONS;
+  const moved: QuickAction = { ...solids, group: "quick" };
+  return QUICK_ACTIONS.filter((action) => action !== solids).flatMap(
+    (action) => (action.key === "diaper" ? [action, moved] : [action]),
+  );
+}
+const OPEN_QUICK_ACTIONS = withSolidsInQuick();
+
+// R31: the actions of the "+" sheet. open: Ăn dặm sits in "Ghi nhanh", right
+// after Thay tã. Not open: QUICK_ACTIONS itself.
+export function quickActionsFor(open: boolean): QuickAction[] {
+  return open ? OPEN_QUICK_ACTIONS : QUICK_ACTIONS;
+}
+
 export function isActionRunning(
   action: QuickAction,
   running: RunningLog[],
