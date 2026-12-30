@@ -150,6 +150,10 @@ export type QuickActionsValue = {
   // and closes when the hold ends; without (a timer that was running) it
   // only says what was deleted.
   showDeleted: (message: string, held: HeldDelete | null) => void;
+  // Spec 2026-12-30 R1, R5: whether the phase of Ăn dặm on this device is
+  // "open". Worked out here once, for the screens whose rows and grids must
+  // stay free of hooks.
+  weaningOpen: boolean;
 };
 
 const QuickActionsContext = createContext<QuickActionsValue | null>(null);
@@ -186,6 +190,9 @@ export function QuickActionsProvider({
   const [heldToast, setHeldToast] = useState<UndoToast | null>(null);
   const [late, setLate] = useState(false);
   const [stopAt, setStopAt] = useState<LogRow | null>(null);
+  // Only the phase: the two queries of Ăn dặm belong to the sheets that open
+  // (spec 2026-12-30 R18).
+  const weaningOpen = useWeaningPhase(baby.dob, member.role) === "open";
 
   const rows = logs.data ?? [];
   const running = toRunning(rows);
@@ -295,6 +302,7 @@ export function QuickActionsProvider({
     openStopAt: setStopAt,
     showUndo,
     showDeleted,
+    weaningOpen,
   };
 
   return (

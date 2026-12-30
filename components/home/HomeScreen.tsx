@@ -206,6 +206,7 @@ export function HomeScreen({
           />
 
           <QuickLogGrid
+            solids={actions.weaningOpen}
             onInstant={(type) => actions.openInstant(type)}
             onMore={() => actions.openActionSheet(["other"])}
           />

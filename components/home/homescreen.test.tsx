@@ -18,6 +18,11 @@ const state = vi.hoisted(() => ({
   busy: false,
   // The handler HomeScreen gave to the "Khác" button.
   onMore: null as ((event?: unknown) => void) | null,
+  // Everything it handed the "Ghi nhanh" row.
+  grid: null as Record<string, unknown> | null,
+  // Whether the context says the phase of Ăn dặm is open; undefined leaves the
+  // field out, as a context from before plan B4a would.
+  weaningOpen: undefined as boolean | undefined,
   // The baby's illness episodes (useEpisodes) and the open one's logs.
   episodes: { data: undefined } as { data: EpisodeRow[] | undefined },
   rangeLogs: { data: undefined } as { data: LogRow[] | undefined },
@@ -90,6 +95,9 @@ vi.mock("@/components/actions/QuickActions", () => ({
     openStopAt,
     showUndo,
     showDeleted,
+    ...(state.weaningOpen === undefined
+      ? {}
+      : { weaningOpen: state.weaningOpen }),
   }),
 }));
 vi.mock("@/components/history/LogSheets", async (importOriginal) => {
@@ -109,6 +117,7 @@ vi.mock("./QuickLogGrid", async (importOriginal) => {
   return {
     QuickLogGrid: (props: Props) => {
       state.onMore = props.onMore;
+      state.grid = props;
       return actual.QuickLogGrid(props);
     },
   };
@@ -246,6 +255,8 @@ beforeEach(() => {
   state.actionError = null;
   state.busy = false;
   state.onMore = null;
+  state.grid = null;
+  state.weaningOpen = undefined;
   state.episodes = { data: undefined };
   state.rangeLogs = { data: undefined };
   state.stored = {};
@@ -613,6 +624,33 @@ describe("HomeScreen with logs", () => {
     loaded(DAY);
     state.onMore?.({ type: "click" });
     expect(openActionSheet.mock.calls).toEqual([[["other"]]]);
+  });
+});
+
+// Spec 2026-12-30 R30, R32, R107 (T9): the "Ghi nhanh" row follows the phase
+// of Ăn dặm that the context reports.
+describe("HomeScreen and the six tiles of Ghi nhanh", () => {
+  it("B4a G2: the handler the row gets opens the sheet of the type it is called with, Ăn dặm too", () => {
+    loaded(DAY);
+    (state.grid?.onInstant as (type: string) => void)("solids");
+    expect(openInstant).toHaveBeenCalledExactlyOnceWith("solids");
+  });
+
+  it("B4a C4: six 52 px tiles while the context says the phase is open, the five 58 px tiles without that field", () => {
+    state.weaningOpen = true;
+    const open = loaded(DAY);
+    expect(state.grid?.solids).toBe(true);
+    expect(open.match(/size-\[52px\]/g)).toHaveLength(6);
+    // The timer row keeps its five.
+    expect(open.match(/size-\[58px\]/g)).toHaveLength(5);
+    expectInOrder(open, [">Bấm giờ<", ">Ghi nhanh<", ">Ăn dặm</span>"]);
+
+    state.weaningOpen = undefined;
+    const closed = loaded(DAY);
+    expect(state.grid?.solids).not.toBe(true);
+    expect(closed).not.toContain("size-[52px]");
+    expect(closed.match(/size-\[58px\]/g)).toHaveLength(10);
+    expect(closed).not.toContain(">Ăn dặm</span>");
   });
 });
 

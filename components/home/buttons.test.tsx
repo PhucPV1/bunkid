@@ -207,6 +207,97 @@ describe("QuickLogGrid", () => {
   });
 });
 
+// Spec 2026-12-30 R30 (T9): where the phase of Ăn dặm is open the row has six
+// smaller tiles with Ăn dặm third; anywhere else it is the row pinned above.
+describe("QuickLogGrid and the phase of Ăn dặm", () => {
+  const labelsOf = (html: string) =>
+    [...html.matchAll(/text-xs leading-4 font-medium text-ink">([^<]+)</g)].map(
+      (m) => m[1],
+    );
+
+  it("B4a G1: without `solids`, and with it false, the row is the five 58 px tiles", () => {
+    const plain = renderToStaticMarkup(
+      <QuickLogGrid onInstant={() => {}} onMore={() => {}} />,
+    );
+    const off = renderToStaticMarkup(
+      <QuickLogGrid solids={false} onInstant={() => {}} onMore={() => {}} />,
+    );
+    expect(off).toBe(plain);
+    expect(plain).toContain('<div class="grid grid-cols-5 gap-1">');
+    expect(plain.match(/<button/g)).toHaveLength(5);
+    expect(plain.match(/size-\[58px\][^"]*rounded-\[20px\]/g)).toHaveLength(5);
+    expect(labelsOf(plain)).toEqual([
+      "Thay tã",
+      "Bú bình",
+      "Thuốc",
+      "Tắm",
+      "Khác",
+    ]);
+    expect(plain).not.toContain("Ăn dặm");
+    expect(plain).not.toContain("size-[52px]");
+  });
+
+  it("B4a C1: with `solids` the row is six 52 px tiles with 18 px corners and 34 px art, Ăn dặm third in its orange", () => {
+    const html = renderToStaticMarkup(
+      <QuickLogGrid solids onInstant={() => {}} onMore={() => {}} />,
+    );
+    expect(html).toContain(">Ghi nhanh</h2>");
+    expect(html).toContain('<div class="grid grid-cols-6 gap-1">');
+    expect(html).not.toContain("grid-cols-5");
+    expect(html.match(/<button/g)).toHaveLength(6);
+    expect(labelsOf(html)).toEqual([
+      "Thay tã",
+      "Bú bình",
+      "Ăn dặm",
+      "Thuốc",
+      "Tắm",
+      "Khác",
+    ]);
+    expect(html.match(/size-\[52px\][^"]*rounded-\[18px\]/g)).toHaveLength(6);
+    expect(html).not.toContain("size-[58px]");
+    expect(html).not.toContain("rounded-[20px]");
+    expect(html.match(/width="34" height="34"/g)).toHaveLength(5);
+    expect(html).not.toContain('width="38"');
+    const tiles = html.split("<button").slice(1);
+    expect(tiles[2]).toContain(
+      "rounded-[18px] bg-cat-solids/15 text-cat-solids",
+    );
+    expect(tiles[2]).toContain(artMark("solids"));
+    expect(html.match(/bg-cat-solids\/15/g)).toHaveLength(1);
+    for (const name of ["diaper", "bottle", "med", "bath"] as const)
+      expect(html.split(artMark(name)), name).toHaveLength(2);
+    // Khác keeps its three bold dots at 24 px, on the smaller tile.
+    expect(tiles[5]).toContain("rounded-[18px] bg-muted/15 text-ink");
+    expect(tiles[5]).toContain(`d="${ICON_PATHS.more}"`);
+    expect(tiles[5]).toContain('width="24" height="24"');
+    // The spacing of the row is the one of the five tiles (R33 of lần 2).
+    expect(html).toMatch(/^<section class="flex flex-col gap-2">/);
+    expect(
+      html.match(/<button[^>]*class="flex flex-col items-center gap-1 /g),
+    ).toHaveLength(6);
+  });
+
+  it("B4a C2: with `solids` the first five open their sheet, Ăn dặm third, and Khác calls onMore with no argument", () => {
+    const onInstant = vi.fn();
+    const onMore = vi.fn();
+    const buttons = findElements(
+      QuickLogGrid({ onInstant, onMore, solids: true }),
+      (el) => el.type === "button",
+    );
+    expect(buttons).toHaveLength(6);
+    for (const button of buttons)
+      (button.props.onClick as (event: unknown) => void)({ type: "click" });
+    expect(onInstant.mock.calls).toEqual([
+      ["diaper"],
+      ["bottle"],
+      ["solids"],
+      ["medicine"],
+      ["bath"],
+    ]);
+    expect(onMore.mock.calls).toEqual([[]]);
+  });
+});
+
 // Spec 2026-12-24 (lần 2) R25: one text button beside the "Bấm giờ" title.
 // Its words and what it opens are the caller's.
 describe("TimerButtons 'Quên…' text button", () => {

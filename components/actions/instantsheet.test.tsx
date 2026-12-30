@@ -6,7 +6,11 @@ import { ToastProvider } from "@/components/ui/Toast";
 import type { MealSheet } from "@/components/weaning/MealSheet";
 import type { WeaningPhase } from "@/lib/rules/weaning";
 import type { Baby, FamilyMember } from "@/lib/supabase/rows";
-import { InstantSheet } from "./QuickActions";
+import {
+  InstantSheet,
+  QuickActionsProvider,
+  useQuickActions,
+} from "./QuickActions";
 
 // The phase the device is in, and what the sheet asked the hook with.
 const phase = vi.hoisted(() => ({
@@ -109,5 +113,36 @@ describe("InstantSheet and the phase of Ăn dặm", () => {
     expect(phase.asked.length).toBeGreaterThan(0);
     for (const args of phase.asked)
       expect(args).toEqual(["2026-09-10", "member"]);
+  });
+});
+
+// Spec 2026-12-30 R4, R5, R6 (T9): the provider works the phase out once, and
+// the screens inside it read the answer from the context.
+describe("QuickActionsProvider and the phase of Ăn dặm", () => {
+  it("B4a C3: the context says whether the phase on this device is open, asked with the baby's birth date and the member's own role", () => {
+    const Probe = () => <i>{String(useQuickActions().weaningOpen)}</i>;
+    const read = (now: WeaningPhase) => {
+      phase.now = now;
+      phase.asked = [];
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <ToastProvider>
+            <QuickActionsProvider
+              baby={baby}
+              member={{ ...member, role: "member" }}
+              userId="u1"
+            >
+              <Probe />
+            </QuickActionsProvider>
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+      // No sheet is open, so the provider alone asked, and once.
+      expect(phase.asked, now).toEqual([["2026-09-10", "member"]]);
+      return html;
+    };
+    expect(read("open")).toContain("<i>true</i>");
+    expect(read("preview")).toContain("<i>false</i>");
+    expect(read("closed")).toContain("<i>false</i>");
   });
 });
