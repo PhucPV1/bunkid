@@ -1,0 +1,351 @@
+"use client";
+
+// Temporary page for the final check of Ăn dặm (plan F): copied to app/fixture-f/page.tsx, which is never committed.
+// One real screen for a made-up baby:
+// ?v=home (default) | weaning | tried | road | health | height | settings
+// ?age=<days>: 212 by default, open by age; 170: the reading days
+// ?meals=none: no meal was ever logged; ?first=<days>: how long ago the first meal was (30); ?allergies=<text>
+// ?sick=1: an illness episode is open, and nothing about it was logged for two days; ?fever=1: 38,6°C an hour ago;
+// ?asleep=1: the sleep timer is running
+// ?measure=1: opens each of STATES in two frames, 390×844 and 375×812, looks at it in the seven themes, and leaves
+// what it found in window.report; &break=1: the same on screens broken on purpose
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ActionChrome } from "@/components/actions/ActionChrome";
+import { ChromeVisibilityProvider } from "@/components/actions/ChromeVisibility";
+import { QuickActionsProvider } from "@/components/actions/QuickActions";
+import { HealthScreen } from "@/components/health/HealthScreen";
+import { HeightScreen } from "@/components/height/HeightScreen";
+import { HomeScreen } from "@/components/home/HomeScreen";
+import { SettingsScreen } from "@/components/settings/SettingsScreen";
+import { SyncBarProvider } from "@/components/sync/SyncSlot";
+import { RoadPage } from "@/components/weaning/RoadPage";
+import { TriedPage } from "@/components/weaning/TriedPage";
+import { WeaningPage } from "@/components/weaning/WeaningPage";
+import { loadWhoTable } from "@/lib/content/who";
+import { logsKey } from "@/lib/data/logs";
+import { episodesKey, growthKey } from "@/lib/data/outbox";
+import { ownFoodsKey } from "@/lib/data/ownFoods";
+import { firstSolidsKey, weaningLogsKey } from "@/lib/data/weaning";
+import { statsFetchSince } from "@/lib/rules/dailyStats";
+import { addDays, vnDayRange, vnDayStartMs } from "@/lib/rules/days";
+import { vnDateString } from "@/lib/rules/time";
+import type { Baby, EpisodeRow, FamilyMember, GrowthRow, LogRow, OwnFoodRow } from "@/lib/supabase/rows";
+import { THEME_NAMES } from "@/lib/ui/tokens";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const bowl = (...foods: (string | object)[]) => ({ items: foods.map((food) => (typeof food === "string" ? { id: food } : food)), amount: "some" });
+// Two foods of the family's own: a bought cereal, and a soup nobody has fed yet.
+const PACK = { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01", name: "Bột gói gạo sữa", groups: ["starch", "protein"], allergens: ["milk"] };
+const SOUP = { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e03", name: "Súp bí đỏ hộp", groups: ["veg", "fat"], allergens: ["milk"] };
+// The logs before today, by how many days ago and at what hour.
+const PAST: [daysAgo: number, hour: number, type: string, details: object][] = [
+  [7, 9, "solids", bowl("chao", "thit_lon", "bi_do", "dau_an")],
+  [6, 9, "solids", bowl("chao", "thit_lon", PACK)],
+  [5, 9, "solids", bowl("chao", "sua_chua")],
+  [5, 11, "reaction", { foods: [{ id: "sua_chua" }], signs: ["rash", "swelling"], note: "Nổi quanh miệng sau 20 phút" }],
+  [4, 9, "solids", { food: "Cháo bí đỏ", amount: "little", isNew: false }],
+  [2, 9, "solids", bowl("chao", "thit_bo", "bi_do", "dau_an")],
+  [1, 9, "solids", bowl("chao", "thit_bo")],
+];
+
+// Nothing reaches a server: the page's own QueryClient holds made-up rows and never fetches (`enabled: false`,
+// and what a hook enables itself stays fresh), and the build points at an address nothing listens on. No state
+// below saves anything.
+async function make(q: URLSearchParams) {
+  const userId = "fixture-user-f";
+  const now = new Date();
+  const today = vnDateString(now);
+  const start = vnDayStartMs(today);
+  const iso = (at: number) => new Date(at).toISOString();
+  const baby = { id: "fixture-baby-f", family_id: "fixture-family-f", name: "Bun", sex: "male", dob: addDays(today, -Number(q.get("age") ?? "212")), feed_interval_min: 180, vaccine_choices: {}, father_height_cm: null, mother_height_cm: null, target_height_cm: null, allergies: q.get("allergies") } as unknown as Baby;
+  const member = { user_id: userId, family_id: baby.family_id, role: "owner", display_name: "Mẹ" } as unknown as FamilyMember;
+  const row = (id: string, type: string, at: number, details: object) =>
+    ({ id, baby_id: baby.id, type, started_at: iso(at), ended_at: iso(at), details, note: null, created_by: userId, created_at: iso(at), updated_at: iso(at) }) as unknown as LogRow;
+  const none = q.get("meals") === "none";
+  const meals = none
+    ? []
+    : [
+        // Twenty minutes ago, with two foods for the first time.
+        row("f-today", "solids", now.getTime() - 20 * 60_000, bowl({ id: "trung", fresh: true }, { id: "ca_rot", fresh: true }, "chao")),
+        ...PAST.map(([daysAgo, hour, type, details], i) => row(`f-past-${i}`, type, start - daysAgo * DAY + hour * HOUR, details)),
+      ];
+  if (q.get("fever") === "1") meals.push(row("f-fever", "temperature", now.getTime() - HOUR, { celsius: 38.6, method: "nach" }));
+  if (q.get("asleep") === "1") meals.push({ ...row("f-sleep", "sleep", now.getTime() - 40 * 60_000, {}), ended_at: null });
+  const own = none ? [] : [PACK, SOUP].map((food) => ({ id: food.own, baby_id: baby.id, name: food.name, groups: food.groups, allergens: food.allergens, created_by: userId, created_at: iso(start), updated_at: iso(start) }) as OwnFoodRow);
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, staleTime: Infinity } } });
+  client.setQueryData(logsKey(baby.id), meals.filter((log) => Date.parse(log.started_at) >= now.getTime() - 3 * DAY));
+  client.setQueryData([...logsKey(baby.id), "stats", statsFetchSince(vnDayRange(now, 14))], meals);
+  client.setQueryData(weaningLogsKey(baby.id), meals);
+  client.setQueryData(firstSolidsKey(baby.id), none ? null : iso(start - Number(q.get("first") ?? "30") * DAY + 9 * HOUR));
+  client.setQueryData(ownFoodsKey(baby.id), own);
+  client.setQueryData(["members", baby.family_id], [member]);
+  client.setQueryData(growthKey(baby.id), [{ id: "f-growth", baby_id: baby.id, measured_on: addDays(today, -10), weight_g: 7600, length_cm: 66.5, head_cm: 42.8, created_by: userId, created_at: iso(start), updated_at: iso(start) } as GrowthRow]);
+  for (const indicator of ["wfa", "lhfa", "hcfa"] as const) client.setQueryData(["who", indicator, "boys"], await loadWhoTable(indicator, "boys"));
+  if (q.get("sick") === "1") {
+    const began = iso(start - 3 * DAY + 9 * HOUR);
+    client.setQueryData(episodesKey(baby.id), [{ id: "f-episode", baby_id: baby.id, started_at: began, ended_at: null, created_by: userId, created_at: began, updated_at: began } as EpisodeRow]);
+    client.setQueryData([...logsKey(baby.id), "range", began, "open"], []);
+  }
+  return { baby, member, userId, client };
+}
+type Made = Awaited<ReturnType<typeof make>>;
+
+const VIEWS: Record<string, (made: Made) => ReactNode> = {
+  home: ({ baby, member, userId }) => <HomeScreen baby={baby} member={member} userId={userId} />,
+  weaning: ({ baby, member, userId }) => <WeaningPage baby={baby} member={member} userId={userId} />,
+  tried: ({ baby, member }) => <TriedPage baby={baby} member={member} />,
+  road: ({ baby, member }) => <RoadPage baby={baby} member={member} />,
+  health: ({ baby }) => <HealthScreen baby={baby} />,
+  height: ({ baby, userId }) => <HeightScreen baby={baby} isOwner userId={userId} />,
+  settings: ({ baby, member, userId }) => <SettingsScreen baby={baby} member={member} userId={userId} />,
+};
+
+// What T20 names, and the states of each worth a look: the address, then the buttons to press in turn, by what they
+// read ("css:" and a selector where that changes with the clock).
+const STATES: [name: string, query: string, ...press: string[]][] = [
+  ["Hôm nay", "v=home"],
+  ["Hôm nay, chưa có bữa nào", "v=home&meals=none"],
+  ["Hôm nay, đang tập ăn", "v=home&first=5"],
+  ["Hôm nay, đợt ốm đang mở", "v=home&sick=1"],
+  ["Hôm nay, đang sốt, bé đang ngủ", "v=home&fever=1&asleep=1"],
+  ["Bảng nút cộng", "v=home", "Ghi lại"],
+  ["Phiếu Ăn dặm", "v=home", "Ăn dặm"],
+  ["Phiếu Ăn dặm, đủ bốn nhóm", "v=home", "Ăn dặm", "Cháo", "! Sữa chua", "Bí đỏ", "Dầu ăn"],
+  ["Món của nhà, thêm", "v=home", "Ăn dặm", "Thêm món của nhà", "Tinh bột", "Đạm", "Rau quả", "Chất béo", "Lưu món"],
+  ["Phiếu phản ứng", "v=home", "Ghi phản ứng", "Khó thở"],
+  ["Phiếu phản ứng, không có bữa nào", "v=home&meals=none", "Ghi lại", "Phản ứng"],
+  ["Trang Ăn dặm", "v=weaning"],
+  ["Bản ghi của một bữa", "v=weaning", "css:main ul button"],
+  ["Trang Ăn dặm, đọc trước", "v=weaning&age=170"],
+  ["Bé đã thử", "v=tried&allergies=Dị ứng đạm sữa bò, theo dõi thêm trứng"],
+  ["Hộp nhỏ của một món", "v=tried", "! Sữa chua"],
+  ["Món của nhà, sửa", "v=tried", "✓ Bột gói gạo sữa của nhà", "Sửa món"],
+  ["Món của nhà, hỏi xóa", "v=tried", "✓ Bột gói gạo sữa của nhà", "Sửa món", "Xóa món"],
+  ["Lộ trình", "v=road&allergies=Dị ứng đạm sữa bò, theo dõi thêm trứng"],
+  ["Lộ trình, đọc trước", "v=road&age=170"],
+  ["Lớn lên", "v=health"],
+  ["Lớn lên, đọc trước", "v=health&age=170"],
+  ["Chiều cao", "v=height"],
+  ["Cài đặt", "v=settings&age=170"],
+];
+const SIZES = [[390, 844], [375, 812]] as const;
+// For ?break=1: one fault of each kind, to show that none of them goes unseen.
+const BROKEN = "button { letter-spacing: 4px !important; min-height: 0 !important; height: 24px !important; } h2 { margin-bottom: -28px !important; } main { min-width: 104vw; } .text-muted { opacity: 0.4; }";
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const says = (el: Element) => (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim();
+const rootOf = (doc: Document): Element => [...doc.querySelectorAll('[role="alertdialog"], dialog[open]')].at(-1) ?? doc.querySelector("main") ?? doc.body;
+
+// Colours are painted over one another on one pixel, so every notation the browser computes is read alike.
+const paint = (() => {
+  let ctx: CanvasRenderingContext2D | null = null;
+  return (...layers: string[]) => {
+    ctx ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+    for (const layer of layers) {
+      ctx!.fillStyle = layer;
+      ctx!.fillRect(0, 0, 1, 1);
+    }
+    return [...ctx!.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+})();
+const rgb = (c: number[], alpha = 1) => `rgb(${c.join(" ")} / ${alpha})`;
+const light = (c: number[]) => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: number[], b: number[]) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+
+// How the text of an element reads on what its ancestors paint, over the colour of the page. The blobs of the
+// backdrop and the scene of Hôm nay are not in it. null: over a picture or a real gradient.
+function contrast(win: Window, el: Element): number | null {
+  const chain: Element[] = [];
+  for (let at: Element | null = el; at; at = at.parentElement) chain.unshift(at);
+  let ground = paint("#fff");
+  const groups: { behind: number[]; opacity: number }[] = [];
+  for (const at of chain) {
+    const style = win.getComputedStyle(at);
+    if (Number(style.opacity) < 1) groups.push({ behind: ground, opacity: Number(style.opacity) });
+    if (at.tagName === "DIALOG") ground = paint(rgb(ground), win.getComputedStyle(at, "::backdrop").backgroundColor);
+    ground = paint(rgb(ground), style.backgroundColor);
+    if (style.backgroundImage !== "none") {
+      const stops = new Set(style.backgroundImage.match(/(?:rgba?|oklab|oklch|color)\([^()]*\)/g));
+      if (stops.size !== 1) return null;
+      ground = paint(rgb(ground), [...stops][0]);
+    }
+  }
+  let text = paint(rgb(ground), win.getComputedStyle(el).color);
+  for (const { behind, opacity } of groups.reverse()) {
+    text = paint(rgb(behind), rgb(text, opacity));
+    ground = paint(rgb(behind), rgb(ground, opacity));
+  }
+  return ratio(text, ground);
+}
+
+// The controls that take taps over less than 44 px, across or down. The box alone does not say: a small one may take
+// taps around it. Each is scrolled into view, then felt for from its middle outwards.
+function small(frame: HTMLIFrameElement): [string, string][] {
+  const doc = frame.contentDocument!;
+  return [...rootOf(doc).querySelectorAll("button, a[href], input, textarea")].flatMap((el): [string, string][] => {
+    el.scrollIntoView({ block: "center", inline: "center" });
+    const { left, top, width, height } = el.getBoundingClientRect();
+    if (!width || el.closest(":disabled")) return [];
+    const takes = (dx: number, dy: number) => {
+      const hit = doc.elementFromPoint(left + width / 2 + dx, top + height / 2 + dy);
+      return hit !== null && (el.contains(hit) || (hit.closest("label")?.contains(el) ?? false));
+    };
+    const reach = (dx: number, dy: number) => {
+      let far = 0;
+      while (far < 44 && takes(dx * (far + 1), dy * (far + 1))) far += 1;
+      return far;
+    };
+    const [across, down] = [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)];
+    return across < 43 || down < 43 ? [["vùng bấm nhỏ", `${says(el)} ${across}×${down}`]] : [];
+  });
+}
+
+type Box = { left: number; top: number; right: number; bottom: number };
+const meet = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+const wide = (box: Box) => box.right - box.left;
+const tall = (box: Box) => box.bottom - box.top;
+
+// What is wrong in one frame as it stands: [kind, text] pairs.
+function look(frame: HTMLIFrameElement): [string, string][] {
+  const doc = frame.contentDocument!;
+  const win = frame.contentWindow!;
+  const root = rootOf(doc);
+  const wrong: [string, string][] = [];
+  const page = doc.documentElement;
+  if (page.scrollWidth > page.clientWidth) wrong.push(["trang trượt ngang", `${page.scrollWidth - page.clientWidth} px`]);
+  for (const el of root.querySelectorAll("*")) {
+    const style = win.getComputedStyle(el);
+    // The rows of chips scroll sideways on purpose (R33, R36).
+    if (/auto|scroll/.test(style.overflowX) && el.getAttribute("role") !== "group" && el.scrollWidth > el.clientWidth + 1) wrong.push(["khối trượt ngang", `${el.scrollWidth - el.clientWidth} px`]);
+    if (style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) wrong.push(["cắt bằng dấu ba chấm", says(el)]);
+  }
+  const lines: { node: Node; box: Box; text: string }[] = [];
+  const walk = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const text = (node.textContent ?? "").trim();
+    const parent = node.parentElement;
+    if (!text || !parent) continue;
+    let hidden = false;
+    for (let at: Element | null = parent; at; at = at.parentElement) if (win.getComputedStyle(at).opacity === "0") hidden = true;
+    const range = doc.createRange();
+    range.selectNodeContents(node);
+    const all: Box = range.getBoundingClientRect();
+    if (hidden || wide(all) <= 1) continue;
+    let block: Element = parent;
+    while (win.getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
+    const inside = block.getBoundingClientRect();
+    if (all.left < inside.left - 1 || all.right > inside.right + 1) wrong.push(["chữ tràn khỏi ô", text]);
+    // What of it can be seen: cut by each ancestor that clips. One that clips without scrolling hides it for good.
+    let seen = all;
+    let scrolls = false;
+    for (let at: Element | null = parent; at && at !== root.parentElement; at = at.parentElement) {
+      const { overflowX, overflowY } = win.getComputedStyle(at);
+      if (overflowX === "visible" && overflowY === "visible") continue;
+      const box = at.getBoundingClientRect();
+      if (/auto|scroll/.test(overflowX + overflowY)) scrolls = true;
+      else if (!scrolls && (all.left < box.left - 1 || all.right > box.right + 1 || all.top < box.top - 1 || all.bottom > box.bottom + 1)) wrong.push(["chữ bị che", text]);
+      seen = meet(seen, box);
+    }
+    for (const rect of range.getClientRects()) {
+      const box = meet(rect, seen);
+      if (wide(box) > 1 && tall(box) > 1) lines.push({ node, box, text });
+    }
+    if (parent.closest(":disabled")) continue;
+    const reads = contrast(win, parent);
+    if (reads !== null && reads < 4.5) wrong.push([`tương phản ${reads.toFixed(2)}`, text]);
+  }
+  lines.forEach((a, i) => {
+    for (const b of lines.slice(i + 1)) {
+      const both = meet(a.box, b.box);
+      if (a.node !== b.node && wide(both) > 2 && tall(both) > 3) wrong.push(["chữ đè lên nhau", `${a.text} / ${b.text}`]);
+    }
+  });
+  return wrong;
+}
+
+async function open(host: HTMLElement, query: string, [width, height]: readonly [number, number]) {
+  const frame = Object.assign(document.createElement("iframe"), { title: String(width), width: String(width), height: String(height), src: `/fixture-f?${query}` });
+  // "none": in a row of frames wider than the window each would be squeezed.
+  Object.assign(frame.style, { border: "0", flex: "none" });
+  host.append(frame);
+  for (let i = 0; i < 100 && !frame.contentDocument?.querySelector("main button, main a"); i += 1) await sleep(100);
+  // As on an iPhone, a scroll bar takes no room; and a colour is read once it is there, not on its way.
+  const plain = "* { scrollbar-width: none !important; transition: none !important; }";
+  frame.contentDocument!.head.append(Object.assign(frame.contentDocument!.createElement("style"), { textContent: plain + (location.search.includes("break=1") ? BROKEN : "") }));
+  await frame.contentDocument!.fonts.ready;
+  await sleep(500);
+  return frame;
+}
+
+// Four states at a time. window.report: how many looks were taken, and each thing found once, with where it was.
+async function measure(host: HTMLElement) {
+  const found = new Map<string, Set<string>>();
+  const report = { done: false, states: 0, looks: 0, missing: [] as string[], found: [] as [string, string][] };
+  (window as unknown as { report: typeof report }).report = report;
+  const queue = [...STATES];
+  const work = async () => {
+    for (let state = queue.shift(); state; state = queue.shift()) {
+      const [name, query, ...press] = state;
+      const frames = await Promise.all(SIZES.map((size) => open(host, query, size)));
+      for (const frame of frames) if (String(frame.contentWindow!.innerWidth) !== frame.title) report.missing.push(`${name}: khung ${frame.title} rộng ${frame.contentWindow!.innerWidth}`);
+      for (const text of press) {
+        for (const frame of frames) {
+          const doc = frame.contentDocument!;
+          const from = doc.querySelector("dialog[open]") ? rootOf(doc) : doc;
+          const button = text.startsWith("css:") ? doc.querySelector<HTMLElement>(text.slice(4)) : [...from.querySelectorAll<HTMLElement>("button")].find((one) => says(one) === text);
+          if (!button) report.missing.push(`${name}: ${text}`);
+          button?.click();
+        }
+        await sleep(450);
+      }
+      const note = (frame: HTMLIFrameElement, theme: string, wrong: [string, string][]) => {
+        for (const [kind, text] of wrong) {
+          const key = `${name} · ${kind} · ${text}`;
+          found.set(key, (found.get(key) ?? new Set()).add(`${frame.title} ${theme}`));
+        }
+      };
+      for (const theme of THEME_NAMES) {
+        for (const frame of frames) frame.contentDocument!.documentElement.dataset.theme = theme;
+        await sleep(100);
+        for (const frame of frames) {
+          report.looks += 1;
+          note(frame, theme, look(frame));
+        }
+      }
+      for (const frame of frames) note(frame, "mọi theme", small(frame));
+      for (const frame of frames) frame.remove();
+      report.states += 1;
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
+  report.found = [...found].map(([key, where]) => [key, where.size === SIZES.length * THEME_NAMES.length ? "mọi nơi" : [...where].join(", ")]);
+  report.done = true;
+}
+
+export default function Page() {
+  // Made in the browser only: the page reads its address and the clock.
+  const [made, setMade] = useState<(Made & { view: string }) | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("measure") === "1") void measure(host.current!);
+    else void make(q).then((ready) => setMade({ ...ready, view: q.get("v") ?? "home" }));
+  }, []);
+  if (!made) return <div ref={host} style={{ display: "flex", flexWrap: "wrap", gap: 8 }} />;
+  return (
+    <QueryClientProvider client={made.client}>
+      <QuickActionsProvider baby={made.baby} member={made.member} userId={made.userId}>
+        <ChromeVisibilityProvider>
+          <SyncBarProvider userId={made.userId}>
+            <div className="pb-[120px]">{(VIEWS[made.view] ?? VIEWS.home)(made)}</div>
+          </SyncBarProvider>
+          <ActionChrome babyName={made.baby.name} />
+        </ChromeVisibilityProvider>
+      </QuickActionsProvider>
+    </QueryClientProvider>
+  );
+}
