@@ -48,7 +48,7 @@ describe("BookRows", () => {
 
   it("E2/C7: the label of a row names the group with its dot, and how many of its chips were tried", () => {
     expect(html).toMatch(
-      /<span aria-hidden="true" class="[^"]*\bbg-cat-diaper\b[^"]*"><\/span>Tinh bột ?<span class="font-medium">· đã thử 2 trên 12 món<\/span>/,
+      /<span aria-hidden="true" class="[^"]*\bbg-cat-diaper\b[^"]*"><\/span>Tinh bột <span class="font-medium">· đã thử 2 trên 12 món<\/span>/,
     );
     expect(chips).toHaveLength(12);
   });

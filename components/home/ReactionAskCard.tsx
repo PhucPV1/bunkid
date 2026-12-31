@@ -6,6 +6,9 @@ import { cx } from "@/lib/ui/cx";
 // Spec 2026-12-30 R60: the card on Hôm nay that asks, in the day after a meal
 // with a new food, whether anything was odd. "Không có gì" puts it away on
 // this device; "Ghi phản ứng" opens the sheet with the foods of that meal.
+// It is often the first card of the page and then lies over the foot of the
+// scene, like the status card: the thin glass would leave its small line under
+// 4.5:1 in Tối and Ban đêm.
 export function ReactionAskCard({
   title,
   sub,
@@ -19,7 +22,7 @@ export function ReactionAskCard({
 }) {
   const { art, token } = CATEGORIES.solids;
   return (
-    <section className="glass flex flex-col gap-3 rounded-[26px] p-4">
+    <section className="glass-strong flex flex-col gap-3 rounded-[26px] p-4">
       <div className="flex items-start gap-3">
         <span
           className={cx(

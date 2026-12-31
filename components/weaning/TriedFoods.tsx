@@ -62,7 +62,8 @@ export function BookRows({
               aria-hidden="true"
               className={cx("size-2 rounded-full", FOOD_GROUP_DOT[group])}
             />
-            {foodGroupName(group)}
+            {/* The space is for whoever hears the line read out. */}
+            {`${foodGroupName(group)} `}
             <span className="font-medium">
               {`· đã thử ${tried} trên ${foods.length} món`}
             </span>

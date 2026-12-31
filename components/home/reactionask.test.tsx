@@ -14,6 +14,11 @@ describe("ReactionAskCard", () => {
     const html = renderToStaticMarkup(
       <ReactionAskCard {...TEXT} onNothing={() => {}} onReaction={() => {}} />,
     );
+    // Spec 2026-12-30 §5.3: the first card of Hôm nay lies over the foot of the
+    // scene. On the thin glass its small line read at 3.8:1 in Tối and 3.3:1 in
+    // Ban đêm (measured in Chrome on 2026-12-31); on the strong glass of the
+    // status card it reads at 4.8:1 or more in all seven themes.
+    expect(html).toMatch(/^<section class="glass-strong /);
     expect(html).toMatch(/<span class="[^"]*\bbg-cat-solids\/15\b[^"]*">/);
     expect(html).toContain(artMark("solids"));
     expect(html).toMatch(/<h2 [^>]*>Bun vừa thử trứng lần đầu<\/h2>/);
