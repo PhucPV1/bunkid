@@ -1,6 +1,7 @@
 import { foodById, FOODS } from "@/lib/content/foods";
-import type { LogLike } from "./describeLog";
+import { AMOUNT, lowerNames, type LogLike } from "./describeLog";
 import {
+  detailsSchemas,
   foodKey,
   mealDetails,
   type MealDetails,
@@ -106,6 +107,30 @@ export function mealLine(
     .map((name) => name.toLocaleLowerCase("vi"));
   const fresh = names.length > 0 ? `${names.join(", ")} là món mới` : null;
   return verdict === null && fresh === null ? null : { verdict, fresh };
+}
+
+export const capitalised = (text: string): string =>
+  text.charAt(0).toLocaleUpperCase("vi") + text.slice(1);
+
+// R72: the first line of a meal in the list of a day: its foods in lower case
+// with one capital, or what was typed by hand, then the amount. "Ăn dặm" in
+// place of the foods when the catalogue has none of them any more (R13), and
+// the words of the diary for a meal the schema refuses (R124).
+export function mealTitle(details: unknown): string {
+  const parsed = detailsSchemas.solids.safeParse(details);
+  if (!parsed.success) return "Bản ghi không hợp lệ";
+  const meal = parsed.data;
+  const foods =
+    "items" in meal
+      ? capitalised(
+          lowerNames(
+            meal.items.map((item) =>
+              "id" in item ? foodById(item.id)?.name : item.name,
+            ),
+          ),
+        )
+      : meal.food;
+  return `${foods || "Ăn dặm"} · ${AMOUNT[meal.amount]}`;
 }
 
 // One chip of the chooser: a food, the key it is told apart by, and the row
@@ -274,10 +299,7 @@ export function recentBowls(
     const text = keys
       .map((key) => (names.get(key) ?? "").toLocaleLowerCase("vi"))
       .join(" · ");
-    bowls.push({
-      keys,
-      label: text.charAt(0).toLocaleUpperCase("vi") + text.slice(1),
-    });
+    bowls.push({ keys, label: capitalised(text) });
     if (bowls.length === MAX_BOWLS) break;
   }
   return bowls;

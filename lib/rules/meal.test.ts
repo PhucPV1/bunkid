@@ -8,6 +8,7 @@ import {
   mealChoices,
   mealGroups,
   mealLine,
+  mealTitle,
   mealVerdict,
   missingGroupsText,
   newKeys,
@@ -15,6 +16,7 @@ import {
   ownChoices,
   recentBowls,
 } from "./meal";
+import { bowl, PACK, UNREADABLE_MEAL } from "./testMeals";
 import type { FoodHistory } from "./weaningHistory";
 
 const U = "3f2b6c1e-8a4d-4e2a-9b7c-1d5e6f7a8b9c";
@@ -683,5 +685,35 @@ describe("mealLine", () => {
 
   it("B4a C17: a new food that cannot be read, on a learning day, leaves nothing to say", () => {
     expect(mealLine(meal([{ id: "mon_da_bo", fresh: true }]), true)).toBeNull();
+  });
+});
+
+// Spec 2026-12-30 R72, R13, R124: what the first line of a meal says in the
+// list of the page Ăn dặm.
+describe("mealTitle", () => {
+  it("C1/C6: the foods with one capital, or what was typed, then the amount; a meal that cannot be read says so", () => {
+    expect(mealTitle(bowl("chao", "thit_lon", "bi_do"))).toBe(
+      "Cháo, thịt lợn, bí đỏ · vừa",
+    );
+    expect(
+      mealTitle({
+        items: [PACK, { id: "ngo", fresh: true }],
+        amount: "little",
+      }),
+    ).toBe("Bột gói gạo sữa, ngô · ít");
+    // No food the catalogue still has: the words of the diary.
+    expect(mealTitle({ items: [{ id: "mon_da_bo" }], amount: "lots" })).toBe(
+      "Ăn dặm · nhiều",
+    );
+    // A typed meal is its food and its amount alone: the diary says the rest.
+    expect(
+      mealTitle({
+        food: "Cháo bí đỏ",
+        amount: "some",
+        isNew: true,
+        reaction: "nổi mẩn",
+      }),
+    ).toBe("Cháo bí đỏ · vừa");
+    expect(mealTitle(UNREADABLE_MEAL)).toBe("Bản ghi không hợp lệ");
   });
 });

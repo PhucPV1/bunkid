@@ -43,6 +43,16 @@ export const HEALTH_GROWTH: NavItem = {
   art: "growth",
 };
 
+// Spec 2026-12-30 R70: the Ăn dặm page, a page of the Lớn lên tab with every
+// page under its address.
+export const HEALTH_WEANING: NavItem = {
+  label: "Ăn dặm",
+  href: "/an-dam",
+  icon: "bowl",
+  color: "cat-solids",
+  art: "solids",
+};
+
 // Spec 2026-12-24 R44–R47: the four tiles under the growth card, in order.
 export type GrowTileKey = "vaccine" | "milestones" | "memories" | "stats";
 export type GrowTileItem = {
@@ -149,6 +159,7 @@ const HEALTH_PREFIXES = [
   "/kham-pha",
   "/cam-nang",
   HEALTH_GROWTH.href,
+  HEALTH_WEANING.href,
   ...HEALTH_TILES.map((item) => item.href),
 ];
 
@@ -200,6 +211,7 @@ const BACK_DEFAULT = {
   "/nhac": BACK_CARE,
   "/bong-be": BACK_CARE,
   "/dot-om/chi-tiet": BACK_EPISODES,
+  "/an-dam": BACK_GROW,
   "/thong-ke": BACK_GROW,
   "/tang-truong/chieu-cao": BACK_GROWTH,
   "/cai-app": { href: "/", label: "Quay lại" },
@@ -216,6 +228,7 @@ const BACK_FROM: Partial<Record<BackPage, Record<string, Back | "episode">>> = {
     "dot-om": "episode",
     benh: { href: "/benh-thuong-gap", label: "Bệnh thường gặp" },
   },
+  "/an-dam": { "hom-nay": BACK_HOME },
   "/thong-ke": { "hom-nay": BACK_HOME },
   "/dot-om/chi-tiet": { "hom-nay": BACK_HOME },
   "/bao-cao": { "dot-om": "episode", "tang-truong": BACK_GROWTH },

@@ -30,6 +30,7 @@ const PAGES = [
   "/tien-ich",
   "/kham-pha",
   "/suc-khoe",
+  "/an-dam",
   "/cai-dat",
   "/cai-dat/ho-so",
   "/cai-dat/thanh-vien",

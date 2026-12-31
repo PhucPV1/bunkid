@@ -10,6 +10,21 @@ import { isLearningDay } from "./weaningHistory";
 // learningFrom is the Vietnam day ("YYYY-MM-DD") the 14 learning days start
 // on, or null when it is not known: then nothing is said to be missing (R114).
 
+// R72: the solids logs that started on today's Vietnam day, newest first.
+export function todaysMeals<T extends LogLike>(
+  logs: readonly T[],
+  now: Date,
+): T[] {
+  const today = vnDateString(now);
+  return logs
+    .filter(
+      (log) =>
+        log.type === "solids" &&
+        vnDateString(new Date(log.started_at)) === today,
+    )
+    .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+}
+
 // R42, R72: the second line of a meal with foods, judged by the meal's own
 // day; null for any other log and when the line has nothing to say.
 export function mealLineOf(

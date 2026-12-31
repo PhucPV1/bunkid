@@ -57,6 +57,13 @@ describe("nav", () => {
     expect(activeTab("/anh-cu")).toBeNull();
   });
 
+  // Spec 2026-12-30 R70.
+  it("C1/C1: the page Ăn dặm lights up Lớn lên, with the pages under its address", () => {
+    expect(activeTab("/an-dam")).toBe("health");
+    expect(activeTab("/an-dam/x")).toBe("health");
+    expect(activeTab("/an-dam-cu")).toBeNull();
+  });
+
   // Spec 2026-12-24 (lần 2) R37: the five sick-day pages moved here from
   // Lớn lên; the three soothing pages were here before.
   it("Chăm sóc lights up on its page, the sick-day pages and the soothing pages", () => {
@@ -301,6 +308,13 @@ describe("backFor", () => {
     expect(backFor("/cai-app")).toEqual({ href: "/", label: "Quay lại" });
   });
 
+  // Spec 2026-12-30 R70.
+  it("C1/C2: the page Ăn dặm goes back to Lớn lên, or to Hôm nay when opened from it", () => {
+    expect(backFor("/an-dam")).toEqual(GROW);
+    expect(backFor("/an-dam", q("tu=hom-nay"))).toEqual(HOME);
+    expect(backFor("/an-dam", q("tu=lon-len"))).toEqual(GROW);
+  });
+
   // R39.
   it("each of the ten links names the place it came from", () => {
     expect(ROWS).toHaveLength(10);
@@ -375,6 +389,7 @@ describe("backFor", () => {
       "/on-trang": "tools",
       "/nhac": "tools",
       "/bong-be": "tools",
+      "/an-dam": "health",
       "/thong-ke": "health",
       "/tang-truong/chieu-cao": "health",
       "/cai-app": null,
@@ -383,6 +398,6 @@ describe("backFor", () => {
       expect(activeTab(page), page).toBe(tab[page]);
       expect(backFor(page, q(query))).toEqual(back);
     }
-    expect(Object.keys(tab)).toHaveLength(12);
+    expect(Object.keys(tab)).toHaveLength(13);
   });
 });

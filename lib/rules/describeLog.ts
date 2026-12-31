@@ -32,7 +32,7 @@ const METHOD = {
   tai: "tai",
   hau_mon: "hậu môn",
 } as const;
-const AMOUNT = { little: "ít", some: "vừa", lots: "nhiều" } as const;
+export const AMOUNT = { little: "ít", some: "vừa", lots: "nhiều" } as const;
 const TIMER_LABEL = {
   sleep: "Ngủ",
   pump: "Hút sữa",
@@ -49,7 +49,10 @@ function duration(log: LogLike, now: Date): string {
 
 // The names that can still be read, in lower case, joined by ", " unless
 // another joiner is given.
-function lowerNames(names: (string | undefined)[], joiner = ", "): string {
+export function lowerNames(
+  names: (string | undefined)[],
+  joiner = ", ",
+): string {
   return names
     .filter((name) => name !== undefined)
     .map((name) => name.toLocaleLowerCase("vi"))

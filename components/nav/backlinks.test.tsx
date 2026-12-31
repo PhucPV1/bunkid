@@ -26,6 +26,8 @@ const BACK_FOR = [
   ["components/stats/StatsScreen.tsx", "/thong-ke"],
   ["components/height/HeightScreen.tsx", "/tang-truong/chieu-cao"],
   ["components/install/InstallGuide.tsx", "/cai-app"],
+  // Spec 2026-12-30 R70.
+  ["components/weaning/WeaningScreen.tsx", "/an-dam"],
 ];
 
 // Comments may still tell the history; nothing that is drawn may. Only
