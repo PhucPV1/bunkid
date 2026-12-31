@@ -394,6 +394,7 @@ export function PhotoBook({
   if (index !== null && ids[index] === id) last.current = index;
   const photo = index === null ? undefined : photos[index];
   if (photo && photo.id !== id) setId(photo.id);
+  const open = over && over.photoId === photo?.id ? over.what : null;
 
   const gone = photo === undefined;
   useEffect(() => {
@@ -422,15 +423,14 @@ export function PhotoBook({
     strip.current.scrollLeft = last.current * step;
   }, [order]);
 
-  const covered = over !== null;
+  // The arrow keys only reach the book from inside. What lay over it, or a
+  // button that is off by now, took the focus away with it.
   useEffect(() => {
-    // What lay over the book took the focus away with it, and the arrow keys
-    // only reach the book from inside.
-    if (!covered && document.activeElement === document.body)
+    if (open === null && document.activeElement === document.body)
       dialog.current
         ?.querySelector<HTMLElement>("[autofocus]")
         ?.focus({ preventScroll: true });
-  }, [covered]);
+  });
 
   const onGo = useCallback((to: number) => {
     if (!strip.current) return;
@@ -447,7 +447,6 @@ export function PhotoBook({
 
   if (index === null || !photo) return null;
 
-  const open = over?.photoId === photo.id ? over.what : null;
   const show = (what: "zoom" | "edit" | "delete") => {
     // The file that waits goes with its line; its name holds the day, too.
     setNote(null);

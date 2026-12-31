@@ -145,6 +145,16 @@ describe("the full-screen view of a photo", () => {
     );
     expect(pinched.tap).toBe(false);
     expect(pinched.fingers.size).toBe(0);
+    // Two fingers that only touch the screen are no tap either.
+    const touched = play(
+      V,
+      ZOOM_START,
+      ["down", 1, -50, 0],
+      ["down", 2, 50, 0],
+      ["up", 1, -50, 0],
+      ["up", 2, 50, 0],
+    );
+    expect(touched.tap).toBe(false);
     const next = play(V, pinched, ["down", 3, 0, 0], ["up", 3, 0, 0]);
     expect(next.tap).toBe(true);
     expect(next.view).toEqual(pinched.view);

@@ -13,7 +13,11 @@ type ViewProps = ComponentProps<typeof PhotoBookView>;
 type BarProps = ComponentProps<typeof BookBar>;
 type BookProps = ComponentProps<typeof PhotoBook>;
 
-const state = vi.hoisted(() => ({ online: true, removing: false }));
+const state = vi.hoisted(() => ({
+  online: true,
+  removing: false,
+  choosing: false,
+}));
 const remove = vi.hoisted(() => vi.fn());
 const setCover = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/data/photos", () => ({
@@ -21,7 +25,7 @@ vi.mock("@/lib/data/photos", () => ({
     edit: { isPending: false, mutate: () => {} },
     remove: { isPending: state.removing, mutate: remove },
   }),
-  useSetCover: () => ({ isPending: false, mutate: setCover }),
+  useSetCover: () => ({ isPending: state.choosing, mutate: setCover }),
 }));
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
 vi.mock("react", async (importOriginal) => {
@@ -91,6 +95,7 @@ const pageTrees = (tree: ReactElement) =>
 beforeEach(() => {
   state.online = true;
   state.removing = false;
+  state.choosing = false;
   remove.mockReset();
   setCover.mockReset();
   keptState.reset();
@@ -528,6 +533,10 @@ describe("the cover and Gửi in PhotoBook", () => {
     open.bar().onCover();
     expect(setCover).toHaveBeenCalledOnce();
     expect(setCover.mock.calls[0][0]).toBe("p3");
+    state.choosing = true;
+    open.draw();
+    expect(open.bar().busy).toBe(true);
+    state.choosing = false;
     setCover.mock.calls[0][1].onError({ code: "42501", message: "denied" });
     const page = open.draw();
     expect(line(page)).toEqual({
@@ -583,6 +592,10 @@ describe("the cover and Gửi in PhotoBook", () => {
     await settled();
     expect(fetchFile).toHaveBeenCalledOnce();
     expect(line(open.draw())).toBeNull();
+    // It has been shared, so it waits no more.
+    open.bar().onShare();
+    await settled();
+    expect(fetchFile).toHaveBeenCalledTimes(2);
   });
 
   it("C/C38: saved to the phone, or not loaded: each has its line", async () => {
