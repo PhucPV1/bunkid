@@ -55,10 +55,21 @@ describe("NutritionCardView", () => {
     expect(html).not.toContain("<button");
   });
 
-  it("names the sources under the group, separated by commas", () => {
+  // Spec 2026-12-30 R125: the Ministry of Health comes last, at every stage.
+  it("C2/C31: names the sources under the group, separated by commas, and the new numbers of meals in the popup and on the card", () => {
     const html = renderToStaticMarkup(<NutritionCardView {...view()} />);
     expect(html).toContain(
-      ">Nguồn: WHO – Infant and young child feeding, WHO – Guideline for complementary feeding 6–23 months (2023), Viện Dinh dưỡng Quốc gia.</p>",
+      ">Nguồn: WHO – Infant and young child feeding, WHO – Guideline for complementary feeding 6–23 months (2023), Viện Dinh dưỡng Quốc gia, Bộ Y tế (QĐ 318/2026).</p>",
+    );
+    expect(
+      renderToStaticMarkup(
+        <NextStagePopup stage={SECOND} onClose={() => {}} />,
+      ),
+    ).toContain(
+      ">Tăng dần độ đặc và số bữa: 1 bữa lúc 6 tháng, 2 bữa lúc 7–8 tháng, 3 bữa lúc 9–11 tháng.</li>",
+    );
+    expect(renderToStaticMarkup(<NutritionCard ageDays={400} />)).toContain(
+      ">Ăn 3 bữa chính và 2 bữa phụ mỗi ngày.</span>",
     );
   });
 });

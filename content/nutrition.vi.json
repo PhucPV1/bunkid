@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-11-25",
+  "reviewedAt": "2026-12-31",
   "sources": [
     {
       "name": "WHO – Infant and young child feeding",
@@ -12,6 +12,10 @@
     {
       "name": "Viện Dinh dưỡng Quốc gia",
       "url": "https://viendinhduong.vn/"
+    },
+    {
+      "name": "Bộ Y tế (QĐ 318/2026)",
+      "url": "https://viendinhduong.vn/vi/professional-activities/tin-tuc-su-kien-hoi-thao-khoa-hoc/bo-y-te-ban-hanh-huong-dan-an-bo-sung-cho-tre-em-tu-6-thang-den-23-thang-tuoi-69a69db7295245a452071b94"
     }
   ],
   "stages": [
@@ -34,7 +38,7 @@
       "items": [
         "Bắt đầu ăn dặm từ khoảng 6 tháng, vẫn bú mẹ hoặc sữa công thức.",
         "Mỗi ngày có thức ăn giàu đạm và sắt: thịt, cá, trứng, đậu.",
-        "Tăng dần độ đặc và số bữa: 2–3 bữa lúc 6–8 tháng, 3–4 bữa lúc 9–11 tháng.",
+        "Tăng dần độ đặc và số bữa: 1 bữa lúc 6 tháng, 2 bữa lúc 7–8 tháng, 3 bữa lúc 9–11 tháng.",
         "Không thêm muối, đường; không dùng mật ong trước 1 tuổi."
       ]
     },
@@ -44,7 +48,7 @@
       "toDay": 729,
       "title": "1–2 tuổi",
       "items": [
-        "Ăn 3–4 bữa chính và 1–2 bữa phụ mỗi ngày.",
+        "Ăn 3 bữa chính và 2 bữa phụ mỗi ngày.",
         "Mỗi ngày đủ bốn nhóm: tinh bột, đạm, chất béo, rau quả.",
         "Tiếp tục bú mẹ nếu có thể.",
         "Hạn chế đồ ngọt và nước ngọt."

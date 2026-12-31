@@ -1,17 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { NUTRITION, NutritionContentSchema, nutritionStage } from "./nutrition";
+import { WEANING } from "./weaning";
 
-// Spec 2026-11-25 §7.3.
+// Spec 2026-11-25 §7.3. Spec 2026-12-30 R125: how many meals a day, by the
+// Ministry of Health (the check of both lines is in plan C2).
 describe("content/nutrition.vi.json", () => {
-  it("says when it was checked and names three sources with their addresses", () => {
-    expect(NUTRITION.reviewedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(NUTRITION.sources).toHaveLength(3);
+  it("C2/C29: says when it was checked and names four sources with their addresses", () => {
+    expect(NUTRITION.reviewedAt).toBe("2026-12-31");
+    expect(NUTRITION.sources).toHaveLength(4);
     for (const source of NUTRITION.sources) {
       expect(source.name.length).toBeGreaterThan(0);
       expect(source.url).toMatch(/^https:\/\//);
     }
     expect(NUTRITION.sources.map((source) => new URL(source.url).host)).toEqual(
-      ["www.who.int", "www.who.int", "viendinhduong.vn"],
+      ["www.who.int", "www.who.int", "viendinhduong.vn", "viendinhduong.vn"],
+    );
+    // The last one is the source the content of Ăn dặm already names.
+    const last = NUTRITION.sources[3];
+    expect(last.name).toBe("Bộ Y tế (QĐ 318/2026)");
+    expect(last).toEqual(
+      WEANING.sources.find((source) => source.name === last.name),
     );
   });
 
@@ -31,7 +39,7 @@ describe("content/nutrition.vi.json", () => {
     ]);
   });
 
-  it("holds the lines of the spec, word for word", () => {
+  it("C2/C30: holds the lines of the spec, word for word", () => {
     expect(NUTRITION.stages.map((stage) => stage.items)).toEqual([
       [
         "Bú mẹ hoàn toàn nếu có thể, bú theo nhu cầu của bé; nếu không, dùng sữa công thức.",
@@ -41,11 +49,11 @@ describe("content/nutrition.vi.json", () => {
       [
         "Bắt đầu ăn dặm từ khoảng 6 tháng, vẫn bú mẹ hoặc sữa công thức.",
         "Mỗi ngày có thức ăn giàu đạm và sắt: thịt, cá, trứng, đậu.",
-        "Tăng dần độ đặc và số bữa: 2–3 bữa lúc 6–8 tháng, 3–4 bữa lúc 9–11 tháng.",
+        "Tăng dần độ đặc và số bữa: 1 bữa lúc 6 tháng, 2 bữa lúc 7–8 tháng, 3 bữa lúc 9–11 tháng.",
         "Không thêm muối, đường; không dùng mật ong trước 1 tuổi.",
       ],
       [
-        "Ăn 3–4 bữa chính và 1–2 bữa phụ mỗi ngày.",
+        "Ăn 3 bữa chính và 2 bữa phụ mỗi ngày.",
         "Mỗi ngày đủ bốn nhóm: tinh bột, đạm, chất béo, rau quả.",
         "Tiếp tục bú mẹ nếu có thể.",
         "Hạn chế đồ ngọt và nước ngọt.",
