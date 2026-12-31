@@ -6,6 +6,7 @@ import {
   uploadPhoto,
   usePhotoActions,
   usePhotos,
+  usePhotoUrls,
 } from "./photos";
 
 type Result = { data: unknown; error: unknown };
@@ -13,6 +14,11 @@ type Result = { data: unknown; error: unknown };
 const db = vi.hoisted(() => ({
   calls: [] as unknown[][],
   results: [] as Result[],
+}));
+// What the compressor hands back: the file is `blob`, its small copy `thumb`.
+const made = vi.hoisted(() => ({
+  size: 1234,
+  makeThumb: vi.fn(),
 }));
 const nextResult = (): Result =>
   db.results.shift() ?? { data: [], error: null };
@@ -48,12 +54,17 @@ vi.mock("@/lib/supabase/client", () => ({
           db.calls.push([bucket, "remove", ...args]);
           return nextResult();
         },
+        createSignedUrls: async (...args: unknown[]) => {
+          db.calls.push([bucket, "createSignedUrls", ...args]);
+          return nextResult();
+        },
       }),
     },
   }),
 }));
 vi.mock("@/lib/photoCompress", () => ({
-  compressPhoto: async () => ({ size: 1234 }) as Blob,
+  compressPhoto: async () => ({ size: made.size }) as Blob,
+  makeThumb: made.makeThumb,
 }));
 // The hooks are called outside React here: each returns the options it was given.
 vi.mock("@tanstack/react-query", () => ({
@@ -64,10 +75,21 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 const UUID = /^[0-9a-f-]{36}$/;
+const THUMB = { size: 24 } as Blob;
+const OPTIONS = { contentType: "image/jpeg", upsert: false };
+const OK: Result = { data: null, error: null };
+const failed = (error: unknown): Result => ({ data: null, error });
+
+// The calls to the server by name, and those that carried a given name.
+const names = () => db.calls.map((call) => call[1]);
+const called = (name: string) => db.calls.filter((call) => call[1] === name);
 
 beforeEach(() => {
   db.calls = [];
   db.results = [];
+  made.size = 1234;
+  made.makeThumb.mockReset();
+  made.makeThumb.mockResolvedValue(THUMB);
 });
 
 // Spec 2026-11-26 §8.2: the photos of a visit stay off the Photos page.
@@ -78,6 +100,33 @@ describe("usePhotos", () => {
     };
     await options.queryFn();
     expect(db.calls).toContainEqual(["photos", "is", "visit_id", null]);
+  });
+});
+
+// Spec 2026-12-31 R17, R18, R111.
+describe("usePhotoUrls", () => {
+  it("A/G3: leaves out a file the server did not sign, keeps the old links meanwhile, signs again after 50 minutes", async () => {
+    const options = usePhotoUrls(["a.jpg", "b.jpg"]) as unknown as {
+      queryFn: () => Promise<Record<string, string>>;
+      placeholderData: unknown;
+      staleTime: number;
+      refetchInterval: number;
+    };
+    db.results = [
+      {
+        data: [
+          { path: "a.jpg", signedUrl: "https://x.test/a", error: null },
+          { path: "b.jpg", signedUrl: null, error: "Object not found" },
+        ],
+        error: null,
+      },
+    ];
+    await expect(options.queryFn()).resolves.toEqual({
+      "a.jpg": "https://x.test/a",
+    });
+    expect(options.placeholderData).toBe("keep");
+    expect(options.staleTime).toBe(3_000_000);
+    expect(options.refetchInterval).toBe(3_000_000);
   });
 });
 
@@ -170,17 +219,94 @@ describe("uploadPhoto", () => {
   });
 });
 
+// Spec 2026-12-31 R12–R16: the small copy of a memory is stored with it.
+describe("uploadPhoto with a small copy", () => {
+  const memory = {
+    babyId: "b1",
+    familyId: "f1",
+    file: {} as File,
+    takenOn: "2026-11-25",
+    caption: null,
+  };
+  const DENIED = { code: "42501", message: "denied" };
+
+  it("A/G2: a photo of a visit, without one, is the same two calls as before", async () => {
+    await uploadPhoto({ ...memory, visitId: "v1" });
+    expect(names()).toEqual(["upload", "insert"]);
+    const [upload, insert] = db.calls;
+    expect(upload[2]).toMatch(/^f1\/b1\/[0-9a-f-]{36}\.jpg$/);
+    expect(upload[3]).toEqual({ size: 1234 });
+    expect(upload[4]).toEqual(OPTIONS);
+    expect(insert[2]).toMatchObject({ size_bytes: 1234, visit_id: "v1" });
+  });
+
+  it("A/C4: stores the file, the small copy, then the row", async () => {
+    await uploadPhoto({ ...memory, title: "Biết lẫy", thumb: THUMB });
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+    const [file, small, insert] = db.calls;
+    const path = file[2] as string;
+    expect(path).toMatch(/^f1\/b1\/[0-9a-f-]{36}\.jpg$/);
+    expect(small[2]).toBe(path.replace(/\.jpg$/, ".thumb.jpg"));
+    expect(small[3]).toBe(THUMB);
+    expect(file[4]).toEqual(OPTIONS);
+    expect(small[4]).toEqual(OPTIONS);
+    expect(insert[2]).toMatchObject({
+      storage_path: path,
+      size_bytes: 1258,
+      title: "Biết lẫy",
+    });
+  });
+
+  it("A/C5: a small copy that is not stored does not stop the photo", async () => {
+    db.results = [OK, failed({ message: "too slow" })];
+    await expect(
+      uploadPhoto({ ...memory, thumb: THUMB }),
+    ).resolves.toBeUndefined();
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+    expect(db.calls[2][2]).toMatchObject({ size_bytes: 1234 });
+  });
+
+  it("A/C6: the size of the row stays within what the column takes", async () => {
+    made.size = 5_242_000;
+    await uploadPhoto({ ...memory, thumb: { size: 1000 } as Blob });
+    expect(called("insert")[0][2]).toMatchObject({ size_bytes: 5_242_880 });
+  });
+
+  it("A/C7: a refused row takes the file and the small copy away again", async () => {
+    db.results = [OK, OK, failed(DENIED)];
+    await expect(uploadPhoto({ ...memory, thumb: THUMB })).rejects.toBe(DENIED);
+    const path = db.calls[0][2] as string;
+    expect(called("remove")).toEqual([
+      ["photos", "remove", [path, path.replace(/\.jpg$/, ".thumb.jpg")]],
+    ]);
+  });
+
+  it("A/C8: a refused row takes away only what was stored", async () => {
+    db.results = [OK, failed({ message: "too slow" }), failed(DENIED)];
+    await expect(uploadPhoto({ ...memory, thumb: THUMB })).rejects.toBe(DENIED);
+    expect(names()).toEqual(["upload", "upload", "insert", "remove"]);
+    expect(db.calls[3][2]).toEqual([db.calls[0][2]]);
+  });
+
+  it("A/C9: a file that is not stored ends it there", async () => {
+    const error = { message: "no room" };
+    db.results = [failed(error)];
+    await expect(uploadPhoto({ ...memory, thumb: THUMB })).rejects.toBe(error);
+    expect(names()).toEqual(["upload"]);
+  });
+});
+
 describe("deletePhoto", () => {
   const photo = { id: "p1", storage_path: "f1/b1/p1.jpg" } as PhotoRow;
 
-  it("removes the object first, then the row", async () => {
+  it("A/C13: removes the file and its small copy in one call, then the row", async () => {
     db.results = [
       { data: [], error: null },
       { data: [{ id: "p1" }], error: null },
     ];
     await deletePhoto(photo);
     expect(db.calls).toEqual([
-      ["photos", "remove", ["f1/b1/p1.jpg"]],
+      ["photos", "remove", ["f1/b1/p1.jpg", "f1/b1/p1.thumb.jpg"]],
       ["photos", "delete"],
       ["photos", "eq", "id", "p1"],
       ["photos", "select", "id"],
@@ -231,5 +357,40 @@ describe("usePhotoActions", () => {
     expect(actions.edit.mutationFn).toBe(updatePhotoText);
     expect(actions.edit.onSettled).toBe(actions.remove.onSettled);
     expect(actions.edit.onSettled).toBe(actions.upload.onSettled);
+  });
+
+  // Spec 2026-12-31 R12, R14: what the form for a memory sends.
+  describe("upload", () => {
+    const file = {} as File;
+    const input = { file, takenOn: "2026-11-25", caption: null };
+    const upload = (extra: { thumb?: Blob } = {}) =>
+      (
+        usePhotoActions("b1", "f1") as unknown as {
+          upload: { mutationFn: (input: unknown) => Promise<void> };
+        }
+      ).upload.mutationFn({ ...input, ...extra });
+
+    it("A/C10: makes the small copy of the file and stores it", async () => {
+      await upload();
+      expect(made.makeThumb.mock.calls).toEqual([[file]]);
+      expect(names()).toEqual(["upload", "upload", "insert"]);
+      expect(db.calls[1][3]).toBe(THUMB);
+    });
+
+    it("A/C11: a small copy that is there already is the one stored", async () => {
+      const own = { size: 30 } as Blob;
+      await upload({ thumb: own });
+      expect(made.makeThumb).not.toHaveBeenCalled();
+      expect(names()).toEqual(["upload", "upload", "insert"]);
+      expect(db.calls[1][3]).toBe(own);
+    });
+
+    it("A/C12: a small copy that cannot be made does not stop the photo", async () => {
+      made.makeThumb.mockRejectedValue(new Error("no canvas"));
+      await expect(upload()).resolves.toBeUndefined();
+      expect(made.makeThumb).toHaveBeenCalledTimes(1);
+      expect(names()).toEqual(["upload", "insert"]);
+      expect(db.calls[1][2]).toMatchObject({ size_bytes: 1234 });
+    });
   });
 });

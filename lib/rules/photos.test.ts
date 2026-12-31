@@ -9,7 +9,10 @@ import {
   parsePhotoText,
   PHOTO_BATCH,
   photoBatches,
+  photoLink,
   photoPath,
+  photoPaths,
+  thumbPath,
   usage,
 } from "./photos";
 
@@ -27,6 +30,47 @@ describe("fitWithin (spec §6.14)", () => {
 describe("photoPath", () => {
   it("uses <family_id>/<baby_id>/<uuid>.jpg", () => {
     expect(photoPath("f", "b", "p")).toBe("f/b/p.jpg");
+  });
+});
+
+// Spec 2026-12-31 R11, R17: the small copy next to the file.
+describe("the small copy of a photo", () => {
+  it("A/C3: thumbPath is the path with .thumb before .jpg", () => {
+    expect(thumbPath("a/b/c.jpg")).toBe("a/b/c.thumb.jpg");
+  });
+
+  it("A/C14: photoPaths asks for the file, then the small copy, of each photo", () => {
+    const run = Array.from({ length: 24 }, (_, i) => ({
+      storage_path: `f/b/p${i + 1}.jpg`,
+    }));
+    const paths = photoPaths(run);
+    expect(paths).toHaveLength(48);
+    expect(paths.slice(0, 4)).toEqual([
+      "f/b/p1.jpg",
+      "f/b/p1.thumb.jpg",
+      "f/b/p2.jpg",
+      "f/b/p2.thumb.jpg",
+    ]);
+    expect(paths.slice(-2)).toEqual(["f/b/p24.jpg", "f/b/p24.thumb.jpg"]);
+  });
+
+  it("A/C15: photoLink is the small copy, else the file, else nothing yet", () => {
+    const photo = { storage_path: "f/b/p.jpg" };
+    const file = { "f/b/p.jpg": "file" };
+    const both = { ...file, "f/b/p.thumb.jpg": "small" };
+    const links = [both, file, {}, undefined];
+    expect(links.map((urls) => photoLink(urls, photo, "thumb"))).toEqual([
+      "small",
+      "file",
+      undefined,
+      undefined,
+    ]);
+    expect(links.map((urls) => photoLink(urls, photo, "full"))).toEqual([
+      "file",
+      "file",
+      undefined,
+      undefined,
+    ]);
   });
 });
 

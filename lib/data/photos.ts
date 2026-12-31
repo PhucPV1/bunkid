@@ -6,8 +6,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { compressPhoto } from "@/lib/photoCompress";
-import { photoPath } from "@/lib/rules/photos";
+import { compressPhoto, makeThumb } from "@/lib/photoCompress";
+import { MAX_PHOTO_BYTES, photoPath, thumbPath } from "@/lib/rules/photos";
 import { supabase } from "@/lib/supabase/client";
 import type { PhotoRow } from "@/lib/supabase/rows";
 import { PermissionDeniedError } from "./errors";
@@ -95,12 +95,21 @@ export function usePhotoActions(babyId: string, familyId: string) {
   };
   return {
     upload: useMutation({
-      mutationFn: (input: {
+      mutationFn: async (input: {
         file: File;
         takenOn: string;
         caption: string | null;
         title?: string | null;
-      }) => uploadPhoto({ babyId, familyId, ...input }),
+        thumb?: Blob;
+      }) => {
+        // Spec 2026-12-31 R12, R14: a memory goes with a small copy, but one
+        // that cannot be made does not stop it. It is made before uploadPhoto
+        // compresses the file, not beside it: a phone holds one decoded camera
+        // photo at a time.
+        const thumb =
+          input.thumb ?? (await makeThumb(input.file).catch(() => undefined));
+        await uploadPhoto({ babyId, familyId, ...input, thumb });
+      },
       onSettled,
     }),
     // Spec 2026-12-24 R67: the list is fresh before the caller hears of it.
@@ -114,7 +123,8 @@ export function usePhotoActions(babyId: string, familyId: string) {
 // to (spec 2026-11-26 §8.2); a photo of the Photos page has none. `title` is
 // the name of a memory (spec 2026-12-24 R64); a visit's photo has none. The
 // column is only sent with a name, so a photo without one is stored the same
-// way as before the column existed.
+// way as before the column existed. `thumb` is the small copy of a memory (spec
+// 2026-12-31 R12); a visit's photo has none.
 export async function uploadPhoto(input: {
   babyId: string;
   familyId: string;
@@ -122,17 +132,26 @@ export async function uploadPhoto(input: {
   takenOn: string;
   caption: string | null;
   title?: string | null;
+  thumb?: Blob;
   visitId?: string | null;
 }): Promise<void> {
   const blob = await compressPhoto(input.file);
   const id = crypto.randomUUID();
   const path = photoPath(input.familyId, input.babyId, id);
   const storage = supabase().storage.from(BUCKET);
-  const uploaded = await storage.upload(path, blob, {
-    contentType: "image/jpeg",
-    upsert: false,
-  });
+  const options = { contentType: "image/jpeg", upsert: false };
+  const uploaded = await storage.upload(path, blob, options);
   if (uploaded.error) throw uploaded.error;
+  const stored = [path];
+  let bytes = blob.size;
+  if (input.thumb) {
+    // Spec 2026-12-31 R14: without its small copy a photo shows its file.
+    const small = await storage.upload(thumbPath(path), input.thumb, options);
+    if (!small.error) {
+      stored.push(thumbPath(path));
+      bytes += input.thumb.size;
+    }
+  }
   const { error } = await supabase()
     .from("photos")
     .insert({
@@ -141,13 +160,13 @@ export async function uploadPhoto(input: {
       storage_path: path,
       taken_on: input.takenOn,
       caption: input.caption,
-      size_bytes: blob.size,
+      size_bytes: Math.min(bytes, MAX_PHOTO_BYTES),
       visit_id: input.visitId ?? null,
       ...(input.title ? { title: input.title } : {}),
     });
   if (error) {
-    // No row means nobody can see or delete the object: remove it again.
-    await storage.remove([path]);
+    // No row means nobody can see or delete the objects: remove them again.
+    await storage.remove(stored);
     throw error;
   }
 }
@@ -168,11 +187,12 @@ export async function updatePhotoText(input: {
   if (data.length === 0) throw new PermissionDeniedError();
 }
 
-// Spec §5.2: delete the Storage object first, then the row.
+// Spec §5.2: delete the Storage object first, then the row. Its small copy goes
+// in the same call; a photo that has none is no error (spec 2026-12-31 R16).
 export async function deletePhoto(photo: PhotoRow): Promise<void> {
   const removed = await supabase()
     .storage.from(BUCKET)
-    .remove([photo.storage_path]);
+    .remove([photo.storage_path, thumbPath(photo.storage_path)]);
   // 0 objects: already removed by an earlier, half-finished delete (or not
   // allowed); the row delete below applies the same rule and decides.
   if (removed.error) throw removed.error;

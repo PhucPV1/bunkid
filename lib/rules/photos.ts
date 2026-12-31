@@ -4,6 +4,10 @@ import { formatAgeVi, vnDateString } from "./time";
 // Spec §6.14: longest side at most 1600 px, JPEG quality 0.8.
 export const MAX_SIDE = 1600;
 export const JPEG_QUALITY = 0.8;
+// Spec 2026-12-31 R10: the small copy a grid of photos draws.
+export const THUMB_SIDE = 480;
+export const THUMB_QUALITY = 0.75;
+export const MAX_PHOTO_BYTES = 5_242_880; // the check on photos.size_bytes
 export const QUOTA_BYTES = 1024 ** 3;
 export const WARN_BYTES = 900 * 1024 ** 2;
 export const BLOCK_BYTES = 1000 * 1024 ** 2;
@@ -29,6 +33,35 @@ export function photoPath(
   id: string,
 ): string {
   return `${familyId}/${babyId}/${id}.jpg`;
+}
+
+// Spec 2026-12-31 R11: the small copy lives next to the file.
+export function thumbPath(path: string): string {
+  return path.replace(/\.jpg$/, ".thumb.jpg");
+}
+
+// Spec 2026-12-31 R17: what a run of the list asks links for: of each photo
+// its file, then its small copy.
+export function photoPaths(
+  photos: readonly { storage_path: string }[],
+): string[] {
+  return photos.flatMap(({ storage_path }) => [
+    storage_path,
+    thumbPath(storage_path),
+  ]);
+}
+
+// Spec 2026-12-31 R17: "thumb" is the small copy, else the file (a photo from
+// before the small copies has none); "full" is the file. undefined: no link yet.
+export function photoLink(
+  urls: Record<string, string> | undefined,
+  photo: { storage_path: string },
+  size: "thumb" | "full",
+): string | undefined {
+  const full = urls?.[photo.storage_path];
+  return size === "full"
+    ? full
+    : (urls?.[thumbPath(photo.storage_path)] ?? full);
 }
 
 export type Usage = {

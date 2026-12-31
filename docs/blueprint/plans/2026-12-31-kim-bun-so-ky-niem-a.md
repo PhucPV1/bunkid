@@ -145,12 +145,12 @@ export async function makeThumb(file: File): Promise<Blob>;
 | C14 | 24 ảnh | `photoPaths` | 48 đường dẫn: của ảnh 1 là gốc rồi nhỏ, tới ảnh 2… | R17; T7 |
 | C15 | có cả hai đường dẫn; chỉ có gốc; không có gì; `urls` là `undefined` | `photoLink` với "thumb", rồi "full" | "thumb": nhỏ, gốc, `undefined`, `undefined`; "full": gốc, gốc, `undefined`, `undefined` | R17; T7 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/photoCompress.test.ts lib/rules/photos.test.ts lib/data/photos.test.ts`
 Expected (not run here): G1–G3 xanh, C1–C15 đỏ, các test cũ xanh
 
-- [ ] **Step 2: Làm bản nhỏ**
+- [x] **Step 2: Làm bản nhỏ**
 
 Notes:
 
@@ -159,7 +159,7 @@ Notes:
 - Client Supabase trả lỗi trong `{ error }` chứ không ném; lần lưu bản nhỏ phải đọc `error` để biết tính cỡ (C5) và xóa những gì (C8).
 - Test cũ "removes the object first, then the row" của `deletePhoto` mong một đường dẫn: sửa nó thành C13. Không test cũ nào khác phải đổi.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/photoCompress.test.ts lib/rules/photos.test.ts lib/data components/photos components/illness && bun run typecheck`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -448,3 +448,5 @@ Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu 
 ---
 
 ## Execution Log
+
+- **2026-12-31, Task 1, Step 1:** `Expected` ghi C1–C15 đỏ; thật ra C9 đã xanh trên mã cũ, vì mã cũ cũng dừng ngay khi lưu tệp gốc lỗi. Giữ nguyên test C9 như một dòng canh. Đã thử phá mã (đọc lỗi của tệp gốc sau khi lưu bản nhỏ) thì C9 đỏ, nên nó có bắt lỗi. 14 dòng kia đỏ đúng như ghi.
