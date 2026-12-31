@@ -296,6 +296,133 @@ describe("uploadPhoto with a small copy", () => {
   });
 });
 
+// Spec 2026-12-31 R19: a photo that is sent again under the same id. The errors
+// are what the local server and a dropped connection were seen to give.
+describe("uploadPhoto with an id", () => {
+  const U = "0b8f4c1e-5a6d-4e2f-9c3b-7d1a2e4f6a8c";
+  const FILE_THERE = {
+    name: "StorageApiError",
+    message: "The resource already exists",
+    status: 400,
+    statusCode: "409",
+    code: "KeyAlreadyExists",
+  };
+  const ROW_THERE = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "photos_pkey"',
+  };
+  const FILE_DROPPED = {
+    name: "StorageUnknownError",
+    message: "Failed to fetch",
+  };
+  const ROW_DROPPED = {
+    message: "TypeError: Failed to fetch",
+    hint: "",
+    code: "",
+  };
+  const DENIED = { code: "42501", message: "denied" };
+  const PATHS = [`f1/b1/${U}.jpg`, `f1/b1/${U}.thumb.jpg`];
+  const memory = {
+    babyId: "b1",
+    familyId: "f1",
+    file: {} as File,
+    takenOn: "2026-11-25",
+    caption: null,
+  };
+  const again = { ...memory, id: U, thumb: THUMB };
+
+  it("A/G4: without an id nothing changes: a file that is there is an error, and any failed row takes its file away", async () => {
+    const visit = { ...memory, visitId: "v1" };
+    db.results = [failed(FILE_THERE)];
+    await expect(uploadPhoto(visit)).rejects.toBe(FILE_THERE);
+    expect(names()).toEqual(["upload"]);
+
+    db.calls = [];
+    db.results = [OK, failed(ROW_DROPPED)];
+    await expect(uploadPhoto(visit)).rejects.toBe(ROW_DROPPED);
+    expect(names()).toEqual(["upload", "insert", "remove"]);
+    expect(db.calls[2][2]).toEqual([db.calls[0][2]]);
+  });
+
+  it("A/C16: the id names the file, the small copy and the row", async () => {
+    await uploadPhoto(again);
+    expect(called("upload").map((call) => call[2])).toEqual(PATHS);
+    expect(called("insert")[0][2]).toMatchObject({
+      id: U,
+      storage_path: PATHS[0],
+    });
+  });
+
+  it("A/C17: files that are there already count as stored", async () => {
+    db.results = [failed(FILE_THERE), failed(FILE_THERE), OK];
+    await expect(uploadPhoto(again)).resolves.toBeUndefined();
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+    expect(db.calls[2][2]).toMatchObject({ size_bytes: 1258 });
+  });
+
+  it("A/C18: a row that is there already is a photo that is saved", async () => {
+    db.results = [OK, OK, failed(ROW_THERE)];
+    await expect(uploadPhoto(again)).resolves.toBeUndefined();
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+  });
+
+  it("A/C19: a dropped connection takes no file away: the row may be there", async () => {
+    db.results = [OK, OK, failed(ROW_DROPPED)];
+    await expect(uploadPhoto(again)).rejects.toBe(ROW_DROPPED);
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+  });
+
+  it("A/C20: a row the server refuses takes both files away", async () => {
+    db.results = [OK, OK, failed(DENIED)];
+    await expect(uploadPhoto(again)).rejects.toBe(DENIED);
+    expect(called("remove")).toEqual([["photos", "remove", PATHS]]);
+  });
+
+  it("A/C20: a refused row leaves the files of an earlier send: that one may have saved its row", async () => {
+    db.results = [failed(FILE_THERE), failed(FILE_THERE), failed(DENIED)];
+    await expect(uploadPhoto(again)).rejects.toBe(DENIED);
+    expect(names()).toEqual(["upload", "upload", "insert"]);
+  });
+
+  it("A/C21: a file that did not arrive ends it there", async () => {
+    db.results = [failed(FILE_DROPPED)];
+    await expect(uploadPhoto(again)).rejects.toBe(FILE_DROPPED);
+    expect(names()).toEqual(["upload"]);
+    expect(db.calls[0][2]).toBe(PATHS[0]);
+  });
+
+  it("A/C22: sent again after the answer was lost: saved, once, with its files", async () => {
+    const { upload } = usePhotoActions("b1", "f1") as unknown as {
+      upload: { mutationFn: (input: unknown) => Promise<void> };
+    };
+    const input = {
+      file: {} as File,
+      takenOn: "2026-11-25",
+      caption: null,
+      id: U,
+    };
+    db.results = [
+      OK,
+      OK,
+      failed(ROW_DROPPED),
+      failed(FILE_THERE),
+      failed(FILE_THERE),
+      failed(ROW_THERE),
+    ];
+    await expect(upload.mutationFn(input)).rejects.toBe(ROW_DROPPED);
+    await expect(upload.mutationFn(input)).resolves.toBeUndefined();
+    const once = ["upload", "upload", "insert"];
+    expect(names()).toEqual([...once, ...once]);
+    expect(called("upload").map((call) => call[2])).toEqual([
+      ...PATHS,
+      ...PATHS,
+    ]);
+    expect(
+      called("insert").map((call) => (call[2] as { id: string }).id),
+    ).toEqual([U, U]);
+  });
+});
+
 describe("deletePhoto", () => {
   const photo = { id: "p1", storage_path: "f1/b1/p1.jpg" } as PhotoRow;
 

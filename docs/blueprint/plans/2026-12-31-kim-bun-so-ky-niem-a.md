@@ -191,19 +191,19 @@ Expected: mọi test xanh; `tsc` thoát 0
 | C21 | `id`; `upload` tệp gốc trả RỚT KHI GỬI TỆP | `uploadPhoto` | ném lỗi đó; không có lời gọi nào sau nó | R19 |
 | C22 | `id` `U`; lần một `insert` trả RỚT KHI THÊM DÒNG; lần hai hai `upload` trả TRÙNG TỆP và `insert` trả TRÙNG DÒNG | gọi `mutationFn` của `upload` hai lần với cùng đầu vào | lần một ném lỗi, lần hai xong; tên tệp và mã dòng của cả hai lần đều là `U`; không lần nào có `remove` | R19; T5 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/data/photos.test.ts`
 Expected (not run here): G4 xanh, C16–C22 đỏ
 
-- [ ] **Step 2: Cho `uploadPhoto` nhận `id`**
+- [x] **Step 2: Cho `uploadPhoto` nhận `id`**
 
 Notes:
 
 - Chỗ nguy hiểm nhất của plan: máy chủ đã nhận dòng nhưng câu trả lời bị rớt. Nếu lúc đó xóa tệp thì ảnh đã lưu mất hình. Vì vậy khi có `id`, chỉ `remove` khi `error.code` của lệnh thêm dòng khác rỗng và khác "23505".
 - "Tệp đã có" nhận bằng `statusCode === "409"`, chỉ khi có `id`. Không dùng `upsert: true`: kho không có policy cập nhật, nên lệnh đó bị từ chối.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/data components/illness && bun run typecheck`
 Expected: mọi test xanh, trong đó `lib/data/illnessVisits.test.ts` không phải sửa; `tsc` thoát 0
@@ -450,3 +450,4 @@ Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu 
 ## Execution Log
 
 - **2026-12-31, Task 1, Step 1:** `Expected` ghi C1–C15 đỏ; thật ra C9 đã xanh trên mã cũ, vì mã cũ cũng dừng ngay khi lưu tệp gốc lỗi. Giữ nguyên test C9 như một dòng canh. Đã thử phá mã (đọc lỗi của tệp gốc sau khi lưu bản nhỏ) thì C9 đỏ, nên nó có bắt lỗi. 14 dòng kia đỏ đúng như ghi.
+- **2026-12-31, Task 2, Step 2:** không dòng nào nói phải làm gì khi có `id`, tệp đã có sẵn từ lần gửi trước (409), rồi lệnh thêm dòng bị trả lỗi có `code` (ví dụ máy chủ quá giờ). Lần gửi trước có thể đã lưu xong dòng mà câu trả lời bị rớt, nên xóa tệp lúc đó là mất ảnh. Quyết định: chỉ xóa những tệp do chính lần gửi đó lưu được ("mọi tệp vừa lưu" của R16); nhầm thì chỉ tốn chỗ trong kho. Thêm một test thứ hai mang tên A/C20 cho chỗ này.

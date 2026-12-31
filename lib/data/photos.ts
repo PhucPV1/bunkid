@@ -101,6 +101,7 @@ export function usePhotoActions(babyId: string, familyId: string) {
         caption: string | null;
         title?: string | null;
         thumb?: Blob;
+        id?: string;
       }) => {
         // Spec 2026-12-31 R12, R14: a memory goes with a small copy, but one
         // that cannot be made does not stop it. It is made before uploadPhoto
@@ -124,7 +125,9 @@ export function usePhotoActions(babyId: string, familyId: string) {
 // the name of a memory (spec 2026-12-24 R64); a visit's photo has none. The
 // column is only sent with a name, so a photo without one is stored the same
 // way as before the column existed. `thumb` is the small copy of a memory (spec
-// 2026-12-31 R12); a visit's photo has none.
+// 2026-12-31 R12); a visit's photo has none. `id` is a UUID the caller keeps for
+// every time it sends the same photo (R19): sending it again after a dropped
+// connection adds no second photo, and takes no file of a saved one away.
 export async function uploadPhoto(input: {
   babyId: string;
   familyId: string;
@@ -133,24 +136,27 @@ export async function uploadPhoto(input: {
   caption: string | null;
   title?: string | null;
   thumb?: Blob;
+  id?: string;
   visitId?: string | null;
 }): Promise<void> {
   const blob = await compressPhoto(input.file);
-  const id = crypto.randomUUID();
+  const id = input.id ?? crypto.randomUUID();
   const path = photoPath(input.familyId, input.babyId, id);
   const storage = supabase().storage.from(BUCKET);
   const options = { contentType: "image/jpeg", upsert: false };
+  // Sent before under this id: the file that is there already counts as stored.
+  const isThere = (error: { statusCode?: string }) =>
+    input.id !== undefined && error.statusCode === "409";
+  const sent: string[] = []; // the files this call stored
   const uploaded = await storage.upload(path, blob, options);
-  if (uploaded.error) throw uploaded.error;
-  const stored = [path];
+  if (!uploaded.error) sent.push(path);
+  else if (!isThere(uploaded.error)) throw uploaded.error;
   let bytes = blob.size;
   if (input.thumb) {
     // Spec 2026-12-31 R14: without its small copy a photo shows its file.
     const small = await storage.upload(thumbPath(path), input.thumb, options);
-    if (!small.error) {
-      stored.push(thumbPath(path));
-      bytes += input.thumb.size;
-    }
+    if (!small.error) sent.push(thumbPath(path));
+    if (!small.error || isThere(small.error)) bytes += input.thumb.size;
   }
   const { error } = await supabase()
     .from("photos")
@@ -165,8 +171,16 @@ export async function uploadPhoto(input: {
       ...(input.title ? { title: input.title } : {}),
     });
   if (error) {
-    // No row means nobody can see or delete the objects: remove them again.
-    await storage.remove(stored);
+    if (input.id !== undefined) {
+      // The row is there from an earlier send: the photo is saved.
+      if (error.code === "23505") return;
+      // No code, no answer from the server: the row may be there, and a photo
+      // that is saved must keep its files.
+      if (!error.code) throw error;
+    }
+    // No row means nobody can see or delete the objects: remove them again. A
+    // file from an earlier send stays, as that send may have saved its row.
+    if (sent.length > 0) await storage.remove(sent);
     throw error;
   }
 }
