@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
+import { useQuickActions } from "@/components/actions/QuickActions";
 import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Icon } from "@/components/ui/Icon";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusChip } from "@/components/ui/StatusChip";
+import { WeaningCard } from "@/components/weaning/WeaningCard";
 import { MILESTONES } from "@/lib/content/milestones";
 import { VACCINES } from "@/lib/content/vaccines";
 import { type LmsRow, whoSex } from "@/lib/content/who";
@@ -14,6 +17,8 @@ import { useStatsLogs } from "@/lib/data/logs";
 import { useMilestones } from "@/lib/data/milestones";
 import { usePhotos } from "@/lib/data/photos";
 import { useVaccineDoses } from "@/lib/data/vaccines";
+import { useWeaningLogs } from "@/lib/data/weaning";
+import { useLearningFrom } from "@/lib/hooks/useLearningFrom";
 import { type GrowTileKey, HEALTH_GROWTH, HEALTH_TILES } from "@/lib/nav";
 import { type AttentionItem, attentionItems } from "@/lib/rules/attention";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
@@ -42,6 +47,8 @@ import { ageInMonths, milestoneTile } from "@/lib/rules/milestones";
 import { ageDays, formatAgeVi, vnDateString } from "@/lib/rules/time";
 import { parseChoices, toDoseRecords } from "@/lib/rules/vaccineForm";
 import { buildSchedule, nextDose } from "@/lib/rules/vaccines";
+import { weaningToday, weaningWeek } from "@/lib/rules/weaningDays";
+import { triedCount } from "@/lib/rules/weaningHistory";
 import type { Baby } from "@/lib/supabase/rows";
 import { CATEGORY_TINT } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -180,6 +187,23 @@ export function HealthScreen({ baby }: { baby: Baby }) {
   const habits = logs.data
     ? habitStats(logs.data, baby.dob, now).attention
     : null;
+  // Spec 2026-12-30 R84: the card "Ăn dặm", where its phase is open. Today and
+  // the week come from the same 14-day list; how many foods the baby has had
+  // is the one thing here that needs the whole-life list (R18). Worked out
+  // once for each list: with a few thousand meals, doing it at every draw
+  // would be felt.
+  const { weaningOpen } = useQuickActions();
+  const learningFrom = useLearningFrom(baby.id, weaningOpen, logs.data ?? []);
+  const { data: meals } = useWeaningLogs(baby.id, weaningOpen);
+  const tried = useMemo(
+    () => (weaningOpen && meals ? triedCount(meals).tried : null),
+    [weaningOpen, meals],
+  );
+  const age = ageDays(baby.dob, now);
+  const week =
+    weaningOpen && logs.data
+      ? weaningWeek({ logs: logs.data, now, learningFrom })
+      : null;
   // No data yet (loading, offline, error): no row and the static description.
   const schedule = doses.data
     ? buildSchedule({
@@ -259,7 +283,7 @@ export function HealthScreen({ baby }: { baby: Baby }) {
     vaccine: vaccineTile(schedule),
     milestones: milestoneTile(
       MILESTONES.groups,
-      ageInMonths(ageDays(baby.dob, now)),
+      ageInMonths(age),
       new Set((marks.data ?? []).map((mark) => mark.milestone_code)),
       marks.data !== undefined,
     ),
@@ -282,6 +306,23 @@ export function HealthScreen({ baby }: { baby: Baby }) {
           status={status}
           goal={goal}
         />
+        {weaningOpen && (
+          <WeaningCard
+            today={
+              logs.data
+                ? weaningToday({
+                    logs: logs.data,
+                    now,
+                    ageDays: age,
+                    learningFrom,
+                  })
+                : null
+            }
+            week={week}
+            tried={tried}
+            ageDays={age}
+          />
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           {HEALTH_TILES.map((item) => (
             <GrowTile key={item.key} item={item} content={tiles[item.key]} />

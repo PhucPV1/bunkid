@@ -1,11 +1,26 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { artMark } from "@/components/ui/testTree";
 import { MILESTONES as MILESTONE_CONTENT } from "@/lib/content/milestones";
 import { HEALTH_GROWTH, HEALTH_TILES } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { addDays, vnDayRange } from "@/lib/rules/days";
 import type { LogLike } from "@/lib/rules/describeLog";
+import {
+  bowl,
+  logOn,
+  mealOn,
+  TYPED_MEAL,
+  weekOfMeals,
+} from "@/lib/rules/testMeals";
 import type { Baby, GrowthRow, VaccineDoseRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { HealthScreen } from "./HealthScreen";
@@ -17,6 +32,13 @@ const state = vi.hoisted(() => ({
   logs: {} as Record<string, unknown>,
   marks: {} as Record<string, unknown>,
   photos: {} as Record<string, unknown>,
+  // Whether the phase of Ăn dặm on this device is open; what its two queries
+  // answer, and what each was asked with.
+  weaningOpen: false,
+  first: {} as Record<string, unknown>,
+  firstAsked: [] as unknown[][],
+  weaning: {} as Record<string, unknown>,
+  weaningAsked: [] as unknown[][],
 }));
 const useGrowth = vi.hoisted(() => vi.fn());
 const useWhoTable = vi.hoisted(() => vi.fn());
@@ -94,6 +116,19 @@ vi.mock("@/lib/data/vaccines", () => ({ useVaccineDoses }));
 vi.mock("@/lib/data/logs", () => ({ useStatsLogs }));
 vi.mock("@/lib/data/milestones", () => ({ useMilestones }));
 vi.mock("@/lib/data/photos", () => ({ usePhotos }));
+vi.mock("@/components/actions/QuickActions", () => ({
+  useQuickActions: () => ({ weaningOpen: state.weaningOpen }),
+}));
+vi.mock("@/lib/data/weaning", () => ({
+  useFirstSolidsAt: (...args: unknown[]) => {
+    state.firstAsked.push(args);
+    return state.first;
+  },
+  useWeaningLogs: (...args: unknown[]) => {
+    state.weaningAsked.push(args);
+    return state.weaning;
+  },
+}));
 
 const LOADING = {
   data: undefined,
@@ -215,6 +250,14 @@ beforeAll(() => {
   vi.setSystemTime(new Date("2026-11-20T05:00:00Z")); // 12:00 giờ VN
 });
 afterAll(() => vi.useRealTimers());
+// Unless a test says otherwise the phase of Ăn dặm is not open.
+beforeEach(() => {
+  state.weaningOpen = false;
+  state.first = { data: undefined };
+  state.firstAsked = [];
+  state.weaning = { data: undefined };
+  state.weaningAsked = [];
+});
 
 // Spec 2026-11-25 §3.4 and 2026-12-24 §5.4.
 describe("HealthScreen", () => {
@@ -855,5 +898,207 @@ describe("HealthScreen: the four tiles", () => {
       expect(html).toContain(`${VALUE}14${UNIT}ngày</span></span>`);
       expect(html).toContain(note("Ngủ, bú, tã"));
     }
+  });
+});
+
+// Spec 2026-12-30 R18, R28, R84, R107, R114, R118, R119, R123, R129 (T24). The
+// meals are those of weekOfMeals: of the seven days before today five count,
+// three had the four groups and three had meat, fish or egg; eight foods.
+describe("HealthScreen: the card Ăn dặm", () => {
+  const TODAY = "2026-11-20";
+  const WEEK = weekOfMeals(TODAY);
+  const BEFORE_TODAY = WEEK.slice(0, -1);
+  // Long ago: no day of the week is a learning day.
+  const LONG_AGO = { data: "2026-10-01T02:00:00.000Z" };
+  const TINT = "from-cat-solids/10";
+  const STAGE =
+    "Giai đoạn 6–8 tháng: Bột hoặc cháo nghiền mịn, 1–2 bữa mỗi ngày.";
+
+  // The page where the phase is open, for a baby of 203 days unless another
+  // day of birth is given.
+  const openPage = (
+    changed: {
+      logs?: unknown;
+      weaning?: Record<string, unknown>;
+      first?: Record<string, unknown>;
+      dob?: string;
+    } = {},
+  ) => {
+    state.weaningOpen = true;
+    state.first = changed.first ?? LONG_AGO;
+    state.weaning = changed.weaning ?? loaded(WEEK);
+    return render(
+      { logs: changed.logs ?? loaded(WEEK) },
+      changed.dob ?? "2026-05-01",
+    );
+  };
+  // The card itself, not a row of "Cần chú ý" that opens the same page.
+  const cardOf = (page: string) =>
+    link(page.slice(page.indexOf(TINT)), "/an-dam");
+  const openCard = (changed?: Parameters<typeof openPage>[0]) =>
+    cardOf(openPage(changed));
+  const cells = (card: string) =>
+    [
+      ...card.matchAll(
+        /<span class="text-xs [^"]*">([^<]*)<\/span><span class="text-xl [^"]*">([^<]*)<\/span>/g,
+      ),
+    ].map((match) => [match[1], match[2]]);
+  const ARROW = ICON_PATHS.chevronRight;
+
+  it("C2/G1: where the phase is not open there is no card: the tiles come right after the growth card", () => {
+    const page = render({ logs: loaded(WEEK) }, "2026-05-01");
+    expect(page).not.toContain(">Ăn dặm<");
+    expect(page).not.toContain("/an-dam");
+    expect(page).toContain('</a><div class="grid grid-cols-2 gap-2.5">');
+  });
+
+  it("C2/C1: there both queries of Ăn dặm are off, and what the device kept of them is not shown", () => {
+    state.first = LONG_AGO;
+    state.weaning = loaded(WEEK);
+    const page = render({ logs: loaded(WEEK) }, "2026-05-01");
+    expect(state.firstAsked).toEqual([["b1", false]]);
+    expect(state.weaningAsked).toEqual([["b1", false]]);
+    expect(page).not.toContain(">Ăn dặm<");
+    expect(page).not.toContain("/an-dam");
+  });
+
+  it("C2/C2: where it is open the card says how today went, the three numbers and the stage", () => {
+    const card = openCard();
+    expect(card).toContain(">Ăn dặm<");
+    expect(card).toContain(">Hôm nay 1 bữa<");
+    expect(card).toMatch(/class="[^"]*\bbg-good-soft\b[^"]*">Đủ 4 nhóm</);
+    // The chip takes the place of the arrow.
+    expect(card).not.toContain(ARROW);
+    expect(cells(card)).toEqual([
+      ["Đủ 4 nhóm", "3/5 ngày"],
+      ["Thịt, cá, trứng", "3/5 ngày"],
+      ["Đã thử", "8 món"],
+    ]);
+    expect(card.split(`d="${ICON_PATHS.flag}"`)).toHaveLength(2);
+    expect(card).toContain(`>${STAGE}<`);
+  });
+
+  it("C2/C3: it stands between the growth card and the tiles, on the tint of Ăn dặm, with nothing written in that colour", () => {
+    const page = openPage();
+    const [, block] = page.split('<div class="flex flex-col gap-2.5">');
+    const order = [
+      TRACK,
+      'to-cat-solids/10" href="/an-dam">',
+      "grid grid-cols-2",
+    ].map((mark) => block.indexOf(mark));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const from = page.indexOf(TINT);
+    expect(page.slice(page.lastIndexOf("<a ", from), from)).toBe(
+      '<a class="flex flex-col gap-3.5 rounded-[26px] border border-edge p-4 text-ink bg-bg bg-linear-to-b ',
+    );
+    const card = cardOf(page);
+    expect(card).toContain(
+      '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" class="shrink-0">',
+    );
+    expect(card).toContain(artMark("solids"));
+    expect(card).not.toContain("text-cat-solids");
+    expect(
+      page.match(/viewBox="0 0 64 64" width="44" height="44"/g),
+    ).toHaveLength(6);
+  });
+
+  it("C2/C4: the chip is that of today: missing groups, or a learning day", () => {
+    const logs = loaded([...BEFORE_TODAY, mealOn(TODAY, bowl("chao"))]);
+    expect(openCard({ logs })).toMatch(
+      /class="[^"]*\bbg-warn-soft\b[^"]*">Còn thiếu</,
+    );
+    // 20/11 is the 11th day from 10/11.
+    const first = { data: "2026-11-10T02:00:00.000Z" };
+    expect(openCard({ logs, first })).toMatch(
+      /class="[^"]*\bbg-line\b[^"]*">Đang tập ăn</,
+    );
+  });
+
+  it("C2/C5: a day with no meal yet says so and keeps the arrow", () => {
+    const card = openCard({ logs: loaded(BEFORE_TODAY) });
+    expect(card).toContain(">Hôm nay chưa ghi bữa nào<");
+    expect(card).toContain(ARROW);
+    for (const text of [">Còn thiếu<", ">Đang tập ăn<"])
+      expect(card, text).not.toContain(text);
+    expect(card).not.toContain("bg-good-soft");
+  });
+
+  it("C2/C6: with fewer than three counted days the two numbers of the week are dashes", () => {
+    // The 14 days from 02/11 end on 15/11: only 18/11 and 19/11 count.
+    const first = { data: "2026-11-02T02:00:00.000Z" };
+    expect(cells(openCard({ first })).map(([, value]) => value)).toEqual([
+      "—",
+      "—",
+      "8 món",
+    ]);
+  });
+
+  it("C2/C7: a baby who has had no meal: two dashes, 0 món, and still the stage", () => {
+    const none = loaded([]);
+    const card = openCard({
+      logs: none,
+      weaning: none,
+      first: { data: null },
+    });
+    expect(card).toContain(">Hôm nay chưa ghi bữa nào<");
+    expect(card).toContain(ARROW);
+    expect(cells(card).map(([, value]) => value)).toEqual(["—", "—", "0 món"]);
+    expect(card).toContain(`>${STAGE}<`);
+  });
+
+  it("C2/C8: while the whole-life list has not loaded the number of foods is a dash, the week is not", () => {
+    const card = openCard({ weaning: { data: undefined } });
+    expect(cells(card).map(([, value]) => value)).toEqual([
+      "3/5 ngày",
+      "3/5 ngày",
+      "—",
+    ]);
+  });
+
+  it("C2/C9: while the first meal is not known nothing is judged, and the meals of today are still counted", () => {
+    const card = openCard({ first: { data: undefined } });
+    expect(card).toContain(">Hôm nay 1 bữa<");
+    expect(card).toContain(ARROW);
+    expect(card).not.toContain("bg-good-soft");
+    expect(cells(card).map(([, value]) => value)).toEqual(["—", "—", "8 món"]);
+  });
+
+  it("C2/C10: while the 14-day list has not loaded the card says nothing of today", () => {
+    const card = openCard({ logs: LOADING });
+    expect(card).toContain(">Ăn dặm<");
+    expect(card).toContain(ARROW);
+    expect(card).not.toContain("Hôm nay");
+    expect(cells(card).map(([, value]) => value)).toEqual(["—", "—", "8 món"]);
+    expect(card).toContain(`>${STAGE}<`);
+  });
+
+  it("C2/C11: the stage follows the age: none from two years on, and the first one before six months", () => {
+    const old = openCard({ dob: "2024-11-20" });
+    expect(old).toContain(">Ăn dặm<");
+    expect(old).not.toContain(ICON_PATHS.flag);
+    expect(old).not.toContain("Giai đoạn");
+    // The owner's try-out.
+    expect(openCard({ dob: "2026-08-01" })).toContain(
+      ">Giai đoạn Trước 6 tháng: Bú mẹ hoặc sữa công thức, chưa ăn dặm.<",
+    );
+  });
+
+  it("C2/C12: a log of another type, a typed meal and a food that only a reaction names are no foods tried", () => {
+    const weaning = loaded([
+      ...WEEK,
+      logOn(TODAY, "bottle", { ml: 90, milk: "formula" }),
+      mealOn(TODAY, TYPED_MEAL, "10:00"),
+      logOn(TODAY, "reaction", { foods: [{ id: "tom" }], signs: ["rash"] }),
+    ]);
+    expect(cells(openCard({ weaning }))[2]).toEqual(["Đã thử", "8 món"]);
+  });
+
+  it("C2/C13: there both queries are on, and the 14-day list is still read once", () => {
+    useStatsLogs.mockClear();
+    openPage();
+    expect(state.firstAsked).toEqual([["b1", true]]);
+    expect(state.weaningAsked).toEqual([["b1", true]]);
+    expect(useStatsLogs).toHaveBeenCalledOnce();
   });
 });
