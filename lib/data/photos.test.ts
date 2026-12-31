@@ -5,8 +5,10 @@ import {
   updatePhotoText,
   uploadPhoto,
   usePhotoActions,
+  usePhotoCovers,
   usePhotos,
   usePhotoUrls,
+  useSetCover,
 } from "./photos";
 
 type Result = { data: unknown; error: unknown };
@@ -15,6 +17,7 @@ const db = vi.hoisted(() => ({
   calls: [] as unknown[][],
   results: [] as Result[],
 }));
+const queryClient = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
 // What the compressor hands back: the file is `blob`, its small copy `thumb`.
 const made = vi.hoisted(() => ({
   size: 1234,
@@ -34,6 +37,7 @@ vi.mock("@/lib/supabase/client", () => ({
         "order",
         "range",
         "insert",
+        "upsert",
         "update",
         "delete",
       ])
@@ -71,7 +75,7 @@ vi.mock("@tanstack/react-query", () => ({
   keepPreviousData: "keep",
   useQuery: (options: unknown) => options,
   useMutation: (options: unknown) => options,
-  useQueryClient: () => ({}),
+  useQueryClient: () => queryClient,
 }));
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -87,6 +91,7 @@ const called = (name: string) => db.calls.filter((call) => call[1] === name);
 beforeEach(() => {
   db.calls = [];
   db.results = [];
+  queryClient.invalidateQueries.mockClear();
   made.size = 1234;
   made.makeThumb.mockReset();
   made.makeThumb.mockResolvedValue(THUMB);
@@ -519,5 +524,64 @@ describe("usePhotoActions", () => {
       expect(names()).toEqual(["upload", "insert"]);
       expect(db.calls[1][2]).toMatchObject({ size_bytes: 1234 });
     });
+  });
+});
+
+// Spec 2026-12-31 R7–R9: the covers a family chose.
+describe("usePhotoCovers", () => {
+  const options = () =>
+    usePhotoCovers("b1") as unknown as {
+      queryKey: unknown;
+      staleTime: number;
+      queryFn: () => Promise<unknown>;
+    };
+
+  it("A/C32: reads the photo and the moment of each choice of the baby", async () => {
+    const rows = [{ photo_id: "p1", chosen_at: "2026-12-31T07:00:00+00:00" }];
+    db.results = [{ data: rows, error: null }];
+    expect(options().queryKey).toEqual(["photo-covers", "b1"]);
+    expect(options().staleTime).toBe(60_000);
+    await expect(options().queryFn()).resolves.toEqual(rows);
+    expect(db.calls).toEqual([
+      ["photo_covers", "select", "photo_id, chosen_at"],
+      ["photo_covers", "eq", "baby_id", "b1"],
+    ]);
+  });
+
+  it("A/C33: a server without the table is an error the page can see", async () => {
+    const error = { code: "PGRST205", message: "no such table" };
+    db.results = [failed(error)];
+    await expect(options().queryFn()).rejects.toBe(error);
+  });
+});
+
+describe("useSetCover", () => {
+  const setCover = () =>
+    useSetCover("b1") as unknown as {
+      mutationFn: (photoId: string) => Promise<void>;
+      onSettled: () => Promise<void>;
+    };
+
+  it("A/C34: chooses the photo, or chooses it again, then refreshes the covers", async () => {
+    await expect(setCover().mutationFn("p1")).resolves.toBeUndefined();
+    expect(db.calls).toEqual([
+      [
+        "photo_covers",
+        "upsert",
+        { photo_id: "p1", baby_id: "b1" },
+        { onConflict: "photo_id" },
+      ],
+    ]);
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+    await setCover().onSettled();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ["photo-covers", "b1"] }],
+    ]);
+  });
+
+  it("A/C34: a refusal is thrown as it is", async () => {
+    const error = { code: "42501", message: "denied" };
+    db.results = [failed(error)];
+    await expect(setCover().mutationFn("p1")).rejects.toBe(error);
   });
 });

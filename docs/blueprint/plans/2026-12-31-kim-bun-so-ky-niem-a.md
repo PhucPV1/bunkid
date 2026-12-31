@@ -230,7 +230,7 @@ export function usePhotoCovers(babyId: string): UseQueryResult<PhotoCover[]>; //
 export function useSetCover(babyId: string): UseMutationResult<void, Error, string>; // the photo's id
 ```
 
-- [ ] **Step 1: Viết migration, đúng từng chữ**
+- [x] **Step 1: Viết migration, đúng từng chữ**
 
 Tệp này đã chạy thử bằng `psql` trong một giao dịch được hoàn tác trên máy chủ cục bộ, và cho đúng kết quả của C23–C31. Bản pgTAP thì chưa viết.
 
@@ -281,7 +281,7 @@ create policy photo_covers_delete on public.photo_covers for delete to authentic
   using (public.is_member(public.baby_family(baby_id)));
 ```
 
-- [ ] **Step 2: Viết `021_photo_covers.test.sql`**
+- [x] **Step 2: Viết `021_photo_covers.test.sql`**
 
 **Test seams:** pgTAP thật trên máy chủ cục bộ, theo mẫu `supabase/tests/013_reminders.test.sql`: cả tệp nằm trong `begin; … rollback;`, đổi người bằng `set_config('request.jwt.claims', …)` và `set local role authenticated`. Nhà F có A (chủ), B (thành viên) và hai bé X, Y; nhà khác có C. Ảnh P1, P2 của bé X do A thêm. Mã kết thúc bằng `21`.
 
@@ -302,7 +302,7 @@ create policy photo_covers_delete on public.photo_covers for delete to authentic
 Run: `bunx supabase start -x studio,realtime,edge-runtime,logflare,vector,imgproxy,mailpit,postgres-meta,supavisor`, rồi `bunx supabase test db`
 Expected (not run here): tệp 021 hỏng vì chưa có bảng `photo_covers`; 20 tệp kia xanh. Nếu Docker chưa chạy: `open -a OrbStack` rồi chờ `docker info` trả lời
 
-- [ ] **Step 3: Áp migration lên máy chủ cục bộ và sinh lại kiểu**
+- [x] **Step 3: Áp migration lên máy chủ cục bộ và sinh lại kiểu**
 
 Run: `bunx supabase migration up --local && bunx supabase test db`
 Expected (not run here): dòng áp `20261231000100_photo_covers.sql`; `Files=21`, `Result: PASS`
@@ -310,7 +310,7 @@ Expected (not run here): dòng áp `20261231000100_photo_covers.sql`; `Files=21`
 Run: `bun run db:types && git diff --stat && bun run typecheck`
 Expected (not run here): trong các tệp đã theo dõi chỉ `lib/supabase/types.ts` đổi thêm so với Task 2, chỉ có dòng thêm, có khối `"photo_covers"`; `tsc` thoát 0
 
-- [ ] **Step 4: Viết test cho hai hook, xem chúng đỏ**
+- [x] **Step 4: Viết test cho hai hook, xem chúng đỏ**
 
 **Test seams:** như Task 1; chuỗi lệnh giả có thêm `upsert`; `useQueryClient` giả trả về `invalidateQueries` ghi lại đối số.
 
@@ -325,7 +325,7 @@ Expected (not run here): trong các tệp đã theo dõi chỉ `lib/supabase/typ
 Run: `bunx vitest run lib/data/photos.test.ts`
 Expected (not run here): C32–C34 đỏ
 
-- [ ] **Step 5: Viết hai hook, chạy lại, tắt máy chủ cục bộ**
+- [x] **Step 5: Viết hai hook, chạy lại, tắt máy chủ cục bộ**
 
 Notes:
 

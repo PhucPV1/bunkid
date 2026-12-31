@@ -9,13 +9,14 @@ import {
 import { compressPhoto, makeThumb } from "@/lib/photoCompress";
 import { MAX_PHOTO_BYTES, photoPath, thumbPath } from "@/lib/rules/photos";
 import { supabase } from "@/lib/supabase/client";
-import type { PhotoRow } from "@/lib/supabase/rows";
+import type { PhotoCover, PhotoRow } from "@/lib/supabase/rows";
 import { PermissionDeniedError } from "./errors";
 
 const BUCKET = "photos";
 const URL_SECONDS = 3600;
 const PAGE_ROWS = 1000;
 const photosKey = (babyId: string) => ["photos", babyId] as const;
+const coversKey = (babyId: string) => ["photo-covers", babyId] as const;
 
 export function usePhotos(babyId: string) {
   return useQuery({
@@ -217,4 +218,41 @@ export async function deletePhoto(photo: PhotoRow): Promise<void> {
     .select("id");
   if (error) throw error;
   if (data.length === 0) throw new PermissionDeniedError();
+}
+
+// Spec 2026-12-31 R7: the photos the family chose as covers, and when. An error,
+// also of a server that does not have the table yet, leaves `data` empty: the
+// page then takes it that nobody chose (R8).
+export function usePhotoCovers(babyId: string) {
+  return useQuery({
+    queryKey: coversKey(babyId),
+    queryFn: async (): Promise<PhotoCover[]> => {
+      const { data, error } = await supabase()
+        .from("photo_covers")
+        .select("photo_id, chosen_at")
+        .eq("baby_id", babyId);
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+// Spec 2026-12-31 R9: choose a photo as the cover of its month, or choose it
+// again. The server writes who chose and when.
+export function useSetCover(babyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (photoId: string): Promise<void> => {
+      const { error } = await supabase()
+        .from("photo_covers")
+        .upsert(
+          { photo_id: photoId, baby_id: babyId },
+          { onConflict: "photo_id" },
+        );
+      if (error) throw error;
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: coversKey(babyId) }),
+  });
 }

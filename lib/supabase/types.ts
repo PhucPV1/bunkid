@@ -279,6 +279,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"photo_covers": {
+                  Row: {
+                    "baby_id": string,"chosen_at": string,"chosen_by": string,"photo_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "baby_id": string,"chosen_at"?: string,"chosen_by"?: string,"photo_id": string
+                  }
+                  Update: {
+                    "baby_id"?: string,"chosen_at"?: string,"chosen_by"?: string,"photo_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_covers_baby_id_fkey"
+      columns: ["baby_id"]
+isOneToOne: false
+      referencedRelation: "babies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "photo_covers_photo_id_fkey"
+      columns: ["photo_id"]
+isOneToOne: true
+      referencedRelation: "photos"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"photos": {
                   Row: {
                     "baby_id": string,"caption": string | null,"created_at": string,"created_by": string,"id": string,"size_bytes": number,"storage_path": string,"taken_on": string,"title": string | null,"visit_id": string | null
