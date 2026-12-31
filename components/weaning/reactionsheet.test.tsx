@@ -165,6 +165,36 @@ describe("ReactionSheet", () => {
     expect(html).not.toContain("Gọi 115");
   });
 
+  it("E1/C8: any one thing that was changed makes the sheet ask before it closes", () => {
+    const changed: Record<string, () => unknown> = {
+      "a food taken off": () => tap("✓ Bí đỏ"),
+      "a food swapped for another": () => {
+        tap("✓ Bí đỏ");
+        return tap("Cháo");
+      },
+      "a sign": () => tap("Mẩn đỏ"),
+      "a note": () => typeNote("quanh miệng"),
+      "the time": () => {
+        chips().onChip("5m");
+        return render();
+      },
+    };
+    for (const [what, change] of Object.entries(changed)) {
+      keptState.reset();
+      render();
+      expect(seen.sheet?.dirty, what).toBe(false);
+      change();
+      expect(seen.sheet?.dirty, what).toBe(true);
+    }
+    // Spaces alone are no note, and a food put back is no change.
+    keptState.reset();
+    render();
+    typeNote("  ");
+    tap("✓ Bí đỏ");
+    tap("Bí đỏ");
+    expect(seen.sheet?.dirty).toBe(false);
+  });
+
   it("E1/C9: a severe sign brings the red card with Gọi 115 and leaves Lưu alone; taking it off takes the card away", () => {
     render();
     const mild = tap("Mẩn đỏ");
@@ -257,8 +287,9 @@ describe("ReactionSheet", () => {
     const severe = tap("Khó thở");
     expect(cardOf(severe)).toContain("Gọi 115");
     expect(saveIsOn(severe)).toBe(false);
-    // The Enter key sends the form without the button.
-    pressSave();
+    // The Enter key sends the form without the button: nothing is written, and
+    // no food is asked for where there is none to choose.
+    expect(lineOf(pressSave())).toBeNull();
     expect(add).not.toHaveBeenCalled();
   });
 });

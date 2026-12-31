@@ -115,8 +115,9 @@ describe("AllergenList", () => {
     expect(items[1]).toMatch(/bg-good-soft[^>]*>Ổn<\/span>/);
     for (const item of items.slice(2)) {
       expect(item).toMatch(/bg-line[^>]*>Chưa thử<\/span>/);
-      // Its name and its state, and no line between them.
-      expect(item.match(/<span[^>]*>[^<]+<\/span>/g)).toHaveLength(2);
+      // The name in its box, and the state: no line under the name, not even
+      // an empty one.
+      expect(item.match(/<span/g)).toHaveLength(3);
     }
   });
 });

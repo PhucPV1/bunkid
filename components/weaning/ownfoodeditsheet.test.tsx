@@ -269,6 +269,16 @@ describe("OwnFoodEditSheet", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("E2/C27: what stopped Lưu món before is not left standing over a delete", () => {
+    render();
+    typeName("");
+    expect(alertOf(pressSave())).toBe("Nhập tên món");
+    pressDelete();
+    seen.sheet?.ask?.onConfirm();
+    expect(alertOf(render())).toBeNull();
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
   it("E2/C28: without the network, or while a write is on its way, both are off and nothing is written", () => {
     const line = "Cần có mạng để lưu món của nhà.";
     state.online = false;

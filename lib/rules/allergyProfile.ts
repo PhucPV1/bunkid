@@ -30,10 +30,8 @@ const words = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
 
-const names = (text: string, phrase: string) => {
-  const wanted = words(phrase);
-  return wanted.trim() !== "" && words(text).includes(wanted);
-};
+const names = (text: string, phrase: string) =>
+  words(text).includes(words(phrase));
 
 // The groups the text names, in the order of ALLERGENS.
 export function profileAllergens(text: string | null): Allergen[] {

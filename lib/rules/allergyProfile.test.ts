@@ -23,6 +23,9 @@ describe("profileAllergens", () => {
       "cà chua",
       "nổi mề đay",
       "mẹ dị ứng",
+      // Ends like one, starts like one.
+      "Nutricá",
+      "cáp",
       "di ung sua bo",
       "Không có",
       "",
