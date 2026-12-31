@@ -3,6 +3,7 @@ import { WEANING } from "@/lib/content/weaning";
 import { addDays, formatDayShort } from "./days";
 import type { LogLike } from "./describeLog";
 import { detailsSchemas, foodKey, mealDetails } from "./logDetails";
+import { ownChoices, type OwnFoodLike } from "./meal";
 import { vnDateString } from "./time";
 import { ALLERGENS, type Allergen } from "./weaning";
 
@@ -158,11 +159,23 @@ const STATE_ORDER = { reacted: 0, tried: 1, untried: 2 } as const;
 // The nine groups: those with a reaction first, then those tried, then the
 // rest; inside each part in the order of ALLERGENS.
 // A food of the catalogue carries the group the catalogue gives it. A food of
-// the family's own carries, in a meal, the allergens that meal kept of it; in
-// a reaction, those its latest meal in the list kept (none when no meal of
-// the list has it). A group has a reaction when the latest reaction with a
-// food that carries it says so; that food is the first such food of the log.
-export function allergenStates(logs: readonly LogLike[]): AllergenState[] {
+// the family's own that is still in ownFoods carries what its row there says
+// now, and has the name it has there, also in the meals and the reactions
+// logged before the family changed it: a parent who adds "Sữa bò" to a food
+// after a reaction must see it here at once. One that was deleted carries, in
+// a meal, the allergens that meal kept of it; in a reaction, those its latest
+// meal in the list kept (none when no meal of the list has it). A group has a
+// reaction when the latest reaction with a food that carries it says so; that
+// food is the first such food of the log.
+// ownFoods: the family's list; left out or [] while it has not loaded.
+export function allergenStates(
+  logs: readonly LogLike[],
+  ownFoods: readonly OwnFoodLike[] = [],
+): AllergenState[] {
+  // By foodKey: what the family's list says of a food.
+  const listed = new Map<string, { name: string; allergens: Allergen[] }>();
+  for (const { key, name, item } of ownChoices(ownFoods))
+    if ("own" in item) listed.set(key, { name, allergens: item.allergens });
   const meals = new Map<Allergen, number>();
   // By foodKey: the allergens the latest meal kept of each own food.
   const kept = new Map<string, { at: number; allergens: Allergen[] }>();
@@ -178,8 +191,9 @@ export function allergenStates(logs: readonly LogLike[]): AllergenState[] {
         if (allergen) carried.add(allergen);
         continue;
       }
-      for (const allergen of item.allergens) carried.add(allergen);
       const key = foodKey(item);
+      for (const allergen of listed.get(key)?.allergens ?? item.allergens)
+        carried.add(allergen);
       const had = kept.get(key);
       if (!had || had.at < at) kept.set(key, { at, allergens: item.allergens });
     }
@@ -208,8 +222,10 @@ export function allergenStates(logs: readonly LogLike[]): AllergenState[] {
         name = known.name;
         carried = known.allergen ? [known.allergen] : [];
       } else {
-        name = food.name;
-        carried = kept.get(foodKey(food))?.allergens ?? [];
+        const key = foodKey(food);
+        const row = listed.get(key);
+        name = row?.name ?? food.name;
+        carried = row?.allergens ?? kept.get(key)?.allergens ?? [];
       }
       for (const allergen of carried) {
         if (named.has(allergen)) continue;

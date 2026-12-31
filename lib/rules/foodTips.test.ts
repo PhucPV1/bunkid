@@ -116,6 +116,33 @@ describe("foodTips", () => {
     expect(ids(WEEK, "sữa, mì, cá")).toEqual(["thit_ga", "tom", "bot_gao"]);
   });
 
+  // Plan E2, Spec Deviations: the food as the family's list has it now.
+  it("E2/C32: once the family says what is in a food the baby reacted to, that group is not offered any more", () => {
+    const logs = [
+      ...WEEK,
+      mealOn("2026-12-24", {
+        items: [{ ...PACK, allergens: [] }],
+        amount: "some",
+      }),
+      logOn(
+        "2026-12-24",
+        "reaction",
+        { foods: [{ own: PACK.own, name: PACK.name }], signs: ["vomit"] },
+        "11:00",
+      ),
+    ];
+    const offered = (own?: Parameters<typeof foodTips>[2]) =>
+      foodTips(logs, null, own).map((tip) => tip.id);
+    const { own: id, name, groups } = PACK;
+    expect(offered()).toEqual(["thit_ga", "mi_nui", "ca_rot"]);
+    expect(offered([])).toEqual(["thit_ga", "mi_nui", "ca_rot"]);
+    expect(offered([{ id, name, groups, allergens: ["wheat"] }])).toEqual([
+      "thit_ga",
+      "ca",
+      "ca_rot",
+    ]);
+  });
+
   it("D/C18: after a reaction to bread the next allergen group is offered, and a group none of whose foods was tried goes first", () => {
     const logs = [meal("banh_mi"), reaction("banh_mi")];
     expect(foodTips(logs)).toEqual([

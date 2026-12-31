@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuickActions } from "@/components/actions/QuickActions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { WEANING, WEANING_SOURCES } from "@/lib/content/weaning";
+import { useOwnFoods } from "@/lib/data/ownFoods";
 import { useWeaningLogs } from "@/lib/data/weaning";
 import { backFor } from "@/lib/nav";
 import { foodTips } from "@/lib/rules/foodTips";
@@ -26,12 +27,15 @@ export function RoadScreen({ baby, open }: { baby: Baby; open: boolean }) {
   const [openId, setOpenId] = useState(() => openStage(age));
   const { openInstant } = useQuickActions();
   const { data: meals } = useWeaningLogs(baby.id, open);
+  // Not waited for: without it the suggestions go by what the meals kept.
+  const { data: ownFoods } = useOwnFoods(baby.id, open);
   // `open` is asked again: a query that is switched off still answers with the
   // copy the device kept. Worked out once for each list: it may hold a few
   // thousand logs.
   const tips = useMemo(
-    () => (open && meals ? foodTips(meals, baby.allergies) : []),
-    [open, meals, baby.allergies],
+    () =>
+      open && meals ? foodTips(meals, baby.allergies, ownFoods ?? []) : [],
+    [open, meals, baby.allergies, ownFoods],
   );
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">

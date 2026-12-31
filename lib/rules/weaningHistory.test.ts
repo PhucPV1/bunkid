@@ -443,6 +443,65 @@ describe("allergenStates", () => {
     expect(states.every((state) => state.state === "untried")).toBe(true);
   });
 
+  // Plan E2, Spec Deviations: a family that adds "Sữa bò" to a food after a
+  // reaction must see it in the groups at once, and in what is suggested.
+  describe("with the family's list of foods", () => {
+    const listed = (over: object = {}) => ({
+      id: U1,
+      name: "Bột gói gạo sữa",
+      groups: ["protein", "starch"],
+      allergens: ["milk"],
+      ...over,
+    });
+    // The food as its meals kept it before the family changed it.
+    const OLD = { ...PACK, allergens: [] };
+    const OLD_REACTION = reaction(
+      "r1",
+      24,
+      [{ own: U1, name: "Bột gói gạo sữa" }],
+      ["vomit"],
+    );
+    const only = (states: AllergenState[]) =>
+      states.filter((state) => state.state !== "untried");
+
+    it("E2/C30: a food still in the list carries the allergens it has there, also for the reaction logged before", () => {
+      const logs = [bowl("m1", 23, [OLD]), bowl("m2", 24, [OLD]), OLD_REACTION];
+      const states = allergenStates(logs, [listed()]);
+      expect(states[0]).toEqual({
+        code: "milk",
+        state: "reacted",
+        food: "Bột gói gạo sữa",
+        day: "24/12",
+        sign: "nôn",
+      });
+      expect(states).toHaveLength(9);
+      expect(only(states)).toHaveLength(1);
+      expect(only(allergenStates(logs))).toEqual([]);
+      expect(only(allergenStates(logs, []))).toEqual([]);
+    });
+
+    it("E2/C31: its row decides alone, for the count of meals and for the name too; a food that was deleted goes by what its meals kept", () => {
+      const row = listed({ name: "Bột gói", allergens: ["wheat"] });
+      const meals = [bowl("m1", 23, [PACK])];
+      expect(only(allergenStates(meals, [row]))).toEqual([
+        { code: "wheat", state: "tried", meals: 1 },
+      ]);
+      expect(only(allergenStates(meals, []))).toEqual([
+        { code: "milk", state: "tried", meals: 1 },
+      ]);
+      // A reaction whose meal is gone is about the food all the same.
+      expect(only(allergenStates([OLD_REACTION], [row]))).toEqual([
+        {
+          code: "wheat",
+          state: "reacted",
+          food: "Bột gói",
+          day: "24/12",
+          sign: "nôn",
+        },
+      ]);
+    });
+  });
+
   it("B4a C38: a reaction none of whose signs the content still has shows no sign", () => {
     const states = allergenStates([
       ate("m1", 20, "trung"),

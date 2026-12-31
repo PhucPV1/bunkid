@@ -46,7 +46,7 @@ export function TriedScreen({ baby }: { baby: Baby }) {
     () =>
       meals && {
         count: triedCount(meals).text,
-        allergens: allergenRows(meals),
+        allergens: allergenRows(meals, ownFoods ?? []),
         rows: bookRows(meals, ownFoods ?? []),
       },
     [meals, ownFoods],

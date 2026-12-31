@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keptState } from "@/components/ui/testState";
 import { findElements } from "@/components/ui/testTree";
 import { WEANING } from "@/lib/content/weaning";
-import { allFoodsBut, NOW, TODAY, weekOfMeals } from "@/lib/rules/testMeals";
+import {
+  allFoodsBut,
+  logOn,
+  mealOn,
+  NOW,
+  PACK,
+  TODAY,
+  weekOfMeals,
+} from "@/lib/rules/testMeals";
 import { roadSteps } from "@/lib/rules/weaningRoad";
 import type { Baby } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
@@ -16,6 +24,9 @@ import { RoadTimeline } from "./RoadTimeline";
 const state = vi.hoisted(() => ({
   logs: {} as { data?: unknown[] },
   asked: [] as unknown[][],
+  // The family's own foods, and what that list was asked with.
+  own: {} as { data?: unknown[] },
+  ownAsked: [] as unknown[][],
 }));
 // What the screen handed the timeline and the suggestions in the latest draw;
 // null when it drew none.
@@ -33,6 +44,12 @@ vi.mock("@/lib/data/weaning", () => ({
   useWeaningLogs: (...args: unknown[]) => {
     state.asked.push(args);
     return state.logs;
+  },
+}));
+vi.mock("@/lib/data/ownFoods", () => ({
+  useOwnFoods: (...args: unknown[]) => {
+    state.ownAsked.push(args);
+    return state.own;
   },
 }));
 vi.mock("@/components/actions/QuickActions", () => ({
@@ -72,6 +89,7 @@ const draw = (dob: string, open = false, allergies?: string) => {
   keptState.rewind();
   Object.assign(seen, { timeline: null, tips: null });
   state.asked = [];
+  state.ownAsked = [];
   return markup(<RoadScreen baby={babyBorn(dob, allergies)} open={open} />);
 };
 // The timeline alone at that age, cut into its stages; the lines of an open
@@ -140,6 +158,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   keptState.reset();
   state.logs = { data: undefined };
+  state.own = { data: undefined };
   openInstant.mockClear();
 });
 afterEach(() => {
@@ -293,6 +312,36 @@ describe("RoadScreen and Tuần này nên thử", () => {
     const without = draw("2026-06-01", true);
     expect(names()).toEqual(["Thịt lợn", "Mì, nui", "Cháo"]);
     expect(without).not.toContain("Hồ sơ dị ứng");
+  });
+
+  // Plan E2, Spec Deviations.
+  it("E2/C33: the suggestions go by the family's list of foods as it is now; until it has loaded, by what the meals kept", () => {
+    const { own: id, name, groups } = PACK;
+    state.logs = {
+      data: [
+        ...WEEK,
+        mealOn("2026-12-24", {
+          items: [{ ...PACK, allergens: [] }],
+          amount: "some",
+        }),
+        logOn(
+          "2026-12-24",
+          "reaction",
+          { foods: [{ own: id, name }], signs: ["vomit"] },
+          "11:00",
+        ),
+      ],
+    };
+    const names = () => seen.tips?.tips.map((tip) => tip.name);
+    draw("2026-06-01", true);
+    expect(names()).toEqual(["Thịt gà", "Mì, nui", "Cà rốt"]);
+    expect(state.ownAsked).toEqual([["b1", true]]);
+    state.own = { data: [{ id, name, groups, allergens: ["wheat"] }] };
+    draw("2026-06-01", true);
+    expect(names()).toEqual(["Thịt gà", "Cá", "Cà rốt"]);
+    // In the reading days nothing is suggested, and the list is not read.
+    draw("2026-07-20", false);
+    expect(state.ownAsked).toEqual([["b1", false]]);
   });
 
   it("D/C26: no suggestion while the list is not loaded, once every food was tried, or in the reading phase whatever the device kept", () => {

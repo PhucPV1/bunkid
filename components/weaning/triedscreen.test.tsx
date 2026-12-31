@@ -353,3 +353,28 @@ describe("TriedScreen and the popup of a food", () => {
     expect(openReaction).not.toHaveBeenCalled();
   });
 });
+
+// Plan E2, Spec Deviations: what the family changes in a food shows at once.
+describe("TriedScreen after a food of the family's own was changed", () => {
+  it("E2/C33: the nine groups go by the food as the family's list has it now", () => {
+    const old = { ...PACK, allergens: [] };
+    state.logs = loaded([
+      mealOn("2026-12-24", { items: [old], amount: "some" }),
+      logOn(
+        "2026-12-24",
+        "reaction",
+        { foods: [{ own: PACK.own, name: PACK.name }], signs: ["vomit"] },
+        "11:00",
+      ),
+    ]);
+    const first = (html: string) => html.split("<li")[1];
+    expect(first(draw())).toContain(">Trứng</span>");
+    state.own = loaded([CEREAL]);
+    const html = first(draw());
+    expectOrder(html, [
+      ">Sữa bò</span>",
+      ">Bột gói gạo sữa 24/12: nôn</span>",
+      ">Có phản ứng</span>",
+    ]);
+  });
+});

@@ -2,7 +2,7 @@ import { type Food, foodGroupName, FOODS } from "@/lib/content/foods";
 import { profileAllergens, profileNamesFood } from "./allergyProfile";
 import type { LogLike } from "./describeLog";
 import { foodKey, mealDetails } from "./logDetails";
-import { mealGroups } from "./meal";
+import { mealGroups, type OwnFoodLike } from "./meal";
 import { FOOD_GROUPS, type FoodGroup } from "./weaning";
 import { isMeatFishEgg } from "./weaningDays";
 import { allergenStates, foodHistory, latestReactions } from "./weaningHistory";
@@ -48,14 +48,17 @@ function leastTriedGroup(logs: readonly LogLike[]): FoodGroup {
 // The user's second rule of that day: nor is any food of an allergen group the
 // baby's allergy profile names, or a food the profile names itself. profile:
 // its text (babies.allergies); left out, null or blank it changes nothing.
+// ownFoods: the family's list: what it says now of a food the baby reacted to
+// decides which groups those are (allergenStates).
 export function foodTips(
   logs: readonly LogLike[],
   profile: string | null = null,
+  ownFoods: readonly OwnFoodLike[] = [],
 ): FoodTip[] {
   const tried = foodHistory(logs);
   const reacted = latestReactions(logs);
   const groups = new Map(
-    allergenStates(logs).map(({ code, state }) => [code, state]),
+    allergenStates(logs, ownFoods).map(({ code, state }) => [code, state]),
   );
   const stateOf = ({ allergen }: Food) =>
     allergen === undefined ? null : groups.get(allergen);

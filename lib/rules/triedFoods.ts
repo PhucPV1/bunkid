@@ -51,9 +51,12 @@ function allergenText(
 }
 
 // The nine rows, in the order of allergenStates: those with a reaction first,
-// then those tried, then the rest.
-export function allergenRows(logs: readonly LogLike[]): AllergenRow[] {
-  return allergenStates(logs).map((state) => ({
+// then those tried, then the rest. ownFoods: as there.
+export function allergenRows(
+  logs: readonly LogLike[],
+  ownFoods: readonly OwnFoodLike[] = [],
+): AllergenRow[] {
+  return allergenStates(logs, ownFoods).map((state) => ({
     code: state.code,
     name: ALLERGEN_NAME.get(state.code) ?? state.code,
     ...allergenText(state),
