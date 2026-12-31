@@ -247,6 +247,28 @@ describe("Sheet with a question (ask)", () => {
     expect(panel).not.toContain("Bỏ thay đổi");
   });
 
+  // Spec 2026-12-30 R41.
+  it("E2/C24: a question with a line under its title draws it and is described by it", () => {
+    const told = renderToStaticMarkup(
+      <Sheet
+        open
+        title="Món của nhà"
+        onClose={noop}
+        ask={{ ...ask, body: "Các bữa đã ghi vẫn giữ nguyên." }}
+      >
+        <p>Thân</p>
+      </Sheet>,
+    );
+    const over = told.slice(told.indexOf('<div class="fixed inset-0 z-10'));
+    const describedBy = /aria-describedby="([^"]+)"/.exec(over)?.[1];
+    expect(describedBy).toBeTruthy();
+    expect(over).toMatch(
+      new RegExp(
+        `<p id="${describedBy}" class="[^"]*text-muted">Các bữa đã ghi vẫn giữ nguyên\\.</p>`,
+      ),
+    );
+  });
+
   it("puts Xóa (danger) above Giữ lại (secondary), each 44 px tall or more", () => {
     const buttons = [
       ...panel.matchAll(/<button([^>]*)>([^<]+)<\/button>/g),

@@ -73,3 +73,54 @@ export function useAddOwnFood(
     },
   });
 }
+
+// R41: changes one food on the server, online only like adding one. The meals
+// logged with it keep their copy of what it was. A food another phone has
+// deleted meanwhile is an error (PGRST116), so that can be told.
+export function useUpdateOwnFood(
+  babyId: string,
+): UseMutationResult<OwnFoodRow, unknown, { id: string; input: OwnFoodInput }> {
+  const queryClient = useQueryClient();
+  return useMutation<OwnFoodRow, unknown, { id: string; input: OwnFoodInput }>({
+    mutationFn: async ({ id, input }) => {
+      const { data, error } = await supabase()
+        .from("own_foods")
+        .update(input)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (row) => {
+      queryClient.setQueryData<OwnFoodRow[]>(ownFoodsKey(babyId), (rows) =>
+        rows?.map((other) => (other.id === row.id ? row : other)),
+      );
+      void queryClient.invalidateQueries({ queryKey: ownFoodsKey(babyId) });
+    },
+  });
+}
+
+// R41: deletes one food on the server, online only. The meals logged with it
+// stay as they are. A food that is gone already is what was asked for, not an
+// error.
+export function useDeleteOwnFood(
+  babyId: string,
+): UseMutationResult<void, unknown, string> {
+  const queryClient = useQueryClient();
+  return useMutation<void, unknown, string>({
+    mutationFn: async (id) => {
+      const { error } = await supabase()
+        .from("own_foods")
+        .delete()
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<OwnFoodRow[]>(ownFoodsKey(babyId), (rows) =>
+        rows?.filter((other) => other.id !== id),
+      );
+      void queryClient.invalidateQueries({ queryKey: ownFoodsKey(babyId) });
+    },
+  });
+}

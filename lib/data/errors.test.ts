@@ -70,4 +70,19 @@ describe("own food errors", () => {
       "Mất kết nối mạng, thử lại sau.",
     );
   });
+
+  // Spec 2026-12-30 R41: PostgREST's answer to a change of a row that is not
+  // there any more.
+  it("E2/C23: says that the food was deleted meanwhile, on another phone", () => {
+    expect(
+      ownFoodErrorText({
+        code: "PGRST116",
+        message: "Cannot coerce the result to a single JSON object",
+      }),
+    ).toBe("Món này vừa bị xóa trên máy khác.");
+    expect(ownFoodErrorText({ code: "23505" })).toBe("Đã có món tên này");
+    expect(ownFoodErrorText({ message: "TypeError: Failed to fetch" })).toBe(
+      "Mất kết nối mạng, thử lại sau.",
+    );
+  });
 });

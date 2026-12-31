@@ -26,6 +26,8 @@ export type SheetVariant = "bottom" | "floating";
 // a tap on the dark area also mean.
 export type SheetAsk = {
   title: string;
+  // The line under the title; a question without one is described by nothing.
+  body?: string;
   confirm: string;
   keep: string;
   onConfirm: () => void;
@@ -254,11 +256,6 @@ export function Sheet({
   );
 }
 
-type ConfirmPanelProps = SheetAsk & {
-  // The line under the title; a panel without one is described by nothing.
-  body?: string;
-};
-
 // The panel without its hooks, so tests can read it as a plain tree.
 export function ConfirmPanelView({
   title,
@@ -270,7 +267,7 @@ export function ConfirmPanelView({
   titleId,
   bodyId,
   boxRef,
-}: ConfirmPanelProps & {
+}: SheetAsk & {
   titleId: string;
   bodyId: string;
   boxRef?: Ref<HTMLDivElement>;
@@ -313,7 +310,7 @@ export function ConfirmPanelView({
 
 // Spec §5.2: centred, solid and above the keyboard-free sheet, so it cannot be missed.
 // Focus starts on the safe button.
-export function ConfirmPanel(props: ConfirmPanelProps) {
+export function ConfirmPanel(props: SheetAsk) {
   const titleId = useId();
   const bodyId = useId();
   const box = useRef<HTMLDivElement>(null);

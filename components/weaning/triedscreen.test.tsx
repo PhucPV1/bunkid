@@ -14,6 +14,7 @@ import {
 } from "@/lib/rules/testMeals";
 import type { Baby, LogRow, OwnFoodRow } from "@/lib/supabase/rows";
 import type { FoodPopup } from "./FoodPopup";
+import type { OwnFoodEditSheet } from "./OwnFoodEditSheet";
 import type { BookRows } from "./TriedFoods";
 import { TriedScreen } from "./TriedScreen";
 
@@ -28,6 +29,7 @@ const seen = vi.hoisted(() => ({
   book: null as ComponentProps<typeof BookRows> | null,
   error: null as ComponentProps<typeof ErrorCard> | null,
   popup: null as ComponentProps<typeof FoodPopup> | null,
+  edit: null as ComponentProps<typeof OwnFoodEditSheet> | null,
 }));
 const openReaction = vi.hoisted(() => vi.fn());
 
@@ -81,6 +83,14 @@ vi.mock("./FoodPopup", async (importOriginal) => {
   };
 });
 
+// Its two writes are not in the seam above, so it is not drawn.
+vi.mock("./OwnFoodEditSheet", () => ({
+  OwnFoodEditSheet: (props: ComponentProps<typeof OwnFoodEditSheet>) => {
+    seen.edit = props;
+    return null;
+  },
+}));
+
 const loaded = (data: unknown[]) => ({
   data,
   isPending: false,
@@ -108,7 +118,7 @@ const WEEK: LogRow[] = [
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
 const draw = (allergies: string | null = null) => {
   keptState.rewind();
-  Object.assign(seen, { book: null, error: null, popup: null });
+  Object.assign(seen, { book: null, error: null, popup: null, edit: null });
   state.asked = { logs: [], own: [] };
   return renderToStaticMarkup(
     <TriedScreen
@@ -318,5 +328,28 @@ describe("TriedScreen and the popup of a food", () => {
     pick(keyOf(PACK.own));
     expect(seen.popup?.name).toBe("Bột gói gạo sữa");
     expect(seen.popup?.onEdit).toBeNull();
+  });
+
+  // Spec 2026-12-30 R41, R54 (T14).
+  it("E2/C29: Sửa món closes the popup and opens the edit sheet of that food, with the names of the others; done, the sheet goes", () => {
+    pick(keyOf(PACK.own));
+    expect(seen.edit).toBeNull();
+    seen.popup?.onEdit?.();
+    draw();
+    expect(seen.popup).toBeNull();
+    const edit = seen.edit as ComponentProps<typeof OwnFoodEditSheet> | null;
+    expect(edit).toMatchObject({ babyId: "b1", food: CEREAL });
+    expect([...(edit?.taken ?? [])].sort()).toEqual(
+      ["Bánh ăn dặm", "Súp bí đỏ hộp"].sort(),
+    );
+    // Another phone deletes the food meanwhile: the sheet stays, and what is
+    // typed in it with it.
+    state.own = loaded([SOUP, BISCUIT]);
+    draw();
+    expect(seen.edit).toMatchObject({ food: CEREAL });
+    (seen.edit as ComponentProps<typeof OwnFoodEditSheet> | null)?.onDone();
+    draw();
+    expect(seen.edit).toBeNull();
+    expect(openReaction).not.toHaveBeenCalled();
   });
 });

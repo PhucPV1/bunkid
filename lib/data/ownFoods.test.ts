@@ -5,7 +5,9 @@ import {
   fetchOwnFoods,
   ownFoodsKey,
   useAddOwnFood,
+  useDeleteOwnFood,
   useOwnFoods,
+  useUpdateOwnFood,
 } from "./ownFoods";
 
 type Result = { data: unknown; error: unknown };
@@ -34,6 +36,8 @@ vi.mock("@/lib/supabase/client", () => ({
         "range",
         "limit",
         "insert",
+        "update",
+        "delete",
         "single",
       ])
         chain[name] = (...args: unknown[]) => {
@@ -207,5 +211,99 @@ describe("useAddOwnFood", () => {
     expect(client.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ["own-foods", "b1"],
     });
+  });
+});
+
+type UpdateOptions = {
+  mutationFn: (change: {
+    id: string;
+    input: OwnFoodInput;
+  }) => Promise<OwnFoodRow>;
+  onSuccess: (row: OwnFoodRow) => unknown;
+};
+type DeleteOptions = {
+  mutationFn: (id: string) => Promise<void>;
+  onSuccess: (result: void, id: string) => unknown;
+};
+const changing = () => useUpdateOwnFood("b1") as unknown as UpdateOptions;
+const deleting = () => useDeleteOwnFood("b1") as unknown as DeleteOptions;
+// What the kept list becomes: the one change the hook made to it.
+const listAfter = (rows: OwnFoodRow[] | undefined) => {
+  expect(client.setQueryData).toHaveBeenCalledTimes(1);
+  const [key, update] = client.setQueryData.mock.calls[0] as [
+    unknown,
+    (rows: OwnFoodRow[] | undefined) => OwnFoodRow[] | undefined,
+  ];
+  expect(key).toEqual(["own-foods", "b1"]);
+  return update(rows);
+};
+const expectReadAgain = () => {
+  expect(client.invalidateQueries).toHaveBeenCalledTimes(1);
+  expect(client.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ["own-foods", "b1"],
+  });
+};
+const RENAMED: OwnFoodRow = { ...GOI, name: "Bột gói", groups: ["starch"] };
+
+// Spec 2026-12-30 R17, R41, R111 (T14): a food of the family's own, changed
+// or deleted on the server.
+describe("useUpdateOwnFood", () => {
+  const input: OwnFoodInput = {
+    name: "Bột gói",
+    groups: ["starch"],
+    allergens: ["milk"],
+  };
+
+  it("E2/C20: changes that one row and hands back the row the server made of it", async () => {
+    db.answers = [answer(RENAMED)];
+    expect(await changing().mutationFn({ id: GOI.id, input })).toBe(RENAMED);
+    expect(db.calls).toEqual([
+      ["own_foods", "update", input],
+      ["own_foods", "eq", "id", GOI.id],
+      ["own_foods", "select"],
+      ["own_foods", "single"],
+    ]);
+  });
+
+  it("E2/C20: throws the server's error as it is: a name that is taken, a row that is gone", async () => {
+    for (const error of [
+      { code: "23505", message: "duplicate key" },
+      { code: "PGRST116", message: "Cannot coerce the result" },
+    ]) {
+      db.answers = [{ data: null, error }];
+      await expect(changing().mutationFn({ id: GOI.id, input })).rejects.toBe(
+        error,
+      );
+    }
+  });
+
+  it("E2/C21: once changed, the new row stands in the place of the old one, and nobody waits for the list to be read again", () => {
+    client.invalidateQueries.mockReturnValue(new Promise(() => {}));
+    expect(changing().onSuccess(RENAMED)).toBeUndefined();
+    expect(listAfter([GOI, BANH])).toStrictEqual([RENAMED, BANH]);
+    expectReadAgain();
+  });
+});
+
+describe("useDeleteOwnFood", () => {
+  it("E2/C22: deletes that one row and touches nothing else; a row that was gone already is no error", async () => {
+    db.answers = [{ data: null, error: null }];
+    expect(await deleting().mutationFn(BANH.id)).toBeUndefined();
+    expect(db.calls).toEqual([
+      ["own_foods", "delete"],
+      ["own_foods", "eq", "id", BANH.id],
+    ]);
+  });
+
+  it("E2/C22: throws the server's error as it is", async () => {
+    db.answers = [{ data: null, error: ERROR }];
+    await expect(deleting().mutationFn(BANH.id)).rejects.toBe(ERROR);
+  });
+
+  it("E2/C21: once deleted, the row leaves the kept list, and nobody waits for the list to be read again", () => {
+    client.invalidateQueries.mockReturnValue(new Promise(() => {}));
+    expect(deleting().onSuccess(undefined, BANH.id)).toBeUndefined();
+    expect(listAfter([GOI, BANH])).toStrictEqual([GOI]);
+    expectReadAgain();
   });
 });

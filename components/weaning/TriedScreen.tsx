@@ -20,8 +20,9 @@ import {
   foodFacts,
 } from "@/lib/rules/triedFoods";
 import { triedCount } from "@/lib/rules/weaningHistory";
-import type { Baby } from "@/lib/supabase/rows";
+import type { Baby, OwnFoodRow } from "@/lib/supabase/rows";
 import { FoodPopup } from "./FoodPopup";
+import { OwnFoodEditSheet } from "./OwnFoodEditSheet";
 import { AllergenList, BookRows } from "./TriedFoods";
 
 const H2 = "mx-1 text-xl leading-[26px] font-bold text-ink";
@@ -59,6 +60,9 @@ export function TriedScreen({ baby }: { baby: Baby }) {
     .find((one) => one.key === picked);
   const facts = food && meals && foodFacts(food.key, meals, baby.name);
   const listed = ownFoods?.find((row) => foodKey({ own: row.id }) === picked);
+  // R41: the food being changed, as it was when its sheet opened: the sheet
+  // stays with what is typed in it, whatever becomes of the list meanwhile.
+  const [edited, setEdited] = useState<OwnFoodRow | null>(null);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">
@@ -102,7 +106,14 @@ export function TriedScreen({ baby }: { baby: Baby }) {
                     }
                   : null
               }
-              onEdit={listed ? () => setPicked(null) : null}
+              onEdit={
+                listed
+                  ? () => {
+                      setPicked(null);
+                      setEdited(listed);
+                    }
+                  : null
+              }
               onClose={() => setPicked(null)}
             />
           )}
@@ -119,6 +130,16 @@ export function TriedScreen({ baby }: { baby: Baby }) {
           <Skeleton className="h-[468px] rounded-[22px]" />
           <Skeleton className="h-[52px] rounded-[22px]" />
         </div>
+      )}
+      {edited && (
+        <OwnFoodEditSheet
+          babyId={baby.id}
+          food={edited}
+          taken={(ownFoods ?? [])
+            .filter((row) => row.id !== edited.id)
+            .map((row) => row.name)}
+          onDone={() => setEdited(null)}
+        />
       )}
     </main>
   );

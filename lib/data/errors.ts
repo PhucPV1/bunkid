@@ -35,13 +35,13 @@ export function toVietnameseError(e: unknown): string {
 // Spec 2026-12-30 R111: as toVietnameseError, but the unique index of
 // own_foods (23505) means another phone has just saved that name.
 export function ownFoodErrorText(e: unknown): string {
-  if (
-    typeof e === "object" &&
-    e !== null &&
-    "code" in e &&
-    (e as { code?: unknown }).code === "23505"
-  )
-    return "Đã có món tên này";
+  const code =
+    typeof e === "object" && e !== null && "code" in e
+      ? (e as { code?: unknown }).code
+      : undefined;
+  if (code === "23505") return "Đã có món tên này";
+  // Spec 2026-12-30 R41: PostgREST found no row to change.
+  if (code === "PGRST116") return "Món này vừa bị xóa trên máy khác.";
   return toVietnameseError(e);
 }
 

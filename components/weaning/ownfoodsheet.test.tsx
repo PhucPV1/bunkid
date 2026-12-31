@@ -222,6 +222,16 @@ describe("OwnFoodSheet", () => {
     expect(alertOf(html)).toBeNull();
   });
 
+  // Spec 2026-12-30 R41: only a food that is there already can be deleted.
+  it("E2/G1: a new food has nothing to delete, and starts empty", () => {
+    const html = render();
+    expect(html).not.toContain("Xóa món");
+    expect(seen.sheet?.ask ?? null).toBeNull();
+    expect(nameInput().props.value).toBe("");
+    expect(html).not.toContain('aria-pressed="true"');
+    expect(seen.sheet?.dirty).toBe(false);
+  });
+
   it("B3 C28: a tap ticks and fills a group or an allergen, a second tap takes it off, and what was tapped makes the sheet ask before it closes", () => {
     render();
     press("Đạm");

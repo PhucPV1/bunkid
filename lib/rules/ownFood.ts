@@ -41,8 +41,14 @@ export function ownFoodDraftError(
 }
 
 // What is sent: the name without the spaces around it, the groups in the order
-// of FOOD_GROUPS, the allergens in the order of ALLERGENS.
-export function ownFoodInput(draft: OwnFoodDraft): OwnFoodInput {
+// of FOOD_GROUPS, the allergens in the order of ALLERGENS. Also what the sheet
+// opens with for a food that is there already (R41): in a row of own_foods the
+// codes are plain text, and one this build does not know is left out.
+export function ownFoodInput(draft: {
+  name: string;
+  groups: readonly string[];
+  allergens: readonly string[];
+}): OwnFoodInput {
   return {
     name: draft.name.trim(),
     groups: FOOD_GROUPS.filter((group) => draft.groups.includes(group)),
