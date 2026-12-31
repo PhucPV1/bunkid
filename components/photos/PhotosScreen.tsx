@@ -15,7 +15,7 @@ import {
 } from "@/lib/data/photos";
 import { photoMonths, storageLine, usage } from "@/lib/rules/photos";
 import type { Baby } from "@/lib/supabase/rows";
-import { AddMemorySheet } from "./AddMemorySheet";
+import { AddPhotosSheet } from "./AddPhotosSheet";
 import { MonthBlock } from "./MonthBlock";
 import { PhotoBook } from "./PhotoBook";
 
@@ -105,7 +105,7 @@ export function PhotosScreen({
         </p>
       )}
       {adding && (
-        <AddMemorySheet baby={baby} onClose={() => setAdding(false)} />
+        <AddPhotosSheet baby={baby} onClose={() => setAdding(false)} />
       )}
       {openId !== null && (
         <PhotoBook

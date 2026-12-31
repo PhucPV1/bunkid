@@ -178,12 +178,12 @@ export function AddPhotosView(props: AddPhotosViewProps): ReactElement; // the s
 | C13 | mất mạng, có ba ảnh | vẽ | "Cần kết nối mạng để thay đổi các mục dưới đây."; nút lưu ở chân phiếu `disabled` | R104; T25 |
 | C14 | phiếu trống | chọn hai ảnh, đọc xong; "Lưu 2 ảnh vào sổ"; `onSaved` cho ảnh một; lượt lưu xong với `failed` 0 | `uploadMany` nhận hai ảnh theo thứ tự trên màn hình; sau `onSaved` còn một ô; cuối cùng `onClose` được gọi một lần | R99, R100; T26 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photoPick.test.ts lib/photoPick.test.ts lib/data/photos.test.ts components/photos`
 Expected (not run here): G2 xanh, C4–C14 đỏ
 
-- [ ] **Step 2: Viết phiếu mới, thay phiếu cũ**
+- [x] **Step 2: Viết phiếu mới, thay phiếu cũ**
 
 Notes:
 
@@ -196,7 +196,7 @@ Notes:
 - `parsePhotoText` đổi chữ rỗng thành `null` trước khi gửi.
 - Nhóm test A/C10–A/C12 nói về `upload` tự tạo bản nhỏ: bỏ cùng `upload`; A/C22 gọi thẳng `uploadPhoto`.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules lib/data lib/photoPick.test.ts components/photos lib/themeGuard.test.ts & bun run typecheck; wait; git grep -n "AddMemorySheet\|memoryUpload" -- components lib`
 Expected: mọi test xanh; `tsc` thoát 0; `git grep` không ra dòng nào
@@ -405,3 +405,5 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 ## Execution Log
 
 - **2026-12-31, Task 1:** đúng plan. C1–C3 đỏ trước khi viết mã, G1 xanh. A/C18 và A/C22 có thêm lời gọi `update` như plan dặn. Cả bộ sau task: `Test Files  317 passed (317)`, `Tests  3653 passed (3653)`; `tsc` và build thoát 0.
+- **2026-12-31, đẩy riêng Task 1:** người dùng chọn đẩy riêng. Trước khi đẩy đã thử trên trang thật với Supabase cục bộ, bằng phiếu cũ: `cut("answer", 1)` cho `{"rows":1,"files":2,"rowsWithoutFile":0,"filesWithoutRow":0}`, sửa tên rồi gửi lại thì vẫn một dòng, mang tên mới. `main` ở `5780752`, Vercel `success`.
+- **2026-12-31, Task 2:** đúng plan; C4–C14 đỏ trước, G2 xanh. Quyết định vì plan không nói: "Chọn ảnh" và "Chọn thêm ảnh" cùng nằm ở chân phiếu, trên nút lưu, như bản vẽ; dòng "Đang đọc ảnh…" cũng ở đó nên cuộn tới đâu cũng thấy. Trong lúc đọc, nút lưu ghi số ảnh đã đọc xong và không chọn thêm được. Trong lúc lưu, tiêu đề giữ số ảnh lúc bấm, như chữ `n` của nút.

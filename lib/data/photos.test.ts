@@ -1,3 +1,4 @@
+import type { MutationOptions } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoRow } from "@/lib/supabase/rows";
 import { PermissionDeniedError } from "./errors";
@@ -5,6 +6,7 @@ import {
   deletePhoto,
   updatePhoto,
   uploadPhoto,
+  uploadPhotos,
   usePhotoActions,
   usePhotoCovers,
   usePhotos,
@@ -19,11 +21,8 @@ const db = vi.hoisted(() => ({
   results: [] as Result[],
 }));
 const queryClient = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
-// What the compressor hands back: the file is `blob`, its small copy `thumb`.
-const made = vi.hoisted(() => ({
-  size: 1234,
-  makeThumb: vi.fn(),
-}));
+// The size of what the compressor hands back.
+const made = vi.hoisted(() => ({ size: 1234 }));
 const nextResult = (): Result =>
   db.results.shift() ?? { data: [], error: null };
 
@@ -69,7 +68,6 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/lib/photoCompress", () => ({
   compressPhoto: async () => ({ size: made.size }) as Blob,
-  makeThumb: made.makeThumb,
 }));
 // The hooks are called outside React here: each returns the options it was given.
 vi.mock("@tanstack/react-query", () => ({
@@ -94,8 +92,6 @@ beforeEach(() => {
   db.results = [];
   queryClient.invalidateQueries.mockClear();
   made.size = 1234;
-  made.makeThumb.mockReset();
-  made.makeThumb.mockResolvedValue(THUMB);
 });
 
 // Spec 2026-11-26 §8.2: the photos of a visit stay off the Photos page.
@@ -437,15 +433,6 @@ describe("uploadPhoto with an id", () => {
   });
 
   it("A/C22: sent again after the answer was lost: saved, once, with its files", async () => {
-    const { upload } = usePhotoActions("b1", "f1") as unknown as {
-      upload: { mutationFn: (input: unknown) => Promise<void> };
-    };
-    const input = {
-      file: {} as File,
-      takenOn: "2026-11-25",
-      caption: null,
-      id: U,
-    };
     db.results = [
       OK,
       OK,
@@ -455,8 +442,8 @@ describe("uploadPhoto with an id", () => {
       failed(ROW_THERE),
       WRITTEN,
     ];
-    await expect(upload.mutationFn(input)).rejects.toBe(ROW_DROPPED);
-    await expect(upload.mutationFn(input)).resolves.toBeUndefined();
+    await expect(uploadPhoto(again)).rejects.toBe(ROW_DROPPED);
+    await expect(uploadPhoto(again)).resolves.toBeUndefined();
     const once = ["upload", "upload", "insert"];
     expect(names()).toEqual([...once, ...once, ...WRITE]);
     expect(called("upload").map((call) => call[2])).toEqual([
@@ -466,6 +453,71 @@ describe("uploadPhoto with an id", () => {
     expect(
       called("insert").map((call) => (call[2] as { id: string }).id),
     ).toEqual([U, U]);
+  });
+});
+
+// Three photos picked together, each with its own small copy.
+const three = ["u1", "u2", "u3"].map((id, i) => ({
+  id,
+  file: {} as File,
+  thumb: { size: i + 1 } as Blob,
+  takenOn: "2026-12-14",
+  title: null,
+  caption: null,
+}));
+
+// Spec 2026-12-31 R99, R100, R103, T26.
+describe("uploadPhotos", () => {
+  // Sends the three photos and writes down, among the calls to the server, when
+  // each one starts and when it is saved.
+  const send = (signal: AbortSignal, onStart: (index: number) => void) =>
+    uploadPhotos({
+      babyId: "b1",
+      familyId: "f1",
+      photos: three,
+      signal,
+      onStart: (index) => {
+        db.calls.push(["sheet", "start", index]);
+        onStart(index);
+      },
+      onSaved: (id) => db.calls.push(["sheet", "saved", id]),
+    });
+  const ONE = ["upload", "upload", "insert"];
+
+  it("D/C6: sends one photo after another; one that is refused does not stop the next", async () => {
+    const DENIED = { code: "42501", message: "denied" };
+    db.results = [OK, OK, OK, OK, OK, failed(DENIED)];
+    const sent = await send(new AbortController().signal, () => {});
+    expect(sent).toEqual({ saved: 2, failed: 1, error: DENIED });
+    expect(sent.error).toBe(DENIED);
+    expect(names()).toEqual([
+      ...["start", ...ONE, "saved"],
+      ...["start", ...ONE, "remove"],
+      ...["start", ...ONE, "saved"],
+    ]);
+    expect(called("start").map((call) => call[2])).toEqual([0, 1, 2]);
+    expect(called("saved").map((call) => call[2])).toEqual(["u1", "u3"]);
+    expect(called("insert").map((call) => call[2])).toMatchObject([
+      { id: "u1" },
+      { id: "u2" },
+      { id: "u3" },
+    ]);
+    const small = called("upload").filter((call) =>
+      String(call[2]).endsWith(".thumb.jpg"),
+    );
+    expect(small.map((call) => [call[2], call[3]])).toEqual(
+      three.map(({ id, thumb }) => [`f1/b1/${id}.thumb.jpg`, thumb]),
+    );
+  });
+
+  it("D/C7: given up while the first photo is on its way: that one is finished, the others are not sent", async () => {
+    const giveUp = new AbortController();
+    const sent = await send(giveUp.signal, () =>
+      queueMicrotask(() => giveUp.abort()),
+    );
+    expect(sent).toEqual({ saved: 1, failed: 0, error: undefined });
+    expect(names()).toEqual(["start", ...ONE, "saved"]);
+    expect(called("saved")[0][2]).toBe("u1");
   });
 });
 
@@ -533,49 +585,50 @@ describe("updatePhoto", () => {
 });
 
 describe("usePhotoActions", () => {
-  it("C/C26: edit is updatePhoto, and refreshes the list like the other two", () => {
+  it("C/C26: edit is updatePhoto, and refreshes the list like remove", () => {
     const actions = usePhotoActions("b1", "f1") as unknown as Record<
-      "upload" | "edit" | "remove",
+      "edit" | "remove",
       { mutationFn: unknown; onSettled: unknown }
     >;
     expect(actions.edit.mutationFn).toBe(updatePhoto);
     expect(actions.edit.onSettled).toBe(actions.remove.onSettled);
-    expect(actions.edit.onSettled).toBe(actions.upload.onSettled);
   });
 
-  // Spec 2026-12-31 R12, R14: what the form for a memory sends.
-  describe("upload", () => {
-    const file = {} as File;
-    const input = { file, takenOn: "2026-11-25", caption: null };
-    const upload = (extra: { thumb?: Blob } = {}) =>
-      (
-        usePhotoActions("b1", "f1") as unknown as {
-          upload: { mutationFn: (input: unknown) => Promise<void> };
-        }
-      ).upload.mutationFn({ ...input, ...extra });
+  // Spec 2026-12-31 R102, T26.
+  it("D/C8: uploadMany refreshes the list once for all its photos, with the function of the other two; upload is gone", async () => {
+    const actions = usePhotoActions("b1", "f1") as unknown as Record<
+      string,
+      MutationOptions<unknown, unknown, unknown>
+    >;
+    expect(Object.keys(actions).sort()).toEqual([
+      "edit",
+      "remove",
+      "uploadMany",
+    ]);
+    expect(actions.uploadMany.onSettled).toBe(actions.edit.onSettled);
+    expect(actions.uploadMany.onSettled).toBe(actions.remove.onSettled);
 
-    it("A/C10: makes the small copy of the file and stores it", async () => {
-      await upload();
-      expect(made.makeThumb.mock.calls).toEqual([[file]]);
-      expect(names()).toEqual(["upload", "upload", "insert"]);
-      expect(db.calls[1][3]).toBe(THUMB);
+    // The real thing runs it, so "once" is not only what the test calls.
+    const { MutationObserver, QueryClient } = await vi.importActual<
+      typeof import("@tanstack/react-query")
+    >("@tanstack/react-query");
+    const sent = await new MutationObserver(
+      new QueryClient(),
+      actions.uploadMany,
+    ).mutate({
+      photos: three,
+      signal: new AbortController().signal,
+      onStart: () => {},
+      onSaved: () => {},
     });
-
-    it("A/C11: a small copy that is there already is the one stored", async () => {
-      const own = { size: 30 } as Blob;
-      await upload({ thumb: own });
-      expect(made.makeThumb).not.toHaveBeenCalled();
-      expect(names()).toEqual(["upload", "upload", "insert"]);
-      expect(db.calls[1][3]).toBe(own);
-    });
-
-    it("A/C12: a small copy that cannot be made does not stop the photo", async () => {
-      made.makeThumb.mockRejectedValue(new Error("no canvas"));
-      await expect(upload()).resolves.toBeUndefined();
-      expect(made.makeThumb).toHaveBeenCalledTimes(1);
-      expect(names()).toEqual(["upload", "insert"]);
-      expect(db.calls[1][2]).toMatchObject({ size_bytes: 1234 });
-    });
+    expect(sent).toEqual({ saved: 3, failed: 0, error: undefined });
+    expect(called("insert")).toHaveLength(3);
+    expect(called("insert")[0][2]).toMatchObject({ baby_id: "b1" });
+    expect(called("upload")[0][2]).toBe("f1/b1/u1.jpg");
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ["photos", "b1"] }],
+      [{ queryKey: ["photos-usage", "f1"] }],
+    ]);
   });
 });
 

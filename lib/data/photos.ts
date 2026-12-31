@@ -8,7 +8,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { compressPhoto, makeThumb } from "@/lib/photoCompress";
+import { compressPhoto } from "@/lib/photoCompress";
 import {
   MAX_PHOTO_BYTES,
   photoBatches,
@@ -161,29 +161,64 @@ export function usePhotoActions(babyId: string, familyId: string) {
     });
   };
   return {
-    upload: useMutation({
-      mutationFn: async (input: {
-        file: File;
-        takenOn: string;
-        caption: string | null;
-        title?: string | null;
-        thumb?: Blob;
-        id?: string;
-      }) => {
-        // Spec 2026-12-31 R12, R14: a memory goes with a small copy, but one
-        // that cannot be made does not stop it. It is made before uploadPhoto
-        // compresses the file, not beside it: a phone holds one decoded camera
-        // photo at a time.
-        const thumb =
-          input.thumb ?? (await makeThumb(input.file).catch(() => undefined));
-        await uploadPhoto({ babyId, familyId, ...input, thumb });
-      },
+    // Spec 2026-12-31 R102: one mutation for all the photos, so the list is
+    // refreshed once, also when the sheet is gone by then (R103).
+    uploadMany: useMutation({
+      mutationFn: (input: Omit<SendPhotos, "babyId" | "familyId">) =>
+        uploadPhotos({ babyId, familyId, ...input }),
       onSettled,
     }),
     // Spec 2026-12-31 R65: the list is fresh before the caller hears of it.
     edit: useMutation({ mutationFn: updatePhoto, onSettled }),
     remove: useMutation({ mutationFn: deletePhoto, onSettled }),
   };
+}
+
+export type NewPhoto = {
+  id: string;
+  file: File;
+  thumb: Blob;
+  takenOn: string;
+  title: string | null;
+  caption: string | null;
+};
+// `error` is of the last photo that failed.
+export type Sent = { saved: number; failed: number; error: unknown };
+type SendPhotos = {
+  babyId: string;
+  familyId: string;
+  photos: readonly NewPhoto[];
+  signal: AbortSignal;
+  onStart: (index: number) => void;
+  onSaved: (id: string) => void;
+};
+
+// Spec 2026-12-31 R99, R100, R103: one photo after another, as a phone holds one
+// decoded camera photo at a time. One that fails does not stop the next; once
+// `signal` is given up, the photo on its way is finished and no other starts.
+export async function uploadPhotos({
+  babyId,
+  familyId,
+  photos,
+  signal,
+  onStart,
+  onSaved,
+}: SendPhotos): Promise<Sent> {
+  const sent: Sent = { saved: 0, failed: 0, error: undefined };
+  for (const [index, photo] of photos.entries()) {
+    if (signal.aborted) break;
+    onStart(index);
+    try {
+      await uploadPhoto({ babyId, familyId, ...photo });
+    } catch (error) {
+      sent.failed += 1;
+      sent.error = error;
+      continue;
+    }
+    sent.saved += 1;
+    onSaved(photo.id);
+  }
+  return sent;
 }
 
 // Compress, store the object, then its row; a row that is refused takes the
