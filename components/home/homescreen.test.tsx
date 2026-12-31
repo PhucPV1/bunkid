@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   // Whether the context says the phase of Ăn dặm is open; undefined leaves the
   // field out, as a context from before plan B4a would.
   weaningOpen: undefined as boolean | undefined,
+  // What the query of the first meal of Ăn dặm answers.
+  first: { data: undefined } as { data: string | null | undefined },
   // The baby's illness episodes (useEpisodes) and the open one's logs.
   episodes: { data: undefined } as { data: EpisodeRow[] | undefined },
   rangeLogs: { data: undefined } as { data: LogRow[] | undefined },
@@ -52,10 +54,11 @@ const sheets = vi.hoisted(() => ({
   props: null as Record<string, unknown> | null,
 }));
 const useRangeLogs = vi.hoisted(() => vi.fn());
-// The two queries of Ăn dặm, watched: Hôm nay may not call them itself.
+// The two queries of Ăn dặm, watched: Hôm nay may ask when the first meal was,
+// never for the whole-life list.
 const weaning = vi.hoisted(() => ({
   useWeaningLogs: vi.fn(() => ({ data: undefined })),
-  useFirstSolidsAt: vi.fn(() => ({ data: undefined })),
+  useFirstSolidsAt: vi.fn((..._args: unknown[]) => state.first),
 }));
 const startEpisode = vi.hoisted(() => vi.fn());
 const updateEpisode = vi.hoisted(() => vi.fn());
@@ -263,6 +266,7 @@ beforeEach(() => {
   state.onMore = null;
   state.grid = null;
   state.weaningOpen = undefined;
+  state.first = { data: undefined };
   state.episodes = { data: undefined };
   state.rangeLogs = { data: undefined };
   state.stored = {};
@@ -663,16 +667,15 @@ describe("HomeScreen and the six tiles of Ghi nhanh", () => {
 });
 
 // Spec 2026-12-30 R18, R43, R44, §5.1 (T19): "Bản ghi" and "Thêm bản ghi" get
-// the phase; the page itself reads neither query of Ăn dặm.
+// the phase; the page itself never reads the whole-life list of Ăn dặm.
 describe("HomeScreen and the log sheets of Ăn dặm", () => {
-  it("B4b G4: with no sheet open, neither query of Ăn dặm is called, whatever the phase", () => {
+  it("B4b G4, C1/G4: with no sheet open, the whole-life list of Ăn dặm is not asked for, whatever the phase", () => {
     for (const open of [undefined, false, true]) {
       state.weaningOpen = open;
       loaded(DAY);
       expect(sheets.props?.sheet).toBeNull();
     }
     expect(weaning.useWeaningLogs).not.toHaveBeenCalled();
-    expect(weaning.useFirstSolidsAt).not.toHaveBeenCalled();
   });
 
   it("B4b C26: hands the phase of Ăn dặm to its log sheets", () => {
@@ -682,6 +685,99 @@ describe("HomeScreen and the log sheets of Ăn dặm", () => {
     state.weaningOpen = false;
     loaded(DAY);
     expect(sheets.props?.weaningOpen).toBe(false);
+  });
+});
+
+// Spec 2026-12-30 R28, R90–R93, R107, R114 (T26, T29): the card "Ăn dặm hôm
+// nay". The baby is 65 days old, in a stage that advises no number of meals.
+describe("HomeScreen and the card Ăn dặm hôm nay", () => {
+  const meal = (...ids: string[]) =>
+    row("w1", "solids", "03:00", "03:00", {
+      items: ids.map((id) => ({ id })),
+      amount: "some",
+    });
+  const VITAMIN_D = DAY[4];
+  const LONG_AGO = { data: "2026-10-01T02:00:00.000Z" };
+
+  it("C1/G3: where the phase is not open there is no card and no link to the page", () => {
+    for (const open of [undefined, false]) {
+      state.weaningOpen = open;
+      const html = loaded([meal("chao")]);
+      expect(html).toContain("Ăn dặm · cháo · vừa");
+      expect(html).not.toContain("Ăn dặm hôm nay");
+      expect(html).not.toContain("/an-dam");
+    }
+  });
+
+  it("C1/C30: the card stands between the Vitamin D button and 24 giờ qua, and the whole of it leads to the page", () => {
+    state.weaningOpen = true;
+    state.first = LONG_AGO;
+    const html = loaded([meal("chao", "bi_do")]);
+    expectInOrder(html, [
+      "Ghi Vitamin D hôm nay",
+      'href="/an-dam?tu=hom-nay"',
+      "Ăn dặm hôm nay",
+      // No "nên … bữa" at this age.
+      ">Đã ăn 1 bữa<",
+      "Còn thiếu",
+      "Bữa sau nên có đạm và chất béo.",
+      ">24 giờ qua<",
+    ]);
+    const card = /<a [^>]*href="\/an-dam\?tu=hom-nay".*?<\/a>/s.exec(html)?.[0];
+    expect(card).toContain("Ăn dặm hôm nay");
+    expect(card).toContain("Bữa sau nên có đạm và chất béo.");
+    expect(html.match(/\/an-dam/g)).toHaveLength(1);
+  });
+
+  it("C1/C31: with Vitamin D logged the card is still between Ghi nhanh and 24 giờ qua", () => {
+    state.weaningOpen = true;
+    state.first = LONG_AGO;
+    const html = loaded([meal("chao", "bi_do"), VITAMIN_D]);
+    expect(html).not.toContain("Ghi Vitamin D hôm nay");
+    expectInOrder(html, [">Ghi nhanh<", "Ăn dặm hôm nay", ">24 giờ qua<"]);
+  });
+
+  it("C1/C32: the query of the first meal is on only where the phase is open", () => {
+    state.weaningOpen = true;
+    loaded(DAY);
+    expect(weaning.useFirstSolidsAt.mock.calls).toEqual([["b1", true]]);
+    weaning.useFirstSolidsAt.mockClear();
+    state.weaningOpen = false;
+    loaded(DAY);
+    expect(weaning.useFirstSolidsAt.mock.calls).toEqual([["b1", false]]);
+  });
+
+  it("C1/C33: without the list of logs there is no card, so an unread day is not said to be empty", () => {
+    state.weaningOpen = true;
+    // With an empty list that did load, the card says so.
+    expect(loaded([])).toContain("Chưa ghi bữa nào");
+    for (const logs of [
+      { isPending: true, isError: false, fetchStatus: "paused" },
+      {
+        isPending: false,
+        isError: true,
+        error: new Error("boom"),
+        fetchStatus: "idle",
+      },
+    ]) {
+      const html = render({ data: undefined, ...logs });
+      expect(html).toContain(">Ghi nhanh<");
+      expect(html).not.toContain("Ăn dặm hôm nay");
+      expect(html).not.toContain("Chưa ghi bữa nào");
+    }
+  });
+
+  it("C1/C34: the meal of today is the first one when the query says there is none; without an answer nothing is judged", () => {
+    state.weaningOpen = true;
+    state.first = { data: null };
+    const learning = loaded([meal("chao", "bi_do")]);
+    expect(learning).toContain("Đang tập ăn");
+    expect(learning).toContain("14 ngày đầu Kim Bun chưa chấm thiếu chất.");
+    state.first = { data: undefined };
+    const unknown = loaded([meal("chao", "bi_do")]);
+    expect(unknown).toContain(">Đã ăn 1 bữa<");
+    for (const text of ["Đang tập ăn", "Còn thiếu", "Đủ 4 nhóm", "Bữa sau"])
+      expect(unknown, text).not.toContain(text);
   });
 });
 

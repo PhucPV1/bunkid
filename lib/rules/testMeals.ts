@@ -63,6 +63,20 @@ export function logOn(
 export const mealOn = (day: string, details: unknown, time?: string) =>
   logOn(day, "solids", details, time);
 
+// Three meals of `today`, one of them typed by hand; its bowls together lack
+// fat. Two logs of the same day that are no meal, and a full bowl of the day
+// before.
+export function dayWithoutFat(today: string): LogRow[] {
+  return [
+    mealOn(addDays(today, -1), FULL_BOWL),
+    mealOn(today, bowl("chao", "bi_do"), "08:00"),
+    mealOn(today, bowl("thit_bo"), "09:00"),
+    mealOn(today, TYPED_MEAL, "09:30"),
+    logOn(today, "bottle", { ml: 90, milk: "formula" }),
+    logOn(today, "reaction", { foods: [{ id: "bi_do" }], signs: ["rash"] }),
+  ];
+}
+
 // Nine days of meals, oldest first. Of the seven full days before `today`:
 // three with the four groups (one of them in two meals), a day with a typed
 // meal alone, a day with nothing, and two that lack groups. Three of the

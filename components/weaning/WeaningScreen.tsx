@@ -18,9 +18,11 @@ import { type Back, backFor } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { vnDayRange } from "@/lib/rules/days";
 import { historySheet, type HistorySheet } from "@/lib/rules/history";
-import { todaysMeals } from "@/lib/rules/weaningDays";
+import { ageDays } from "@/lib/rules/time";
+import { todaysMeals, weaningToday } from "@/lib/rules/weaningDays";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { MealList } from "./MealList";
+import { WeaningTodayCard } from "./WeaningTodayCard";
 
 const NO_LOGS: LogRow[] = [];
 
@@ -80,13 +82,23 @@ export function WeaningScreen({
           onRetry={() => void logs.refetch()}
         />
       ) : (
-        meals.length > 0 && (
-          <MealList
-            meals={meals}
-            learningFrom={learningFrom}
-            onOpen={(log) => setSheet(historySheet(log))}
+        <section className="flex flex-col gap-2.5">
+          <WeaningTodayCard
+            today={weaningToday({
+              logs: rows,
+              now,
+              ageDays: ageDays(baby.dob, now),
+              learningFrom,
+            })}
           />
-        )
+          {meals.length > 0 && (
+            <MealList
+              meals={meals}
+              learningFrom={learningFrom}
+              onOpen={(log) => setSheet(historySheet(log))}
+            />
+          )}
+        </section>
       )}
 
       <LogSheets

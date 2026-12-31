@@ -75,3 +75,13 @@ export const WeaningContentSchema: z.ZodType<WeaningContent> = z
 
 // Parsed once at import: a malformed content file fails loudly in tests and builds.
 export const WEANING: WeaningContent = WeaningContentSchema.parse(data);
+
+// Spec 2026-12-30 R84, R90, R118: the stage whose days hold that age, both
+// ends included; null when none does (from day 730 on).
+export function weaningStage(ageDays: number): WeaningStage | null {
+  return (
+    WEANING.stages.find(
+      (stage) => ageDays >= stage.fromDay && ageDays <= stage.toDay,
+    ) ?? null
+  );
+}

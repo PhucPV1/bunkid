@@ -5,14 +5,17 @@ import { useQuickActions } from "@/components/actions/QuickActions";
 import { LogSheets } from "@/components/history/LogSheets";
 import { SyncNoticeSlot, SyncPillSlot } from "@/components/sync/SyncSlot";
 import { ErrorCard } from "@/components/ui/ErrorCard";
+import { WeaningTodayCard } from "@/components/weaning/WeaningTodayCard";
 import { useEmergencyContacts } from "@/lib/data/emergency";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useMembers } from "@/lib/data/family";
 import { useFirstLogAt, useRecentLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
 import { entriesFor, pendingRowIds } from "@/lib/data/outboxCore";
+import { useLearningFrom } from "@/lib/hooks/useLearningFrom";
 import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
+import { HEALTH_WEANING } from "@/lib/nav";
 import { homeAlerts, vitaminDToday } from "@/lib/rules/alerts";
 import { dayPeriod, greeting, scenePose } from "@/lib/rules/art";
 import { awakeState } from "@/lib/rules/awake";
@@ -24,6 +27,7 @@ import { statusTiles } from "@/lib/rules/status";
 import { homeStatTiles, totalsLine } from "@/lib/rules/summaryText";
 import { ageDays, formatAgeVi } from "@/lib/rules/time";
 import { nextBreastSide, overdueTimers } from "@/lib/rules/timer";
+import { weaningToday } from "@/lib/rules/weaningDays";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { AlertBanners } from "./AlertBanners";
 import { CloseReminder, EpisodeCard } from "./EpisodeHomeCards";
@@ -82,6 +86,9 @@ export function HomeScreen({
     now,
   });
   const illness = useHomeIllness({ baby, userId, logs: rows, alerts, now });
+  // Spec 2026-12-30 R28, R93: for the card "Ăn dặm hôm nay". The whole-life
+  // list of Ăn dặm is never read here (R18).
+  const learningFrom = useLearningFrom(baby.id, actions.weaningOpen, rows);
   const hero = heroState({
     logs: rows,
     feedIntervalMin: baby.feed_interval_min,
@@ -225,6 +232,18 @@ export function HomeScreen({
                   medicinePrefill("Vitamin D", rows),
                 )
               }
+            />
+          )}
+
+          {actions.weaningOpen && logs.data && (
+            <WeaningTodayCard
+              today={weaningToday({
+                logs: rows,
+                now,
+                ageDays: age,
+                learningFrom,
+              })}
+              href={`${HEALTH_WEANING.href}?tu=hom-nay`}
             />
           )}
 

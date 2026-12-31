@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import data from "@/content/weaning.vi.json";
-import { WEANING, WeaningContentSchema } from "./weaning";
+import { WEANING, WeaningContentSchema, weaningStage } from "./weaning";
 
 // The content as approved on 2026-12-30, after each line was checked against
 // its source (spec 2026-12-30 R23, R24; the table is in plan A1). A change to
@@ -228,5 +228,26 @@ describe("content/weaning.vi.json", () => {
         (copy) => ((copy.sources as Record<string, unknown>[])[0].extra = 1),
       ),
     ).toBe(false);
+  });
+});
+
+// Spec 2026-12-30 R84, R90, R118.
+describe("weaningStage", () => {
+  it("C1/C17: the stage whose days hold the age, both ends included; none from day 730 on", () => {
+    expect(
+      [0, 182, 183, 273, 274, 365, 729, 730, -1].map(
+        (age) => weaningStage(age)?.id ?? null,
+      ),
+    ).toEqual([
+      "truoc-6m",
+      "truoc-6m",
+      "6-8m",
+      "6-8m",
+      "9-11m",
+      "12-23m",
+      "12-23m",
+      null,
+      null,
+    ]);
   });
 });

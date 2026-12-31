@@ -8,6 +8,7 @@ import { keptState } from "@/components/ui/testState";
 import { hostElements } from "@/components/ui/testTree";
 import {
   bowl,
+  dayWithoutFat,
   FULL_BOWL,
   logOn,
   mealOn,
@@ -333,6 +334,49 @@ describe("WeaningScreen and the meals of today", () => {
     expect(drawnSheet()).toEqual({ kind: "log", log: bowlAtHalfPastNine });
     seen.sheets?.onClose();
     expect(drawnSheet()).toBeNull();
+  });
+});
+
+// Spec 2026-12-30 R71, R90 (T21): the card "Ăn dặm hôm nay" of the page.
+describe("WeaningScreen and the card Ăn dặm hôm nay", () => {
+  it("C1/C29: the card stands above today's meals and is no link", () => {
+    state.logs = loaded(dayWithoutFat(TODAY));
+    const eaten = draw();
+    expectOrder(eaten, [
+      "Ăn dặm hôm nay",
+      "Đã ăn 3 bữa · nên 1–2 bữa",
+      "<ul",
+      "09:30",
+    ]);
+    expect(lists(eaten)[0].rows).toHaveLength(3);
+    expect(eaten).not.toContain("/an-dam");
+    state.logs = loaded([]);
+    const empty = draw();
+    expectOrder(empty, ["Ăn dặm hôm nay", "Chưa ghi bữa nào · nên 1–2 bữa"]);
+    expect(empty).not.toContain("<ul");
+    expect(empty).not.toContain("/an-dam");
+  });
+
+  it("C1/C33: without the list there is no card, so an unread day is not said to be empty", () => {
+    const missing = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "fetching",
+    };
+    // With an empty list that did load, the card says so.
+    expect(draw()).toContain("Chưa ghi bữa nào");
+    for (const logs of [
+      missing,
+      { ...missing, fetchStatus: "paused" },
+      { ...missing, isPending: false, isError: true, fetchStatus: "idle" },
+    ]) {
+      state.logs = logs;
+      const html = draw();
+      expect(html).toContain(">Ăn dặm</h1>");
+      expect(html).not.toContain("Ăn dặm hôm nay");
+      expect(html).not.toContain("Chưa ghi bữa nào");
+    }
   });
 });
 
