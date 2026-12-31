@@ -912,3 +912,24 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 49 — Ăn dặm: ghi bữa, phản ứng, sổ món (spec 2026-12-30)
+
+Ăn dặm tự hiện khi bé đủ 6 tháng; trước đó chủ gia đình xem thử được trên máy mình. Trong ngoặc là số của mục đó ở phần 9.2 của spec. Trước mục 2, mọi máy trong nhà mở app, đợi khoảng 30 giây, đóng hẳn rồi mở lại: máy còn bản cũ sẽ lỗi khi chạm vào một bữa ghi kiểu mới. Mục 2–4 ghi dữ liệu thật: làm liền một lượt tới hết mục 6, là mục dọn.
+
+1. (M1) Áp bảng mới lên database thật bằng `bunx supabase db push --linked`. Đã xong 2026-12-30.
+2. (M2) Trên máy của chủ gia đình: Cài đặt, nhóm "Ứng dụng", bật "Xem thử Ăn dặm trên máy này". Kỳ vọng: Hôm nay có sáu ô "Ghi nhanh", không nhãn nào bị cắt. Bấm "Ăn dặm", chọn "Cháo", "Thịt lợn", "Bí đỏ". Kỳ vọng: ba ô nhóm sáng, ô "Chất béo" viền đứt, dòng dưới ghi "Đang tập ăn, chưa chấm thiếu." Chọn thêm "Dầu ăn". Kỳ vọng: "Đủ 4 nhóm." Vuốt một hàng món sang trái. Kỳ vọng: hàng đó cuộn, phiếu đứng yên; nếu được thì thử cả trên iPhone 11. "Lưu".
+3. (M3) Mở lại phiếu "Ăn dặm", bấm "Thêm món của nhà", khai "Bột gói gạo sữa" có "Tinh bột" và "Đạm", chất dễ dị ứng "Sữa bò", "Lưu món". Kỳ vọng: món có nhãn "của nhà", đang được chọn, và hai ô nhóm sáng. "Lưu". Mở Nhật ký. Kỳ vọng: bữa đầu có "Đủ 4 nhóm" kèm các món mới; bữa bột gói chỉ ghi món mới.
+4. (M4) Về Hôm nay. Kỳ vọng: có thẻ nói bé vừa thử bột gói gạo sữa lần đầu. Bấm "Ghi phản ứng", chọn "Mẩn đỏ" và "Sưng mặt, môi, lưỡi hoặc họng". Kỳ vọng: hiện thẻ đỏ có nút "Gọi 115" (đừng bấm gọi). "Lưu". Vào Lớn lên → "Ăn dặm" → "Bé đã thử". Kỳ vọng: "Bột gói gạo sữa" có dấu "!", dòng "Sữa bò" ghi "Có phản ứng".
+5. (M5) Xem lần lượt thẻ "Ăn dặm hôm nay" ở Hôm nay, thẻ "Ăn dặm" ở Lớn lên, trang Ăn dặm, "Lộ trình", và hai hàng "Thịt, cá, trứng", "Đủ 4 nhóm" ở trang Chiều cao. Kỳ vọng: không chữ nào bị cắt, màu cam đọc được ở theme đang dùng. Ở "Lộ trình", bấm một món dưới "Tuần này nên thử". Kỳ vọng: phiếu "Ăn dặm" mở ra với món đó đã chọn và nằm trong tầm nhìn; đóng phiếu thì app không hỏi gì.
+6. (M6) Dọn. Ở "Bé đã thử", chạm "Bột gói gạo sữa", "Sửa món", đổi tên thành "Bột gói thử", "Lưu món". Kỳ vọng: tên trên trang đổi, bữa trong Nhật ký vẫn ghi tên cũ. Trong Nhật ký, xóa hai bữa và phản ứng vừa ghi. Về "Bé đã thử", chạm "Bột gói thử", "Sửa món", "Xóa món", rồi "Xóa món" lần nữa. Kỳ vọng: món mất. Tắt "Xem thử Ăn dặm trên máy này". Kỳ vọng: Hôm nay trở lại năm ô.
+7. (M7) Khi bé sắp được 153 ngày tuổi, mở app hai lần trên từng máy. Kỳ vọng, tới ngày đó: Lớn lên có thẻ "Ăn dặm" ghi số ngày còn lại; trang mở ra có dấu hiệu sẵn sàng và "Lộ trình"; Hôm nay chưa đổi.
+8. (M8) Khi bé sắp được 183 ngày tuổi, mở app hai lần trên từng máy. Kỳ vọng, tới ngày đó: sáu ô và các thẻ tự hiện, không phải làm gì; dòng "Xem thử Ăn dặm trên máy này" không còn trong Cài đặt.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |

@@ -1,6 +1,6 @@
 # Kim Bun: ăn dặm đủ chất từng bữa — Design
 
-**Status:** approved 2026-12-30 (bản sửa 2)
+**Status:** implemented 2026-12-31 (bản sửa 2)
 **Date:** 2026-12-30
 **Source:** yêu cầu của người dùng ngày 2026-12-30: "[…] đến tuổi ăn dặm, tôi muốn tạo các tính năng liên quan chủ đề này, mục tiêu là bé ăn uống đủ chất theo từng bữa ăn dặm, mục tiêu vẫn giữ là tập trung chủ yếu vào tăng trưởng chiều cao". Trong sáu gói được đề xuất họ chọn "Gói A–D", trả lời mười một câu trên bản vẽ (§6), rồi duyệt thiết kế ("Duyệt, viết spec").
 **Bản vẽ:** https://claude.ai/artifact/8nKhoXtzw1dk5HXHpW1hXc. Các khung được chọn: "1A · Chọn nguyên liệu theo nhóm", "1A · Cuộn xuống, bát đã đủ", "Bữa ăn trong Nhật ký", "Bữa bột mua sẵn (theo 1A)", "Khai món của nhà một lần", "2B · Sáu ô nhỏ hơn", "3A · Thẻ Ăn dặm hôm nay", "4A · Hỏi lại sau món mới", "Lớn lên: thêm thẻ Ăn dặm", "Trang Ăn dặm", "Chiều cao: thêm hai thói quen", "5A · Lưới theo nhóm chất", "Ghi phản ứng sau ăn", "Trước 6 tháng", "6B · Dòng thời gian". Món, số và câu khuyên trên bản vẽ là ví dụ. Chỗ nào bản vẽ khác spec này thì spec này đúng (§5.5).
