@@ -1,3 +1,4 @@
+import { FOODS } from "@/lib/content/foods";
 import type { LogRow } from "@/lib/supabase/rows";
 import { addDays, vnDayStartMs } from "./days";
 import type { WeaningWeek } from "./weaningDays";
@@ -95,6 +96,23 @@ export function weekOfMeals(today: string): LogRow[] {
     mealOn(day(1), bowl("trung")),
     mealOn(today, FULL_BOWL),
   ];
+}
+
+// Meals that had every food of the catalogue but those named, one a day: a
+// meal holds at most 20 foods.
+export function allFoodsBut(...left: string[]): LogRow[] {
+  const ids = FOODS.foods
+    .map((food) => food.id)
+    .filter((id) => !left.includes(id));
+  const meals: LogRow[] = [];
+  for (let from = 0; from < ids.length; from += 20)
+    meals.push(
+      mealOn(
+        addDays("2026-12-10", meals.length),
+        bowl(...ids.slice(from, from + 20)),
+      ),
+    );
+  return meals;
 }
 
 // A week written as seven characters, the oldest day first: "x" a counted day

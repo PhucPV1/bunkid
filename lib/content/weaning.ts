@@ -29,6 +29,7 @@ export type WeaningContent = {
   severeTitle: string;
   severeBody: string;
   allergenNote: string;
+  newFoodNote: string;
 };
 
 const day = z.number().int().min(0);
@@ -70,6 +71,7 @@ export const WeaningContentSchema: z.ZodType<WeaningContent> = z
     severeTitle: z.string().min(1),
     severeBody: z.string().min(1),
     allergenNote: z.string().min(1),
+    newFoodNote: z.string().min(1),
   })
   .strict();
 

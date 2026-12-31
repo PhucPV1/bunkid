@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-12-30",
+  "reviewedAt": "2026-12-31",
   "sources": [
     {
       "name": "Bộ Y tế (QĐ 318/2026)",
@@ -109,5 +109,6 @@
   ],
   "severeTitle": "Đây là dấu hiệu của phản ứng nặng",
   "severeBody": "Gọi cấp cứu 115 hoặc đưa bé đến cơ sở y tế ngay.",
-  "allergenNote": "Bé bị chàm nặng hoặc từng phản ứng với thức ăn: hỏi bác sĩ trước khi cho thử các món dễ dị ứng."
+  "allergenNote": "Bé bị chàm nặng hoặc từng phản ứng với thức ăn: hỏi bác sĩ trước khi cho thử các món dễ dị ứng.",
+  "newFoodNote": "Mỗi lần một món mới, cách nhau 3–5 ngày."
 }

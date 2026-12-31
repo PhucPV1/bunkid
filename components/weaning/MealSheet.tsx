@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { FIELD_LABEL } from "@/components/quick/styles";
 import { TimeChips } from "@/components/quick/TimeChips";
 import { Button } from "@/components/ui/Button";
@@ -41,6 +48,10 @@ import { CATEGORIES } from "@/lib/ui/categories";
 import { FoodChooser } from "./FoodChooser";
 import { OwnFoodSheet } from "./OwnFoodSheet";
 
+// Whether two lists of keys, neither with a repeat, name the same foods.
+const sameFoods = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((key) => b.includes(key));
+
 // "Lượng" hands back a string: only one of the three amounts is taken.
 function asAmount(value: string): MealAmount | null {
   return value === "little" || value === "some" || value === "lots"
@@ -63,11 +74,15 @@ function asAmount(value: string): MealAmount | null {
 // R39, R40: "Thêm món của nhà" puts the screen "Món của nhà" in place of this
 // sheet, as a sheet of its own. What was chosen here is kept meanwhile, and a
 // food declared there comes back chosen.
+// R78: opened from a suggestion of the page Lộ trình the sheet starts with
+// that food chosen. The user has changed nothing by that, so closing it at
+// once asks nothing.
 export function MealSheet({
   babyId,
   userId,
   onSaved,
   onClose,
+  chosen: suggested,
 }: {
   babyId: string;
   userId: string;
@@ -78,14 +93,18 @@ export function MealSheet({
     at: Date;
   }) => void;
   onClose: () => void;
+  // The foodKey of the food the sheet opens with.
+  chosen?: string;
 }) {
   const add = useAddInstant(babyId, userId);
   const logs = useWeaningLogs(babyId, true);
   const first = useFirstSolidsAt(babyId, true);
   const own = useOwnFoods(babyId, true);
   const formId = useId();
-  // Keys of the chosen foods, in the order they were tapped.
-  const [selected, setSelected] = useState<string[]>([]);
+  // Keys of the foods chosen when the sheet opened, then of those chosen now,
+  // in the order they were tapped.
+  const opened = suggested === undefined ? [] : [suggested];
+  const [selected, setSelected] = useState<string[]>(opened);
   const [amount, setAmount] = useState<MealAmount>("some");
   const [chip, setChip] = useState<TimeChip>("now");
   const [custom, setCustom] = useState(() => openMoment(new Date()));
@@ -122,7 +141,26 @@ export function MealSheet({
   }, [list, choices]);
 
   const items = buildMeal({ selected, choices, amount })?.items ?? [];
-  const dirty = selected.length > 0 || amount !== "some" || chip !== "now";
+  const dirty =
+    !sameFoods(selected, opened) || amount !== "some" || chip !== "now";
+
+  // The food the sheet opened with may stand far along its row: the row starts
+  // scrolled to it. Only the row's own scrollLeft is set: scrollIntoView() and
+  // focus() would make iOS Safari scroll the whole sheet, which is still
+  // sliding up (Sheet).
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (suggested === undefined) return;
+    const food = form.current?.querySelector(
+      '[role="group"] > [aria-pressed="true"]',
+    );
+    const row = food?.parentElement;
+    if (!food || !row) return;
+    const at = food.getBoundingClientRect();
+    const frame = row.getBoundingClientRect();
+    row.scrollLeft += at.left + at.width / 2 - (frame.left + frame.width / 2);
+    // Once, when the sheet opens: after that the row is the user's to scroll.
+  }, []);
 
   // The day the meal is judged by is the day of the time chosen; a time
   // "Lưu" would refuse as empty or broken counts as now.
@@ -230,7 +268,12 @@ export function MealSheet({
         </div>
       }
     >
-      <form id={formId} onSubmit={submit} className="flex flex-col gap-4 pt-1">
+      <form
+        ref={form}
+        id={formId}
+        onSubmit={submit}
+        className="flex flex-col gap-4 pt-1"
+      >
         <FoodChooser
           rows={book.rows}
           selected={selected}

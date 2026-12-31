@@ -58,12 +58,15 @@ beforeEach(() => {
   seen.meals = [];
 });
 
-const draw = (who: FamilyMember = member) =>
+const draw = (
+  who: FamilyMember = member,
+  sheet: ComponentProps<typeof InstantSheet>["sheet"] = { type: "solids" },
+) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <ToastProvider>
         <InstantSheet
-          sheet={{ type: "solids" }}
+          sheet={sheet}
           baby={baby}
           member={who}
           userId="u1"
@@ -77,7 +80,7 @@ const draw = (who: FamilyMember = member) =>
 
 // Spec 2026-12-30 R4, R5, R6, R32 (T9): the sheet the Ăn dặm tile opens.
 describe("InstantSheet and the phase of Ăn dặm", () => {
-  it("B1 C18: in the open phase Ăn dặm opens the meal sheet, with the baby, the user and the two callbacks alone", () => {
+  it("B1 C18, D/G1: in the open phase Ăn dặm opens the meal sheet, with the baby, the user and the two callbacks alone", () => {
     const html = draw();
     expect(seen.meals).toHaveLength(1);
     const [props] = seen.meals;
@@ -96,6 +99,13 @@ describe("InstantSheet and the phase of Ăn dặm", () => {
     expect(html).toContain('aria-label="Tinh bột"');
     expect(html).not.toContain("Phản ứng (nếu có)");
     expect(phase.asked).toContainEqual(["2026-09-10", "owner"]);
+  });
+
+  // Spec 2026-12-30 R78: what the page Lộ trình opens the sheet with.
+  it("D/C30: a food the sheet is opened with reaches the meal sheet", () => {
+    draw(member, { type: "solids", initial: { chosen: "id thit_bo" } });
+    expect(seen.meals).toHaveLength(1);
+    expect(seen.meals[0].chosen).toBe("id thit_bo");
   });
 
   it("B1 C19: in a closed phase and in a preview Ăn dặm still opens the sheet with the typed food", () => {

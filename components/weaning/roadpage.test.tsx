@@ -98,4 +98,15 @@ describe("the page /an-dam/lo-trinh", () => {
     expect(draw("2026-08-20", "member")).toEqual(away);
     expectScreen(draw("2026-08-20", "owner"));
   });
+
+  // Spec 2026-12-30 R3, R5, R78.
+  it("D/C27: the screen may suggest foods only where the phase is open, by age or by the owner's try-out", () => {
+    const open = (dob: string) => draw(dob).screens.map((props) => props.open);
+    // 163 days old, a preview; 212 days old, open.
+    expect(open("2026-07-20")).toEqual([false]);
+    expect(open("2026-06-01")).toEqual([true]);
+    // 132 days old.
+    turnTryOutOn();
+    expect(open("2026-08-20")).toEqual([true]);
+  });
 });

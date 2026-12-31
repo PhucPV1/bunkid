@@ -126,7 +126,7 @@ const MIN_COUNTED_DAYS = 3;
 
 // §7.0: what the catalogue marks as meat, fish or egg. Milk is not, and
 // neither is any food of the family's own (D11).
-function isMeatFishEgg(item: MealItem): boolean {
+export function isMeatFishEgg(item: MealItem): boolean {
   if (!("id" in item)) return false;
   const animal = foodById(item.id)?.animal;
   return animal === "flesh" || animal === "egg";

@@ -67,7 +67,8 @@ import { tapFeedback } from "@/lib/ui/haptics";
 // Spec 2026-11-27 §4.1: Triệu chứng opens the day sheet; every other type
 // the quick-entry sheet with its time chips. Spec 2026-12-30 R4, R6: on a
 // device where the phase of Ăn dặm is open, Ăn dặm opens the sheet that picks
-// foods; elsewhere it keeps the sheet with the typed food.
+// foods, with the food the page Lộ trình suggested already chosen when it was
+// opened from there (R78); elsewhere it keeps the sheet with the typed food.
 export function InstantSheet({
   sheet,
   baby,
@@ -95,15 +96,19 @@ export function InstantSheet({
         onClose={onClose}
       />
     );
-  if (sheet.type === "solids" && phase === "open")
+  if (sheet.type === "solids" && phase === "open") {
+    const chosen = sheet.initial?.chosen;
     return (
       <MealSheet
         babyId={baby.id}
         userId={userId}
         onSaved={onSaved}
         onClose={onClose}
+        // Without a food the prop is not handed over at all.
+        {...(typeof chosen === "string" ? { chosen } : {})}
       />
     );
+  }
   return (
     <QuickEntrySheet
       type={sheet.type}

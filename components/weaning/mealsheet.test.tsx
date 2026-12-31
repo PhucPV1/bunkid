@@ -140,11 +140,14 @@ vi.mock("@/components/weaning/FoodChooser", async (importOriginal) => {
 const NOW = new Date("2026-12-30T03:00:00.000Z");
 const onSaved = vi.fn();
 const onClose = vi.fn();
+// The food the sheet is opened with, when it is.
+let chosen: string | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   keptState.reset();
+  chosen = undefined;
   seen.sheet = null;
   seen.sheets = [];
   seen.chooser = null;
@@ -169,7 +172,13 @@ const render = () => {
   seen.chooser = null;
   seen.ownSheet = null;
   return renderToStaticMarkup(
-    <MealSheet babyId="b1" userId="u1" onSaved={onSaved} onClose={onClose} />,
+    <MealSheet
+      babyId="b1"
+      userId="u1"
+      onSaved={onSaved}
+      onClose={onClose}
+      {...(chosen === undefined ? {} : { chosen })}
+    />,
   );
 };
 // A tap on a chip, then the sheet as it is drawn after it.
@@ -404,6 +413,39 @@ describe("MealSheet", () => {
     expect((written()[0].details as { items: unknown[] }).items).toHaveLength(
       20,
     );
+  });
+});
+
+// Spec 2026-12-30 R78 (T23): the sheet as the page Lộ trình opens it.
+describe("MealSheet opened with a food", () => {
+  it("D/C28: the food is chosen, and the sheet asks before it closes only once the foods are not those it opened with", () => {
+    chosen = "id thit_bo";
+    render();
+    expect(seen.chooser?.selected).toEqual(["id thit_bo"]);
+    expect(seen.chooser?.present).toEqual(["protein"]);
+    expect(seen.sheet?.dirty).toBe(false);
+    toggle("id thit_bo");
+    expect(seen.chooser?.selected).toEqual([]);
+    expect(seen.sheet?.dirty).toBe(true);
+    toggle("id thit_bo");
+    expect(seen.chooser?.selected).toEqual(["id thit_bo"]);
+    expect(seen.sheet?.dirty).toBe(false);
+    toggle("id chao");
+    expect(sorted(seen.chooser?.selected)).toEqual(["id chao", "id thit_bo"]);
+    expect(seen.sheet?.dirty).toBe(true);
+  });
+
+  it("D/C29: Lưu alone writes a meal with that food, new to the baby", () => {
+    chosen = "id thit_bo";
+    state.logs = { data: [] };
+    render();
+    pressSave();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(written()[0]).toStrictEqual({
+      type: "solids",
+      details: { items: [{ id: "thit_bo", fresh: true }], amount: "some" },
+      at: NOW,
+    });
   });
 });
 

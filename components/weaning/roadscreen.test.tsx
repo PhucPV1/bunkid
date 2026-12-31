@@ -4,21 +4,48 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keptState } from "@/components/ui/testState";
 import { findElements } from "@/components/ui/testTree";
 import { WEANING } from "@/lib/content/weaning";
-import { NOW } from "@/lib/rules/testMeals";
+import { allFoodsBut, NOW, TODAY, weekOfMeals } from "@/lib/rules/testMeals";
 import { roadSteps } from "@/lib/rules/weaningRoad";
 import type { Baby } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
+import type { FoodTips } from "./FoodTips";
 import { RoadScreen } from "./RoadScreen";
 import { RoadTimeline } from "./RoadTimeline";
 
-// What the screen handed the timeline in the latest draw.
+// What the whole-life list of Ăn dặm answers, and what it was asked with.
+const state = vi.hoisted(() => ({
+  logs: {} as { data?: unknown[] },
+  asked: [] as unknown[][],
+}));
+// What the screen handed the timeline and the suggestions in the latest draw;
+// null when it drew none.
 const seen = vi.hoisted(() => ({
   timeline: null as ComponentProps<typeof RoadTimeline> | null,
+  tips: null as ComponentProps<typeof FoodTips> | null,
 }));
+const openInstant = vi.hoisted(() => vi.fn());
 
 vi.mock("react", async (importOriginal) => {
   const { withKeptState } = await import("@/components/ui/testState");
   return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("@/lib/data/weaning", () => ({
+  useWeaningLogs: (...args: unknown[]) => {
+    state.asked.push(args);
+    return state.logs;
+  },
+}));
+vi.mock("@/components/actions/QuickActions", () => ({
+  useQuickActions: () => ({ openInstant }),
+}));
+vi.mock("./FoodTips", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./FoodTips")>();
+  return {
+    FoodTips: (props: ComponentProps<typeof FoodTips>) => {
+      seen.tips = props;
+      return actual.FoodTips(props);
+    },
+  };
 });
 vi.mock("./RoadTimeline", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./RoadTimeline")>();
@@ -42,10 +69,11 @@ const babyBorn = (dob: string) => ({ id: "b1", name: "Bun", dob }) as Baby;
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
 const markup = (node: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(node).replaceAll("<!-- -->", "");
-const draw = (dob: string) => {
+const draw = (dob: string, open = false) => {
   keptState.rewind();
-  seen.timeline = null;
-  return markup(<RoadScreen baby={babyBorn(dob)} />);
+  Object.assign(seen, { timeline: null, tips: null });
+  state.asked = [];
+  return markup(<RoadScreen baby={babyBorn(dob)} open={open} />);
 };
 // The timeline alone at that age, cut into its stages; the lines of an open
 // stage stay inside it.
@@ -112,6 +140,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   keptState.reset();
+  state.logs = { data: undefined };
+  openInstant.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -221,5 +251,42 @@ describe("RoadScreen", () => {
     expect(WEANING.avoid).toHaveLength(3);
     const after = html.slice(html.indexOf(">Chưa nên cho ăn</h2>"));
     expectPoints(after, WEANING.avoid, ALERT, "text-warn");
+  });
+});
+
+// Spec 2026-12-30 R18, R78, R123 (T23): the suggestions of the page.
+describe("RoadScreen and Tuần này nên thử", () => {
+  const WEEK = weekOfMeals(TODAY);
+
+  it("D/C25: where the phase is open it reads the whole-life list, and a tap on a food opens the meal sheet with it chosen", () => {
+    state.logs = { data: WEEK };
+    const html = draw("2026-06-01", true);
+    expect(state.asked).toEqual([["b1", true]]);
+    expectOrder(html, [
+      ">Chưa nên cho ăn</h2>",
+      ">Tuần này nên thử</h2>",
+      ">Thịt gà</span>",
+      ">Nguồn:",
+    ]);
+    seen.tips?.onPick("mi_nui");
+    expect(openInstant.mock.calls).toEqual([
+      ["solids", { chosen: "id mi_nui" }],
+    ]);
+  });
+
+  it("D/C26: no suggestion while the list is not loaded, once every food was tried, or in the reading phase whatever the device kept", () => {
+    const expectNone = (html: string) => {
+      expect(html).toContain(">Chưa nên cho ăn</h2>");
+      expect(html).not.toContain("Tuần này nên thử");
+      expect(html).not.toContain("Mỗi lần một món mới, cách nhau 3–5 ngày.");
+    };
+    expectNone(draw("2026-06-01", true));
+    state.logs = { data: allFoodsBut() };
+    expectNone(draw("2026-06-01", true));
+    // A query that is switched off still answers with the copy the device
+    // kept.
+    state.logs = { data: WEEK };
+    expectNone(draw("2026-07-20", false));
+    expect(state.asked).toEqual([["b1", false]]);
   });
 });

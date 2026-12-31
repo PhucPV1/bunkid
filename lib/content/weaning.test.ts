@@ -3,10 +3,11 @@ import data from "@/content/weaning.vi.json";
 import { WEANING, WeaningContentSchema, weaningStage } from "./weaning";
 
 // The content as approved on 2026-12-30, after each line was checked against
-// its source (spec 2026-12-30 R23, R24; the table is in plan A1). A change to
-// the file is a change to this block, made on purpose.
+// its source (spec 2026-12-30 R23, R24; the table is in plan A1), and
+// newFoodNote, checked on 2026-12-31 (the table is in plan D). A change to the
+// file is a change to this block, made on purpose.
 const APPROVED = {
-  reviewedAt: "2026-12-30",
+  reviewedAt: "2026-12-31",
   sources: [
     {
       name: "Bộ Y tế (QĐ 318/2026)",
@@ -151,6 +152,7 @@ const APPROVED = {
   severeBody: "Gọi cấp cứu 115 hoặc đưa bé đến cơ sở y tế ngay.",
   allergenNote:
     "Bé bị chàm nặng hoặc từng phản ứng với thức ăn: hỏi bác sĩ trước khi cho thử các món dễ dị ứng.",
+  newFoodNote: "Mỗi lần một món mới, cách nhau 3–5 ngày.",
 };
 
 // A copy of the file's data with one thing changed.
@@ -228,6 +230,18 @@ describe("content/weaning.vi.json", () => {
         (copy) => ((copy.sources as Record<string, unknown>[])[0].extra = 1),
       ),
     ).toBe(false);
+  });
+});
+
+// Spec 2026-12-30 R23, R24 (T6, T7).
+describe("the note on new foods", () => {
+  it("D/C21: is there with the day of its check, and the schema refuses a file without it", () => {
+    expect(WEANING.newFoodNote).toBe(
+      "Mỗi lần một món mới, cách nhau 3–5 ngày.",
+    );
+    expect(WEANING.reviewedAt).toBe("2026-12-31");
+    expect(changed((copy) => delete copy.newFoodNote)).toBe(false);
+    expect(changed((copy) => (copy.newFoodNote = ""))).toBe(false);
   });
 });
 

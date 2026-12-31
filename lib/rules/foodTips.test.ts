@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import type { LogRow } from "@/lib/supabase/rows";
+import { type FoodTip, foodTips } from "./foodTips";
+import {
+  allFoodsBut,
+  bowl,
+  logOn,
+  mealOn,
+  PACK,
+  TODAY,
+  TYPED_MEAL,
+  UNREADABLE_MEAL,
+  weekOfMeals,
+} from "./testMeals";
+
+const WEEK = weekOfMeals(TODAY);
+const DAY = "2026-12-20";
+const LATER = "2026-12-27";
+const meal = (...ids: string[]) => mealOn(DAY, bowl(...ids));
+const reaction = (id: string) =>
+  logOn(LATER, "reaction", { foods: [{ id }], signs: ["rash"] });
+
+const FIRST_THREE: FoodTip[] = [
+  {
+    id: "thit_lon",
+    name: "Thịt lợn",
+    why: "animal",
+    reason: "Thịt, cá, trứng",
+  },
+  { id: "mi_nui", name: "Mì, nui", why: "allergen", reason: "Nhóm dễ dị ứng" },
+  { id: "chao", name: "Cháo", why: "group", reason: "Tinh bột" },
+];
+const ids = (logs: LogRow[]) => foodTips(logs).map((tip) => tip.id);
+const reasons = (logs: LogRow[]) => foodTips(logs).map((tip) => tip.reason);
+
+// Spec 2026-12-30 R78, R129 (T23): the foods to try this week.
+describe("foodTips", () => {
+  it("D/C14: with no food tried yet: a meat, a food of a common allergen, a food of the first group, each with its reason", () => {
+    expect(foodTips([])).toEqual(FIRST_THREE);
+    // Neither a meal typed by hand, nor one this build cannot read, nor a log
+    // of another type says that a food was tried.
+    expect(
+      foodTips([
+        mealOn(DAY, TYPED_MEAL),
+        mealOn(DAY, UNREADABLE_MEAL),
+        logOn(DAY, "bottle", { ml: 90, milk: "formula" }),
+      ]),
+    ).toEqual(FIRST_THREE);
+  });
+
+  it("D/C15: a food the baby has had is not offered again, and a tie between groups goes to the first", () => {
+    // Starch, vegetables and fat have one food tried each.
+    expect(ids(WEEK)).toEqual(["thit_ga", "mi_nui", "bot_gao"]);
+    expect(reasons(WEEK)[2]).toBe("Tinh bột");
+    // The order of the list does not matter.
+    expect(foodTips([...WEEK].reverse())).toEqual(foodTips(WEEK));
+  });
+
+  it("D/C16: a food of the family's own counts in each of its groups", () => {
+    const logs = [mealOn(DAY, { items: [PACK], amount: "some" })];
+    expect(ids(logs)).toEqual(["thit_lon", "mi_nui", "bi_do"]);
+    expect(reasons(logs)[2]).toBe("Rau quả");
+  });
+
+  // The user's own rule of 2026-12-31 (plan D, Spec Deviations).
+  it("D/C17: no food of an allergen group the baby reacted to is offered, by any of the three steps", () => {
+    const eaten = [
+      meal(
+        "chao",
+        "bot_gao",
+        "com_nat",
+        "thit_lon",
+        "thit_bo",
+        "thit_ga",
+        "bi_do",
+        "ca_rot",
+        "rau_ngot",
+        "dau_an",
+        "vung",
+      ),
+    ];
+    expect(ids(eaten)).toEqual(["gan", "mi_nui", "dau_me"]);
+    expect(reasons(eaten)[2]).toBe("Chất béo");
+    // Sesame seeds and sesame oil are of one group.
+    const reacted = [...eaten, reaction("vung")];
+    expect(ids(reacted)).toEqual(["gan", "mi_nui", "dau_o_liu"]);
+    expect(reasons(reacted)[2]).toBe("Chất béo");
+  });
+
+  it("D/C18: after a reaction to bread the next allergen group is offered, and a group none of whose foods was tried goes first", () => {
+    const logs = [meal("banh_mi"), reaction("banh_mi")];
+    expect(foodTips(logs)).toEqual([
+      FIRST_THREE[0],
+      { id: "ca", name: "Cá", why: "allergen", reason: "Nhóm dễ dị ứng" },
+      // Meat of step one is not offered twice.
+      { id: "thit_bo", name: "Thịt bò", why: "group", reason: "Đạm" },
+    ]);
+  });
+
+  it("D/C19: a food that caused a reaction is not offered, even once the meal that had it is gone", () => {
+    expect(ids([reaction("thit_lon")])[0]).toBe("thit_bo");
+  });
+
+  it("D/C20: a step that finds no food is left out", () => {
+    expect(ids([meal("thit_lon", "thit_bo", "thit_ga", "gan")])).toEqual([
+      "mi_nui",
+      "chao",
+    ]);
+    // One food of each of the nine allergen groups.
+    expect(
+      ids([
+        meal(
+          "mi_nui",
+          "ca",
+          "tom",
+          "trung",
+          "dau_phu",
+          "sua_chua",
+          "dau_me",
+          "lac",
+          "hat_xay",
+        ),
+      ]),
+    ).toEqual(["thit_lon", "bi_do"]);
+    expect(foodTips(allFoodsBut())).toEqual([]);
+    // Fat is the group with the fewest foods tried, and has none left.
+    expect(foodTips(allFoodsBut("dua_hau"))).toEqual([]);
+  });
+});
