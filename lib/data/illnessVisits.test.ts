@@ -135,11 +135,12 @@ type Mutation<T, R = unknown> = {
   mutationFn: (value: T) => Promise<R>;
   onSettled: () => Promise<void>;
 };
-type Saved = { id: string; failed: File[] };
+type Saved = { id: string; failed: string[] };
+type Sent = { id: string; file: File };
 const actions = () =>
   useVisitActions("b1", "f1") as unknown as {
     add: Mutation<
-      { episodeId: string; fields: VisitFields; files: File[] },
+      { episodeId: string; fields: VisitFields; files: Sent[] },
       Saved
     >;
     update: Mutation<
@@ -147,15 +148,15 @@ const actions = () =>
         id: string;
         patch: VisitFields | null;
         visitedAt: string;
-        files: File[];
+        files: Sent[];
       },
       Saved
     >;
     removePhoto: Mutation<PhotoRow>;
     remove: Mutation<Visit>;
   };
-const fileA = { name: "a.jpg" } as File;
-const fileB = { name: "b.jpg" } as File;
+const fileA = { id: "u1", file: { name: "a.jpg" } as File };
+const fileB = { id: "u2", file: { name: "b.jpg" } as File };
 
 describe("useVisitActions", () => {
   it("add saves the row under a new id, then each photo with the day of the visit", async () => {
@@ -178,7 +179,8 @@ describe("useVisitActions", () => {
       {
         babyId: "b1",
         familyId: "f1",
-        file: fileA,
+        id: "u1",
+        file: fileA.file,
         takenOn: "2026-11-25",
         caption: null,
         visitId: saved.id,
@@ -186,7 +188,8 @@ describe("useVisitActions", () => {
       {
         babyId: "b1",
         familyId: "f1",
-        file: fileB,
+        id: "u2",
+        file: fileB.file,
         takenOn: "2026-11-25",
         caption: null,
         visitId: saved.id,
@@ -203,8 +206,40 @@ describe("useVisitActions", () => {
       fields: FIELDS,
       files: [fileA, fileB],
     });
-    expect(saved.failed).toEqual([fileA]);
+    expect(saved.failed).toEqual(["u1"]);
     expect(uploadPhoto).toHaveBeenCalledTimes(2);
+  });
+
+  // Plan 2026-12-31 (Sổ kỷ niệm, D), task 5: an id keeps the file of a photo
+  // whose row was saved, though its answer was lost.
+  it("D/C27: each photo goes up under its own id, without a small copy; the ids of those that failed come back", async () => {
+    uploadPhoto.mockImplementationOnce(async () => {});
+    uploadPhoto.mockImplementationOnce(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const saved = await actions().add.mutationFn({
+      episodeId: "e1",
+      fields: FIELDS,
+      files: [fileA, fileB],
+    });
+    const sent = uploadPhoto.mock.calls.map(
+      ([input]) => input as Record<string, unknown>,
+    );
+    expect(sent.map(({ id }) => id)).toEqual(["u1", "u2"]);
+    for (const input of sent) expect(input).not.toHaveProperty("thumb");
+    expect(saved.failed).toEqual(["u2"]);
+
+    uploadPhoto.mockClear();
+    const again = await actions().update.mutationFn({
+      id: saved.id,
+      patch: null,
+      visitedAt: FIELDS.visited_at,
+      files: [fileB],
+    });
+    expect(uploadPhoto).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "u2", file: fileB.file }),
+    );
+    expect(again).toEqual({ id: saved.id, failed: [] });
   });
 
   it("a refused row uploads nothing", async () => {

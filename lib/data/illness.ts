@@ -93,8 +93,11 @@ export type VisitFields = {
   conclusion: string | null;
   advice: string | null;
 };
-// What a save did: the visit's id, and the photos that did not go up.
-export type VisitSaved = { id: string; failed: File[] };
+// A photo on its way: `id` is its own for every time it is sent, so a lost answer
+// neither takes its file away nor adds it twice (uploadPhoto).
+export type VisitFile = { id: string; file: File };
+// What a save did: the visit's id, and the ids of the photos that did not go up.
+export type VisitSaved = { id: string; failed: string[] };
 
 export const visitsKey = (babyId: string) =>
   ["illness-visits", babyId] as const;
@@ -143,19 +146,20 @@ export function useVisits(babyId: string, enabled = true) {
 async function uploadAll(
   ids: { babyId: string; familyId: string; visitId: string },
   visitedAt: string,
-  files: File[],
-): Promise<File[]> {
-  const failed: File[] = [];
-  for (const file of files) {
+  files: VisitFile[],
+): Promise<string[]> {
+  const failed: string[] = [];
+  for (const { id, file } of files) {
     try {
       await uploadPhoto({
         ...ids,
+        id,
         file,
         takenOn: vnDateString(new Date(visitedAt)),
         caption: null,
       });
     } catch {
-      failed.push(file);
+      failed.push(id);
     }
   }
   return failed;
@@ -177,7 +181,7 @@ export function useVisitActions(babyId: string, familyId: string) {
       mutationFn: async (input: {
         episodeId: string;
         fields: VisitFields;
-        files: File[];
+        files: VisitFile[];
       }): Promise<VisitSaved> => {
         const id = crypto.randomUUID();
         const { error } = await supabase()
@@ -204,7 +208,7 @@ export function useVisitActions(babyId: string, familyId: string) {
         id: string;
         patch: VisitFields | null;
         visitedAt: string;
-        files: File[];
+        files: VisitFile[];
       }): Promise<VisitSaved> => {
         if (input.patch) {
           const { data, error } = await supabase()

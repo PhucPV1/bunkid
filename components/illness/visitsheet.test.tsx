@@ -1,6 +1,7 @@
-import type { ComponentProps, FormEvent } from "react";
+import type { ComponentProps, FormEvent, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keptState } from "@/components/ui/testState";
 import { findElements } from "@/components/ui/testTree";
 import type { Visit } from "@/lib/data/illness";
 import type { PhotoRow } from "@/lib/supabase/rows";
@@ -30,6 +31,10 @@ vi.mock("@/lib/data/photos", () => ({
   }),
 }));
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
 
 const iso = (text: string) =>
   new Date(`${text.replace(" ", "T")}:00+07:00`).toISOString();
@@ -99,6 +104,7 @@ beforeEach(() => {
   state.online = true;
   state.usage = 0;
   state.visits = undefined;
+  keptState.reset();
   for (const name of ["add", "update", "remove", "removePhoto"] as const)
     Object.assign(actions[name], action());
 });
@@ -355,5 +361,82 @@ describe("VisitSheet", () => {
   it("offline, Lưu is off", () => {
     state.online = false;
     expect(sheet(null)).toMatch(/disabled=""[^>]*>Lưu<\/button>/);
+  });
+});
+
+// Plan 2026-12-31 (Sổ kỷ niệm, D), task 5: outside the spec of the visits.
+describe("VisitSheet: a photo that did not go up", () => {
+  const onClose = vi.fn();
+  let tree: ReactElement | null = null;
+  const New = () => {
+    tree = VisitSheet({
+      baby: { id: "b1", family_id: "f1" },
+      userId: "u2",
+      isOwner: false,
+      episode: { ...episode, started_at: new Date(0).toISOString() },
+      visit: null,
+      onClose,
+    });
+    return tree;
+  };
+  const draw = () => {
+    keptState.rewind();
+    return renderToStaticMarkup(<New />);
+  };
+  const props = () => {
+    draw();
+    return tree?.props as unknown as ViewProps;
+  };
+  const save = () =>
+    props().onSubmit({ preventDefault: () => {} } as FormEvent);
+  const files = ["a.jpg", "b.jpg"].map((name) => ({ name }) as File);
+
+  // A new visit with two photos; the second one fails.
+  const failSecond = () => {
+    let made = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:${++made}`);
+    onClose.mockClear();
+    for (const file of files) props().onPick(file);
+    save();
+    const [first, answer] = actions.add.mutate.mock.lastCall ?? [];
+    return { sent: first.files as { id: string; file: File }[], answer };
+  };
+
+  it("D/C28: Lưu again sends only that photo, under the id it had", () => {
+    const { sent, answer } = failSecond();
+    expect(sent.map(({ file }) => file)).toEqual(files);
+    expect(new Set(sent.map(({ id }) => id)).size).toBe(2);
+    expect(sent.map(({ id }) => id)).toEqual(
+      props().photos.map(({ key }) => key),
+    );
+    answer.onSuccess({ id: "v1", failed: [sent[1].id] });
+    expect(onClose).not.toHaveBeenCalled();
+    const html = draw();
+    expect(html).toContain("Lần khám đã lưu, còn 1 ảnh chưa tải được.");
+    expect(html).toContain('src="blob:2"');
+    expect(html).not.toContain('src="blob:1"');
+
+    save();
+    expect(actions.add.mutate).toHaveBeenCalledOnce();
+    expect(actions.update.mutate).toHaveBeenCalledOnce();
+    const [again, last] = actions.update.mutate.mock.lastCall ?? [];
+    expect(again).toMatchObject({ id: "v1", files: [sent[1]] });
+    expect(again.files).toHaveLength(1);
+    last.onSuccess({ id: "v1", failed: [] });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("D/C28: a photo that was saved after all, though its answer was lost, is there once, as a saved one", () => {
+    const { sent, answer } = failSecond();
+    // The list is read again before the sheet hears of the save.
+    state.visits = [saved(sent.map(({ id }) => photo(id, "u2")))];
+    answer.onSuccess({ id: "v1", failed: [sent[1].id] });
+    expect(props().photos.map(({ key, pending }) => [key, pending])).toEqual(
+      sent.map(({ id }) => [id, false]),
+    );
+    expect(props().failed).toBe(0);
+    save();
+    expect(actions.update.mutate).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

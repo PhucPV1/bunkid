@@ -264,6 +264,7 @@ export function VisitSheetView({
   );
 }
 
+// `key` is also the id its row gets.
 type Pending = { key: string; file: File; url: string };
 
 // The sheet as it was opened, or as it was last saved: the visit's id (null
@@ -306,7 +307,7 @@ export function VisitSheet({
     };
   });
   const [raw, setRaw] = useState(base.raw);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const [picked, setPicked] = useState<Pending[]>([]);
   // The picked photos the last Lưu could not send.
   const [failed, setFailed] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -324,6 +325,10 @@ export function VisitSheet({
     visits.data?.find((item) => item.id === base.id) ??
     (visit && visit.id === base.id ? visit : null);
   const saved = current?.photos ?? [];
+  // A photo whose answer was lost may be on the server after all.
+  const pending = picked.filter(
+    (item) => !saved.some((photo) => photo.id === item.key),
+  );
   const urls = usePhotoUrls(saved.map((photo) => photo.storage_path));
   const viewer = { userId, isOwner };
   const onError = (cause: unknown) => setMessage(toVietnameseError(cause));
@@ -350,7 +355,7 @@ export function VisitSheet({
       return;
     }
     setError(null);
-    const files = pending.map((item) => item.file);
+    const files = pending.map(({ key, file }) => ({ id: key, file }));
     // Spec §8.4: photos that did not go up stay in the sheet, which now
     // edits the saved visit; the next Lưu only sends them.
     const onSuccess = (result: VisitSaved) => {
@@ -364,9 +369,8 @@ export function VisitSheet({
         raw,
         at: built.fields.visited_at,
       });
-      const left = pending.filter((item) => result.failed.includes(item.file));
-      setPending(left);
-      setFailed(left.map((item) => item.key));
+      setPicked(pending.filter((item) => result.failed.includes(item.key)));
+      setFailed(result.failed);
     };
     if (base.id === null)
       actions.add.mutate(
@@ -389,17 +393,17 @@ export function VisitSheet({
   function pick(file: File) {
     const url = URL.createObjectURL(file);
     made.current.push(url);
-    setPending((list) => [...list, { key: crypto.randomUUID(), file, url }]);
+    setPicked((list) => [...list, { key: crypto.randomUUID(), file, url }]);
     setInputKey((key) => key + 1);
   }
 
   // A photo not sent yet just leaves the sheet; a saved one is deleted now,
   // without waiting for Lưu (§8.4).
   function deletePhoto(key: string) {
-    const picked = pending.find((item) => item.key === key);
-    if (picked) {
-      URL.revokeObjectURL(picked.url);
-      setPending((list) => list.filter((item) => item.key !== key));
+    const waiting = pending.find((item) => item.key === key);
+    if (waiting) {
+      URL.revokeObjectURL(waiting.url);
+      setPicked((list) => list.filter((item) => item.key !== key));
       return;
     }
     const photo = saved.find((item) => item.id === key);

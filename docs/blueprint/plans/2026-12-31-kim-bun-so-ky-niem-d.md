@@ -316,19 +316,19 @@ Task này nằm ngoài spec; người dùng duyệt nó ngày 2026-12-31 (xem Sp
 | C27 | một lần khám với hai ảnh mã u1, u2; ảnh u2 lỗi | `add.mutationFn` | `uploadPhoto` nhận `id` u1 rồi u2, không có `thumb`; `failed` là `["u2"]` | ngoài spec |
 | C28 | phiếu lần khám, hai ảnh vừa chọn, một ảnh lỗi | "Lưu", rồi "Lưu" lần nữa | lần hai chỉ gửi ảnh lỗi, với đúng mã của lần đầu; "Lần khám đã lưu, còn 1 ảnh chưa tải được." như hiện tại | ngoài spec |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/data/illnessVisits.test.ts components/illness`
 Expected (not run here): C27, C28 đỏ
 
-- [ ] **Step 2: Gửi mã ảnh cùng tệp**
+- [x] **Step 2: Gửi mã ảnh cùng tệp**
 
 Notes:
 
 - `VisitSheet` đã có sẵn một UUID cho mỗi ảnh chờ (`Pending.key`): dùng chính nó làm `id`, đừng tạo mã mới.
 - Các test cũ so `files` và `failed` bằng `File`: đổi sang dạng mới, không đổi điều chúng kiểm.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/data components/illness & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -409,3 +409,4 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 - **2026-12-31, Task 2:** đúng plan; C4–C14 đỏ trước, G2 xanh. Quyết định vì plan không nói: "Chọn ảnh" và "Chọn thêm ảnh" cùng nằm ở chân phiếu, trên nút lưu, như bản vẽ; dòng "Đang đọc ảnh…" cũng ở đó nên cuộn tới đâu cũng thấy. Trong lúc đọc, nút lưu ghi số ảnh đã đọc xong và không chọn thêm được. Trong lúc lưu, tiêu đề giữ số ảnh lúc bấm, như chữ `n` của nút.
 - **2026-12-31, Task 3:** C15–C23 đỏ trước, rồi xanh. Thêm ngoài plan, để đúng R93: đổi ngày của một nhóm sang trước ngày của nhóm khác thì React dời cả khối trên trang, ô ngày mất tiêu điểm và lịch đóng, dù `key` không đổi. Nay lúc lịch đang mở các nhóm đứng yên (`holdOrder`), đóng lịch mới xếp lại; hai test `D/R93`. Quyết định khác: chữ dài quá mức (ô nhập đã chặn sẵn) thì không gửi gì và báo câu của `parsePhotoText`, test `D/R94`; hai câu báo của R97, R98 nằm ở chân phiếu. Để ý: hai nhóm đã nhập làm một thì không tách lại được bằng "Đổi ngày", đúng như R93 viết.
 - **2026-12-31, Task 4:** đúng plan; C24–C26 đỏ trước. Quyết định vì plan không nói: trong lúc "Thử lại" đang gửi, tiêu đề vẫn là "Còn {b} ảnh"; bỏ hết ảnh lỗi bằng X thì phiếu về như lúc mới mở; câu báo lỗi nằm trên cùng như bản vẽ nên khi hiện ra nó tự cuộn vào tầm mắt; bấm lưu thì hai câu báo của R97, R98 mất.
+- **2026-12-31, Task 5:** đúng plan; C27, C28 đỏ trước. Thêm một chỗ mà cách dùng chung mã kéo theo: ảnh bị rớt câu trả lời nay có mặt cả trong danh sách đã lưu lẫn trong phiếu, cùng một mã. Phiếu bỏ nó khỏi danh sách chờ, nên nó hiện một lần, là ảnh đã lưu, và không bị đếm là lỗi (test thứ hai của `D/C28`; gỡ dòng lọc thì test đó đỏ).
