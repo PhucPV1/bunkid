@@ -242,6 +242,14 @@ describe("FoodChooser", () => {
     // Without the prop no chip is tagged.
     expect(draw()).not.toContain("mới");
   });
+
+  // The markup of the tiles, word for word: the card "Ăn dặm hôm nay" draws
+  // the same ones.
+  it("C1/G2: the four group tiles are drawn exactly like this", () => {
+    expect(draw({ present: ["starch", "protein"] })).toContain(
+      '<div class="grid grid-cols-4 gap-1.5"><span class="flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap bg-good-soft font-semibold text-good-ink">✓ Tinh bột</span><span class="flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap bg-good-soft font-semibold text-good-ink">✓ Đạm</span><span class="flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap border border-dashed border-muted font-medium text-muted">Rau quả</span><span class="flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap border border-dashed border-muted font-medium text-muted">Chất béo</span></div>',
+    );
+  });
 });
 
 // Spec 2026-12-30 R32, R36 (T12): the row of bowls the baby had lately.

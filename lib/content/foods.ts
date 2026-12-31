@@ -62,3 +62,12 @@ const BY_ID = new Map(FOODS.foods.map((food) => [food.id, food]));
 export function foodById(id: string): Food | undefined {
   return BY_ID.get(id);
 }
+
+const GROUP_NAME = new Map(
+  FOODS.groups.map((group) => [group.code, group.name]),
+);
+
+// Spec 2026-12-30 R20: "Tinh bột", "Đạm", "Rau quả", "Chất béo".
+export function foodGroupName(code: FoodGroup): string {
+  return GROUP_NAME.get(code) ?? code;
+}

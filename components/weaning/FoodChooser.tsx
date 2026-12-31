@@ -1,15 +1,10 @@
 import { FIELD_LABEL, VALUE_CHIP } from "@/components/quick/styles";
-import { FOODS } from "@/lib/content/foods";
+import { foodGroupName } from "@/lib/content/foods";
 import type { Bowl, FoodChoice, MealVerdict } from "@/lib/rules/meal";
 import { FOOD_GROUPS, type FoodGroup } from "@/lib/rules/weaning";
 import { FOOD_GROUP_DOT } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
-
-// The name of each group, from the content file.
-const GROUP_NAME = new Map(
-  FOODS.groups.map((group) => [group.code, group.name]),
-);
-const nameOf = (group: FoodGroup) => GROUP_NAME.get(group) ?? group;
+import { GroupTiles } from "./GroupTiles";
 
 const TONE = {
   muted: "text-muted",
@@ -73,24 +68,7 @@ export function FoodChooser({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <div className="grid grid-cols-4 gap-1.5">
-          {FOOD_GROUPS.map((group) => {
-            const has = present.includes(group);
-            return (
-              <span
-                key={group}
-                className={cx(
-                  "flex h-8 items-center justify-center rounded-full px-1 text-xs leading-4 whitespace-nowrap",
-                  has
-                    ? "bg-good-soft font-semibold text-good-ink"
-                    : "border border-dashed border-muted font-medium text-muted",
-                )}
-              >
-                {has ? `✓ ${nameOf(group)}` : nameOf(group)}
-              </span>
-            );
-          })}
-        </div>
+        <GroupTiles present={present} />
         {verdict.text !== null && (
           <p
             className={cx(
@@ -136,7 +114,7 @@ export function FoodChooser({
               aria-hidden="true"
               className={cx("size-2 rounded-full", FOOD_GROUP_DOT[group])}
             />
-            {nameOf(group)}
+            {foodGroupName(group)}
           </span>
         );
         return (
@@ -162,7 +140,11 @@ export function FoodChooser({
             ) : (
               label
             )}
-            <div role="group" aria-label={nameOf(group)} className={CHIP_ROW}>
+            <div
+              role="group"
+              aria-label={foodGroupName(group)}
+              className={CHIP_ROW}
+            >
               {rows[group].map((choice) => {
                 const on = selected.includes(choice.key);
                 // R34: "!" only while the food is not chosen; chosen, it looks

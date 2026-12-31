@@ -485,4 +485,19 @@ describe("HistoryList and the second line of a meal with foods", () => {
     expect(day29).not.toContain(SECOND);
     expect(day29).not.toContain("Thiếu");
   });
+
+  // The markup of the line, word for word: the page Ăn dặm draws the same one.
+  it("C1/G1: the second line of a full bowl with a new food is drawn exactly like this", () => {
+    const html = draw([dayOf(29, [FULL_NEW])], {
+      weaningOpen: true,
+      learningFrom: "2026-12-01",
+    });
+    const [row] = rowsWith(
+      html,
+      "Ăn dặm · cháo, thịt lợn, bí đỏ, dầu ăn · vừa",
+    );
+    expect(row).toContain(
+      '<span class="text-[13px] leading-[18px]"><span class="font-medium text-good"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mr-1 inline-block"><path d="M20 6 9 17l-5-5"></path></svg>Đủ 4 nhóm</span><span class="text-muted"> · bí đỏ là món mới</span></span>',
+    );
+  });
 });

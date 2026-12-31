@@ -2,6 +2,7 @@ import { PendingMark } from "@/components/sync/PendingMark";
 import { ArtIcon } from "@/components/ui/ArtIcon";
 import { Glass } from "@/components/ui/Glass";
 import { Icon } from "@/components/ui/Icon";
+import { MealLineText } from "@/components/weaning/MealLineText";
 import {
   type DayPeriodKey,
   type OpenDayPeriod,
@@ -11,10 +12,8 @@ import {
 import { vnDayLabel } from "@/lib/rules/days";
 import { describeLog } from "@/lib/rules/describeLog";
 import { logTimeText } from "@/lib/rules/history";
-import { mealDetails, type LogType } from "@/lib/rules/logDetails";
-import { mealLine, type MealLine } from "@/lib/rules/meal";
-import { vnDateString } from "@/lib/rules/time";
-import { isLearningDay } from "@/lib/rules/weaningHistory";
+import type { LogType } from "@/lib/rules/logDetails";
+import { mealLineOf } from "@/lib/rules/weaningDays";
 import type { LogRow } from "@/lib/supabase/rows";
 import { CATEGORIES, CATEGORY_CHIP } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
@@ -28,33 +27,14 @@ type RowProps = {
   learningFrom: string | null;
 };
 
-// Spec 2026-12-30 R42: the second line of a meal with foods, where the phase
-// of Ăn dặm is open. Each meal is judged by its own day; while the day the
-// learning days start on is not known, no meal is said to lack anything.
-function mealLineOf(
-  log: LogRow,
-  { weaningOpen, learningFrom }: RowProps,
-): MealLine | null {
-  if (!weaningOpen || log.type !== "solids") return null;
-  const meal = mealDetails(log.details);
-  if (!meal) return null;
-  return mealLine(
-    meal,
-    learningFrom === null
-      ? null
-      : isLearningDay(vnDateString(new Date(log.started_at)), learningFrom),
-  );
-}
-
-const capitalised = (text: string) =>
-  text.charAt(0).toLocaleUpperCase("vi") + text.slice(1);
-
 // One log as a tappable row. A plain function, not a component, so tests that
 // walk the returned tree see its button.
 function logRow(log: LogRow, row: RowProps) {
-  const { now, nameOf, pending, onOpen } = row;
+  const { now, nameOf, pending, onOpen, weaningOpen, learningFrom } = row;
   const category = CATEGORIES[log.type as LogType];
-  const line = mealLineOf(log, row);
+  // Spec 2026-12-30 R42: the second line of a meal with foods, only where the
+  // phase of Ăn dặm is open.
+  const line = weaningOpen ? mealLineOf(log, learningFrom) : null;
   return (
     <button
       type="button"
@@ -75,34 +55,7 @@ function logRow(log: LogRow, row: RowProps) {
         <span className="text-base font-medium text-ink">
           {describeLog(log, now)} <PendingMark pending={pending.has(log.id)} />
         </span>
-        {/* The row is a button: inline elements only. The line may wrap. */}
-        {line && (
-          <span className="text-[13px] leading-[18px]">
-            {line.verdict && (
-              <span
-                className={cx(
-                  "font-medium",
-                  line.verdict.tone === "good" ? "text-good" : "text-warn",
-                )}
-              >
-                {line.verdict.tone === "good" && (
-                  <Icon
-                    name="check"
-                    size={14}
-                    strokeWidth={3}
-                    className="mr-1 inline-block"
-                  />
-                )}
-                {line.verdict.text}
-              </span>
-            )}
-            {line.fresh && (
-              <span className="text-muted">
-                {line.verdict ? ` · ${line.fresh}` : capitalised(line.fresh)}
-              </span>
-            )}
-          </span>
-        )}
+        {line && <MealLineText line={line} />}
         {log.note && (
           <span className="truncate text-[13px] text-muted">{log.note}</span>
         )}
