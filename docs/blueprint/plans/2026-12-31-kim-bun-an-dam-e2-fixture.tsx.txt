@@ -1,0 +1,138 @@
+"use client";
+
+// Temporary page for the final check of milestone E (plan E2): copied to app/fixture-e/page.tsx, which is never committed.
+// A real screen for a made-up baby:
+// ?v=tried (default) | home | weaning | road
+// ?age=<days>: the baby's age (default 212: open by age; 170: the reading pages; 132: closed)
+// ?meals=none: no meal and no reaction was ever logged
+// ?allergies=<text>: what the family typed in the baby's allergy profile
+// ?frames=1: the same address in two frames, 390×844 and 375×812
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
+import { ActionChrome } from "@/components/actions/ActionChrome";
+import { ChromeVisibilityProvider } from "@/components/actions/ChromeVisibility";
+import { QuickActionsProvider } from "@/components/actions/QuickActions";
+import { HomeScreen } from "@/components/home/HomeScreen";
+import { SyncBarProvider } from "@/components/sync/SyncSlot";
+import { RoadPage } from "@/components/weaning/RoadPage";
+import { TriedPage } from "@/components/weaning/TriedPage";
+import { WeaningPage } from "@/components/weaning/WeaningPage";
+import { localDb } from "@/lib/data/localDb";
+import { logsKey } from "@/lib/data/logs";
+import { ownFoodsKey } from "@/lib/data/ownFoods";
+import { firstSolidsKey, weaningLogsKey } from "@/lib/data/weaning";
+import { statsFetchSince } from "@/lib/rules/dailyStats";
+import { addDays, vnDayRange, vnDayStartMs } from "@/lib/rules/days";
+import { vnDateString } from "@/lib/rules/time";
+import type { Baby, FamilyMember, LogRow, OwnFoodRow } from "@/lib/supabase/rows";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const bowl = (...foods: (string | object)[]) => ({ items: foods.map((food) => (typeof food === "string" ? { id: food } : food)), amount: "some" });
+// Three foods of the family's own: a bought cereal, a soup nobody has fed yet, and one deleted since, which only its meal still names.
+const PACK = { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e01", name: "Bột gói gạo sữa", groups: ["starch", "protein"], allergens: ["milk"] };
+const SOUP = { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e03", name: "Súp bí đỏ hộp", groups: ["veg", "fat"], allergens: ["milk"] };
+const GONE = { own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e04", name: "Cháo tươi SG", groups: ["protein"], allergens: [] };
+// The logs before today, by how many days ago and at what hour.
+const PAST: [daysAgo: number, hour: number, type: string, details: object][] = [
+  [9, 9, "solids", bowl("chao", "thit_lon", "bi_do", "dau_an")],
+  [7, 9, "solids", bowl("chao", "thit_lon", PACK)],
+  [5, 9, "solids", bowl("chao", "sua_chua")],
+  [5, 11, "reaction", { foods: [{ id: "sua_chua" }], signs: ["rash", "vomit"], note: "Nổi quanh miệng sau 20 phút" }],
+  [3, 9, "solids", bowl("bi_do", GONE)],
+  [1, 9, "solids", bowl("chao", "thit_bo")],
+];
+
+// Nothing reaches a server: the page's own QueryClient holds made-up rows and never fetches (`enabled: false`,
+// and what a hook enables itself stays fresh), every request for own_foods is answered here, and the build points
+// at an address nothing listens on. A log written here goes to this origin's own IndexedDB outbox and stays there:
+// nobody is signed in.
+async function make(q: URLSearchParams) {
+  const userId = "fixture-user-e";
+  const now = new Date();
+  const today = vnDateString(now);
+  const start = vnDayStartMs(today);
+  const baby = { id: "fixture-baby-e", family_id: "fixture-family-e", name: "Bun", sex: "male", dob: addDays(today, -Number(q.get("age") ?? "212")), feed_interval_min: 180, vaccine_choices: {}, father_height_cm: null, mother_height_cm: null, target_height_cm: null, allergies: q.get("allergies") } as unknown as Baby;
+  const member = { user_id: userId, family_id: baby.family_id, role: "owner", display_name: "Mẹ" } as unknown as FamilyMember;
+  const row = (id: string, type: string, at: number, details: object) => {
+    const iso = new Date(at).toISOString();
+    return { id, baby_id: baby.id, type, started_at: iso, ended_at: iso, details, note: null, created_by: userId, created_at: iso, updated_at: iso } as unknown as LogRow;
+  };
+  const none = q.get("meals") === "none";
+  const meals = none
+    ? []
+    : [
+        // Twenty minutes ago, with egg for the first time.
+        row("e-today", "solids", now.getTime() - 20 * 60_000, bowl({ id: "trung", fresh: true }, "chao")),
+        ...PAST.map(([daysAgo, hour, type, details], i) => row(`e-past-${i}`, type, start - daysAgo * DAY + hour * HOUR, details)),
+      ];
+  const own = none ? [] : [PACK, SOUP].map((food) => ({ id: food.own, baby_id: baby.id, name: food.name, groups: food.groups, allergens: food.allergens, created_by: userId, created_at: now.toISOString(), updated_at: now.toISOString() }) as OwnFoodRow);
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, staleTime: Infinity } } });
+  client.setQueryData(logsKey(baby.id), meals.filter((log) => Date.parse(log.started_at) >= now.getTime() - 3 * DAY));
+  client.setQueryData([...logsKey(baby.id), "stats", statsFetchSince(vnDayRange(now, 14))], meals);
+  client.setQueryData(weaningLogsKey(baby.id), meals);
+  client.setQueryData(firstSolidsKey(baby.id), none ? null : new Date(start - 30 * DAY + 9 * HOUR).toISOString());
+  client.setQueryData(ownFoodsKey(baby.id), [...own]);
+  client.setQueryData(["members", baby.family_id], [member]);
+  // In place of the server for own_foods: a read gets the list, a change goes into it, a deleted food leaves it.
+  const calls: string[] = [];
+  const network = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (!url.pathname.endsWith("/rest/v1/own_foods")) return network(input, init);
+    const method = (init?.method ?? "GET").toUpperCase();
+    const at = own.findIndex((food) => `eq.${food.id}` === url.searchParams.get("id"));
+    calls.push(method === "GET" ? method : `${method} ${own[at]?.name}`);
+    if (method === "DELETE") {
+      own.splice(at, 1);
+      return new Response(null, { status: 204 });
+    }
+    if (method === "PATCH") own[at] = { ...own[at], ...JSON.parse(String(init?.body)) };
+    return new Response(JSON.stringify(method === "PATCH" ? own[at] : own), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  // For the scripts: this origin's local database, whose entries are this page's, and what own_foods was asked.
+  (window as unknown as { kb: unknown }).kb = { db: localDb(), userId, calls };
+  return { baby, member, userId, client };
+}
+
+const VIEWS: Record<string, (made: Awaited<ReturnType<typeof make>>) => ReactNode> = {
+  tried: ({ baby, member }) => <TriedPage baby={baby} member={member} />,
+  home: ({ baby, member, userId }) => <HomeScreen baby={baby} member={member} userId={userId} />,
+  weaning: ({ baby, member, userId }) => <WeaningPage baby={baby} member={member} userId={userId} />,
+  road: ({ baby, member }) => <RoadPage baby={baby} member={member} />,
+};
+
+export default function Page() {
+  // Made in the browser only: the page reads its address and the clock.
+  const [made, setMade] = useState<(Awaited<ReturnType<typeof make>> & { view: string }) | null>(null);
+  const [frames, setFrames] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("frames") === "1") {
+      q.delete("frames");
+      setFrames(`/fixture-e?${q}`);
+      return;
+    }
+    void make(q).then((ready) => setMade({ ...ready, view: q.get("v") ?? "tried" }));
+  }, []);
+  if (frames)
+    return (
+      <div style={{ display: "flex", gap: 16 }}>
+        <iframe title="390" src={frames} width={390} height={844} style={{ border: 0 }} />
+        <iframe title="375" src={frames} width={375} height={812} style={{ border: 0 }} />
+      </div>
+    );
+  if (!made) return null;
+  return (
+    <QueryClientProvider client={made.client}>
+      <QuickActionsProvider baby={made.baby} member={made.member} userId={made.userId}>
+        <ChromeVisibilityProvider>
+          <SyncBarProvider userId={made.userId}>
+            <div className="pb-[120px]">{(VIEWS[made.view] ?? VIEWS.tried)(made)}</div>
+          </SyncBarProvider>
+          <ActionChrome babyName={made.baby.name} />
+        </ChromeVisibilityProvider>
+      </QuickActionsProvider>
+    </QueryClientProvider>
+  );
+}
