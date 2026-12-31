@@ -933,3 +933,20 @@ Kết quả: Chờ người dùng.
 | iPhone 11     |     |         |         |
 | iPhone 16     |     |         |         |
 | iPhone 17 Pro |     |         |         |
+
+## Bước 50 — Sổ kỷ niệm dễ xem ảnh (spec 2026-12-31)
+
+Trong ngoặc là số của mục đó ở phần 9.2 của spec. Trước mục 2, mọi máy trong nhà mở app, đợi khoảng một phút, đóng hẳn rồi mở lại để có bản mới.
+
+1. (M1) Áp bảng ảnh bìa lên database thật bằng `bunx supabase db push --linked`. Đã xong 2026-12-31.
+2. (M2) Lớn lên → "Sổ kỷ niệm". Kỳ vọng: ảnh cũ còn đủ và nằm đúng tháng tuổi; mỗi tháng có một ảnh bìa lớn, các ảnh khác là ô nhỏ ở dưới; cuối trang có dòng "… ảnh · đã dùng … MB / 1 GB". Ảnh bìa nào cắt mất mặt thì ghi lại.
+3. Thêm một ảnh. Kỳ vọng: ảnh vào đúng tháng, các ảnh đang có không chớp trắng. Chạm ảnh đó, xóa nó.
+4. (M8, phần danh sách) Bật "Ban đêm". Kỳ vọng: trang không có chữ trắng, chữ trên ảnh bìa vẫn đọc rõ.
+
+Kết quả: Chờ người dùng.
+
+| Máy           | iOS | Kết quả | Ghi chú |
+| ------------- | --- | ------- | ------- |
+| iPhone 11     |     |         |         |
+| iPhone 16     |     |         |         |
+| iPhone 17 Pro |     |         |         |

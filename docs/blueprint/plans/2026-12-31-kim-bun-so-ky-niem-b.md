@@ -4,7 +4,7 @@ Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Spec:** `docs/blueprint/specs/2026-12-31-kim-bun-so-ky-niem-design.md` (approved 2026-12-31)
 
-**Status:** approved 2026-12-31
+**Status:** implemented 2026-12-31
 
 **Goal:** Trang Sổ kỷ niệm xếp ảnh theo tháng tuổi: mỗi tháng một ảnh bìa lớn và một lưới ảnh nhỏ, tháng nhiều ảnh thì gộp sau ô "+N". Thanh dung lượng ở đầu trang không còn, chỉ còn một dòng ở cuối. Chạm ảnh vẫn mở màn xem hiện tại; plan C thay nó.
 
@@ -248,12 +248,12 @@ Expected: mọi test xanh; `tsc` thoát 0
 
 **Files:** `docs/device-checklist.md` (thêm Bước 50).
 
-- [ ] **Step 1: Cả bộ test, kiểu và build**
+- [x] **Step 1: Cả bộ test, kiểu và build**
 
 Run, song song được: `bunx vitest run`; `bun run typecheck && bun run build`
 Expected (not run here): không test nào đỏ; `tsc` và build thoát 0. Nếu `next build` thoát ngay với một thông báo về bản vá bảo mật thì chạy lại một lần
 
-- [ ] **Step 2: Mở trang thật với 16 ảnh giả**
+- [x] **Step 2: Mở trang thật với 16 ảnh giả**
 
 Các lệnh và đoạn mã của bước này đã chạy thử ngày 2026-12-31 trên trang cũ. `W` là một thư mục tạm ngoài repo; mọi lệnh chạy từ gốc repo.
 
@@ -277,7 +277,7 @@ Mở `http://localhost:3917/offline` bằng Claude in Chrome (không nối đư�
 
 Expected: `true`; `16`; hai máy chủ `localhost:3917,127.0.0.1:54321`. **Có tên máy chủ nào khác thì dừng ngay.**
 
-- [ ] **Step 3: Đo ở hai cỡ điện thoại và bảy theme, rồi nhìn**
+- [x] **Step 3: Đo ở hai cỡ điện thoại và bảy theme, rồi nhìn**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-frames` in ra: nó vẽ trang hai lần, 390 × 844 và 375 × 812, và đo ở từng theme.
 
@@ -285,7 +285,7 @@ Expected (not run here): ở cả bảy theme và hai cỡ: `width` 390 và 375,
 
 Rồi chụp màn hình ở theme `lavender` và `night` (đặt `dataset.theme` của hai khung) và so với bản vẽ. Kỳ vọng: bìa của "4 tháng tuổi" là ảnh số 5 (người nhà đã chọn), chữ dưới nó chỉ là "12 ảnh"; bìa của "3 tháng tuổi" là ảnh số 14; ô cuối của tháng 4 ghi "+4"; hình tròn (khuôn mặt) và số trong nó thấy trọn ở mọi ô, kể cả ảnh dọc; ở `night` không có chữ trắng.
 
-- [ ] **Step 4: Bung, thêm một ảnh, xem ô cũ có chớp không**
+- [x] **Step 4: Bung, thêm một ảnh, xem ô cũ có chớp không**
 
 Mở lại `/anh`, chạy trong trang đoạn mà `bun "$W/walk.mjs" page-add` in ra: nó bung các tháng, thêm một ảnh bằng phiếu hiện tại, và đếm số ảnh thấy được trong lúc đó.
 
@@ -293,14 +293,14 @@ Expected (not run here): `{ before: 16, least: 16, after: 17 }`. `least` nhỏ h
 
 Chạm một ô: màn xem mở đúng ảnh có số đó.
 
-- [ ] **Step 5: Dọn, kể cả khi bước trên hỏng**
+- [x] **Step 5: Dọn, kể cả khi bước trên hỏng**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-clean` in ra (trả "clean page"), đóng tab. Sau đó:
 
 Run: `bun "$W/walk.mjs" clean; kill "$(cat "$W/next.pid")"; bunx supabase stop; git status --short`
 Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu tệp của plan này
 
-- [ ] **Step 6: Thêm Bước 50 vào checklist**
+- [x] **Step 6: Thêm Bước 50 vào checklist**
 
 Nối vào cuối `docs/device-checklist.md` bằng lệnh shell, đúng từng chữ; plan C và D sẽ thêm mục của chúng vào cùng bước này:
 
@@ -335,3 +335,8 @@ Expected: chỉ có dòng thêm, không dòng nào bị xóa
 - **2026-12-31, Task 2, Step 1:** `Expected` ghi G2 xanh; thật ra nó đỏ cho tới khi trường `percent` bị xóa, vì `toEqual` so cả đối tượng. `Expected` ghi C21 đỏ; thật ra nó xanh trên mã cũ, vì trang cũ cũng hiện câu báo khi danh sách rỗng. Thêm vào C21 một câu "không còn thanh dung lượng" thì nó đỏ đúng lý do; phá thử điều kiện của dòng cuối trang thì C21 cũng đỏ.
 - **2026-12-31, Task 2, Step 2:** xóa thêm hằng `QUOTA_BYTES`: chỉ `percent` dùng nó. Bốn ô chờ nhỏ viết là `rounded-[14px]!`, vì lớp gốc `rounded-[16px]` của `Skeleton` đứng sau trong CSS và sẽ thắng.
 - **2026-12-31, ngoài plan:** phá thử 28 chỗ trong `MonthBlock.tsx`, `PhotosScreen.tsx`, `lib/data/photos.ts`, `lib/rules/photos.ts` và `app/globals.css`, test bắt đủ 28.
+- **2026-12-31, Task 3, Step 1:** đúng plan. `Test Files  312 passed (312)`, `Tests  3615 passed (3615)`; `tsc` và build thoát 0.
+- **2026-12-31, Task 3, Step 2 và 3:** đúng plan. `true`, `16`, đúng hai máy chủ. Ở cả bảy theme và hai cỡ: `width` 390 và 375, `wide` `false`, `buttons` 14, `cut` chỉ có "3 ảnh · Lần đầu đi công ". Đo ở 390 px: bìa 358 × 358, ô nhỏ 85 × 85, khe 6 px, hai tháng cách nhau 18 px, lớp tối cao 139 px (chữ 69 và 70 ở trên), khớp bản vẽ; bìa dùng `object-position` 25% theo spec, bản vẽ dùng 12%. Ở `night` không chữ nào màu trắng. Ảnh hỏng đường dẫn thì ô vẫn giữ cỡ vuông.
+- **2026-12-31, Task 3, Step 4:** `{ before: 16, least: 16, after: 17 }`, đúng plan. Ngay sau đó trong Chrome có thêm máy chủ `fonts.googleapis.com` (phông Roboto, do một thẻ `<link>` trong `<head>`), nên dừng ngay, dọn trang và đóng tab. Mã của app và bản build không có chỗ nào nhắc tới nó; trang lúc đó có phần tử của ba tiện ích Chrome (MaxAI, DDict, Grammarly), nên nhiều khả năng là của tiện ích, chưa chứng minh là cái nào. Hỏi người dùng rồi làm nốt trong khung Browser của app, nơi không có tiện ích: chỉ hai máy chủ cục bộ; chạm ô số 7 thì màn xem mở đúng ảnh 7, bằng tệp gốc; bấm "+5" thì tháng 4 có 13 nút, hai tháng kia giữ nguyên 3 và 1.
+- **2026-12-31, để ý:** thêm một ảnh thì mọi lô được ký lại, nên mọi ảnh đang hiện đổi đường dẫn và tải lại một lần, như trang cũ. `least` chỉ đếm thẻ ảnh, không đo được mắt có thấy chớp không: xem ở mục 3 của Bước 50.
+- **2026-12-31, đối chiếu Requirement Coverage:** mọi dòng dưới đây xanh. R8: B/C13. R17: B/C1, C4 (ký), C5, C9, C12 (vẽ). R18: B/C2, C3 và Step 4. R30: B/G1, C20. R31: B/G2, C19–C21. R32: B/C18–C21. R33: B/C5, C12, C16. R34: B/C5–C7, C16, C17. R35: B/C8. R36: B/C10, C11, C14. R37: B/C10, C16. R38: B/C5, C6, C8, C11, C15. R39: B/C22. R40: B/G1, G3. R82, phần `MemoryCard` và `MemoryBatch`: đã xóa, `git grep` không còn dòng nào. T7: B/C1, C2, C9. T12: B/C18–C21. T13: B/C5, C6, C8, C10–C12, C14. T14: B/G3, C13, C22. T15: B/C16, C17. T27 cho mốc B: Step 1. T28, phần danh sách: Step 2–4. R112–R114: luật có test ở plan A (A/C35–C37, A/C31); trang thật chỉ cho thấy ảnh người nhà chọn làm bìa. R116: test của Mốc phát triển và ô Sổ kỷ niệm vẫn xanh, không phải sửa.
