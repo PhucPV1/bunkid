@@ -17,15 +17,17 @@ import { Backdrop } from "@/components/ui/Backdrop";
 import { Icon } from "@/components/ui/Icon";
 import { ConfirmPanel, markAutofocus } from "@/components/ui/Sheet";
 import { toVietnameseError } from "@/lib/data/errors";
-import { usePhotoActions } from "@/lib/data/photos";
+import { usePhotoActions, useSetCover } from "@/lib/data/photos";
 import { useOnline } from "@/lib/hooks/useOnline";
 import {
   bookIndex,
   bookText,
+  isChosenCover,
   memoryLabel,
   pageAt,
   photoLink,
 } from "@/lib/rules/photos";
+import { sharePhoto } from "@/lib/sharePhoto";
 import type { Baby, PhotoCover, PhotoRow } from "@/lib/supabase/rows";
 import { cx } from "@/lib/ui/cx";
 import type { IconName } from "@/lib/ui/icons";
@@ -349,6 +351,7 @@ export function PhotoBook({
   photos,
   startId,
   links,
+  covers,
   baby,
   userId,
   isOwner,
@@ -367,6 +370,13 @@ export function PhotoBook({
   const strip = useRef<HTMLDivElement>(null);
   const online = useOnline();
   const { remove } = usePhotoActions(baby.id, baby.family_id);
+  const cover = useSetCover(baby.id);
+  const [sharing, setSharing] = useState(false);
+  // R61: a file that waits for the next press of "Gửi", and its photo.
+  const [waiting, setWaiting] = useState<{
+    photoId: string;
+    file: File;
+  } | null>(null);
   const [id, setId] = useState(startId);
   // What is open over the book, and for which photo: when another photo takes
   // its place, a view, a form or a question about the first one goes away.
@@ -439,7 +449,9 @@ export function PhotoBook({
 
   const open = over?.photoId === photo.id ? over.what : null;
   const show = (what: "zoom" | "edit" | "delete") => {
+    // The file that waits goes with its line; its name holds the day, too.
     setNote(null);
+    setWaiting(null);
     setOver({ what, photoId: photo.id });
   };
   const close = () => setOver(null);
@@ -452,19 +464,44 @@ export function PhotoBook({
     setId(now);
     // R57: they were about the photo the user leaves.
     setNote((said) => (said?.photoId === id ? null : said));
+    setWaiting(null);
     setOver(null);
   }
+
+  const say = (photoId: string, kind: BookNote["kind"], text: string) =>
+    setNote({ photoId, kind, text });
 
   function erase(row: PhotoRow) {
     close();
     remove.mutate(row, {
-      onError: (e) =>
-        setNote({
-          photoId: row.id,
-          kind: "error",
-          text: toVietnameseError(e),
-        }),
+      onError: (e) => say(row.id, "error", toVietnameseError(e)),
     });
+  }
+
+  function choose({ id: photoId }: PhotoRow) {
+    setNote(null);
+    cover.mutate(photoId, {
+      onError: (e) => say(photoId, "error", toVietnameseError(e)),
+    });
+  }
+
+  async function share(row: PhotoRow) {
+    const link = photoLink(links, row, "full");
+    const file = waiting?.photoId === row.id ? waiting.file : undefined;
+    setNote(null);
+    setWaiting(null);
+    setSharing(true);
+    const result = link
+      ? await sharePhoto({ link, takenOn: row.taken_on, file })
+      : ({ kind: "failed" } as const);
+    setSharing(false);
+    if (result.kind === "again") {
+      setWaiting({ photoId: row.id, file: result.file });
+      say(row.id, "info", "Ảnh đã sẵn sàng, bấm Gửi lần nữa.");
+    } else if (result.kind === "saved")
+      say(row.id, "info", "Đã tải ảnh về máy.");
+    else if (result.kind === "failed")
+      say(row.id, "error", "Không tải được ảnh, kiểm tra mạng rồi thử lại.");
   }
 
   return (
@@ -491,13 +528,13 @@ export function PhotoBook({
         <BookBar
           photoId={photo.id}
           canEdit={isOwner || photo.created_by === userId}
-          chosen={false}
+          chosen={isChosenCover(photos, baby.dob, covers, photo.id)}
           online={online}
-          busy={remove.isPending}
+          busy={remove.isPending || cover.isPending || sharing}
           note={note}
           onEdit={() => show("edit")}
-          onCover={() => {}}
-          onShare={() => {}}
+          onCover={() => choose(photo)}
+          onShare={() => void share(photo)}
           onDelete={() => show("delete")}
         />
         {/* R67: not a <dialog>, so outside the book it would lie under it. */}

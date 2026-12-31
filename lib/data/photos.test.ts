@@ -571,6 +571,7 @@ describe("useSetCover", () => {
   const setCover = () =>
     useSetCover("b1") as unknown as {
       mutationFn: (photoId: string) => Promise<void>;
+      onError: () => unknown;
       onSettled: () => Promise<void>;
     };
 
@@ -595,5 +596,17 @@ describe("useSetCover", () => {
     const error = { code: "42501", message: "denied" };
     db.results = [failed(error)];
     await expect(setCover().mutationFn("p1")).rejects.toBe(error);
+  });
+
+  // Spec 2026-12-31 R59, R115: the photo may be gone, deleted on another phone.
+  it("C/C35: a refusal refreshes the photos too; the covers are refreshed in any case", async () => {
+    await setCover().onError();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ["photos", "b1"] }],
+    ]);
+    await setCover().onSettled();
+    expect(queryClient.invalidateQueries.mock.calls.slice(1)).toEqual([
+      [{ queryKey: ["photo-covers", "b1"] }],
+    ]);
   });
 });

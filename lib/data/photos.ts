@@ -323,6 +323,11 @@ export function useSetCover(babyId: string) {
         );
       if (error) throw error;
     },
+    // R115: the photo may be gone, deleted on another phone. Not waited for: the
+    // caller says what went wrong first.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: photosKey(babyId) });
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: coversKey(babyId) }),
   });

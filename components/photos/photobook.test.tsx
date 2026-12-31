@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmPanel, type SheetAsk } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
 import { findElements, hostElements } from "@/components/ui/testTree";
@@ -15,11 +15,13 @@ type BookProps = ComponentProps<typeof PhotoBook>;
 
 const state = vi.hoisted(() => ({ online: true, removing: false }));
 const remove = vi.hoisted(() => vi.fn());
+const setCover = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/data/photos", () => ({
   usePhotoActions: () => ({
     edit: { isPending: false, mutate: () => {} },
     remove: { isPending: state.removing, mutate: remove },
   }),
+  useSetCover: () => ({ isPending: false, mutate: setCover }),
 }));
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
 vi.mock("react", async (importOriginal) => {
@@ -90,6 +92,7 @@ beforeEach(() => {
   state.online = true;
   state.removing = false;
   remove.mockReset();
+  setCover.mockReset();
   keptState.reset();
 });
 
@@ -309,6 +312,28 @@ describe("BookBar", () => {
   });
 });
 
+// Spec 2026-12-31 R58, T18.
+describe("the cover button of BookBar", () => {
+  it("C/C33: Đang là bìa with a full star, not to be pressed; else Đặt làm bìa with an empty one", () => {
+    const star = (chosen: boolean) =>
+      buttonsOf(bar({ chosen })).find((one) =>
+        one.includes(`d="${ICON_PATHS.star}"`),
+      ) ?? "";
+    const chosen = star(true);
+    expect(wordsOf(chosen)).toBe("Đang là bìa");
+    expect(chosen).toContain('fill="currentColor"');
+    expect(classesOf(chosen)).toContain("text-accent-text");
+    expect(isOff(chosen)).toBe(true);
+    // It says how things are, so it is not faded like a button that waits.
+    expect(classesOf(chosen)).not.toContain("opacity-50");
+
+    const open = star(false);
+    expect(wordsOf(open)).toBe("Đặt làm bìa");
+    expect(open).toContain('fill="none"');
+    expect(isOff(open)).toBe(false);
+  });
+});
+
 const baby = { id: "b1", family_id: "f1", name: "Bun", dob: DOB } as Baby;
 // Draws the open book again from its kept state; `tree` is what it returned.
 const book = (over: Partial<BookProps> = {}) => {
@@ -466,5 +491,128 @@ describe("PhotoBook", () => {
     );
     expect(shown).toBe(1);
     expect(pagesOf(page)[1]).toContain(">Ngồi vững</h2>");
+  });
+});
+
+// Spec 2026-12-31 R59–R63, R115, T18, T19.
+describe("the cover and Gửi in PhotoBook", () => {
+  const LATER = "2026-12-31T00:00:00+00:00";
+  const fetchFile = vi.fn();
+  const share = vi.fn();
+  const canShare = vi.fn();
+  const anchor = { href: "", download: "", click: vi.fn() };
+  const settled = () => new Promise((done) => setTimeout(done, 0));
+  const line = (page: string) => {
+    const found = /<p role="([a-z]+)" class="[^"]*">([^<]*)<\/p>/.exec(page);
+    return found && { role: found[1], text: found[2] };
+  };
+
+  beforeEach(() => {
+    fetchFile.mockReset();
+    fetchFile.mockImplementation(async () => new Response("jpeg"));
+    share.mockReset();
+    share.mockResolvedValue(undefined);
+    canShare.mockReset();
+    canShare.mockReturnValue(true);
+    vi.stubGlobal("fetch", fetchFile);
+    vi.stubGlobal("navigator", { share, canShare });
+    vi.stubGlobal("document", { createElement: () => anchor });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("C/C34: anyone may choose the cover, with a photo of someone else too; a refusal is said and the button stays", () => {
+    const open = book({ userId: "u2" });
+    expect(open.draw()).toContain("Đặt làm bìa");
+    open.bar().onCover();
+    expect(setCover).toHaveBeenCalledOnce();
+    expect(setCover.mock.calls[0][0]).toBe("p3");
+    setCover.mock.calls[0][1].onError({ code: "42501", message: "denied" });
+    const page = open.draw();
+    expect(line(page)).toEqual({
+      role: "alert",
+      text: "Bạn không có quyền thực hiện thao tác này",
+    });
+    expect(barButtons(page)).toEqual(["Đặt làm bìa", "Gửi"]);
+
+    // Chosen by now: the book reads it from the covers of the list.
+    const chosen = book({
+      userId: "u2",
+      covers: [{ photo_id: "p3", chosen_at: LATER }],
+    });
+    expect(barButtons(chosen.draw())).toEqual(["Đang là bìa", "Gửi"]);
+  });
+
+  it("C/C38: too long after the tap: it says to press again, and the next press loads nothing", async () => {
+    share.mockRejectedValueOnce({ name: "NotAllowedError" });
+    const open = book();
+    open.draw();
+    open.bar().onShare();
+    const loading = open.draw();
+    const buttons = buttonsOf(
+      loading.slice(loading.lastIndexOf("glass-strong")),
+    );
+    expect(isOff(buttons[2])).toBe(true);
+    await settled();
+    expect(line(open.draw())).toEqual({
+      role: "status",
+      text: "Ảnh đã sẵn sàng, bấm Gửi lần nữa.",
+    });
+    expect(open.bar().busy).toBe(false);
+    expect(fetchFile.mock.calls).toEqual([[url("p3")]]);
+
+    // Another photo has its own file, the one that waits is not sent for it.
+    const other = book({ startId: "p4" });
+    other.draw();
+    other.bar().onShare();
+    await settled();
+    expect(fetchFile.mock.calls).toEqual([[url("p3")], [url("p4")]]);
+  });
+
+  it("C/C38: the second press shares the file that waits, and the line goes", async () => {
+    share.mockRejectedValueOnce({ name: "NotAllowedError" });
+    const open = book();
+    open.draw();
+    open.bar().onShare();
+    await settled();
+    open.draw();
+    open.bar().onShare();
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(share.mock.calls[1][0].files[0].name).toBe("kim-bun-2026-12-20.jpg");
+    await settled();
+    expect(fetchFile).toHaveBeenCalledOnce();
+    expect(line(open.draw())).toBeNull();
+  });
+
+  it("C/C38: saved to the phone, or not loaded: each has its line", async () => {
+    canShare.mockReturnValue(false);
+    const open = book();
+    open.draw();
+    open.bar().onShare();
+    await settled();
+    expect(line(open.draw())).toEqual({
+      role: "status",
+      text: "Đã tải ảnh về máy.",
+    });
+
+    fetchFile.mockRejectedValueOnce(new TypeError("Load failed"));
+    open.bar().onShare();
+    await settled();
+    const failed = {
+      role: "alert",
+      text: "Không tải được ảnh, kiểm tra mạng rồi thử lại.",
+    };
+    expect(line(open.draw())).toEqual(failed);
+
+    // Without a link there is nothing to load.
+    keptState.reset();
+    fetchFile.mockClear();
+    const bare = book({ links: {} });
+    bare.draw();
+    bare.bar().onShare();
+    await settled();
+    expect(line(bare.draw())).toEqual(failed);
+    expect(fetchFile).not.toHaveBeenCalled();
   });
 });

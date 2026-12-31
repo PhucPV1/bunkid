@@ -356,12 +356,12 @@ export async function sharePhoto(input: { link: string; takenOn: string; file?: 
 | C37 | `share` ném `NotAllowedError`; gọi lại với `file` nhận được. `fetch` ném lỗi; `fetch` trả 403 | `sharePhoto` | "again" kèm tệp; lần hai không có `fetch` nào và `share` được gọi trước mọi `await`; "failed"; "failed" | R61, R63; T19 |
 | C38 | trang sổ mở, có đường dẫn | bấm "Gửi" khi `share` ném `NotAllowedError`; bấm lại; sang ảnh khác rồi bấm. Ở lần khác: "saved"; "failed" | "Ảnh đã sẵn sàng, bấm Gửi lần nữa." (`role="status"`); lần hai không tải lại; ảnh khác thì tải tệp của ảnh đó. "Đã tải ảnh về máy." (`role="status"`); "Không tải được ảnh, kiểm tra mạng rồi thử lại." (`role="alert"`). Đang tải thì nút "Gửi" `disabled` | R60–R63, R57; T19 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/sharePhoto.test.ts lib/rules/photos.test.ts lib/data/photos.test.ts components/photos/photobook.test.tsx`
 Expected (not run here): C32–C38 đỏ, trừ phần của C33 mà Task 3 đã làm
 
-- [ ] **Step 2: Nối hai nút**
+- [x] **Step 2: Nối hai nút**
 
 Notes:
 
@@ -370,7 +370,7 @@ Notes:
 - Tên lỗi đọc bằng `error.name`; `DOMException` không phải lúc nào cũng là `instanceof Error`.
 - `isChosenCover` dùng lại `photoMonths`, đừng viết luật chọn bìa lần thứ hai.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/sharePhoto.test.ts lib/rules lib/data components/photos & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0

@@ -33,6 +33,7 @@ vi.mock("@/lib/data/photos", () => ({
   usePhotoLinks,
   usePhotoCovers,
   usePhotoActions: () => ({ upload: idle, edit: idle, remove: idle }),
+  useSetCover: () => idle,
 }));
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
 vi.mock("react", async (importOriginal) => {

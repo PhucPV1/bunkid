@@ -204,6 +204,20 @@ function coverOf<T extends { id: string; title: string | null }>(
   return chosen ?? list.find((photo) => photo.title) ?? list[0];
 }
 
+// Spec 2026-12-31 R58: this photo is the cover of its month because someone chose
+// it, not because the app took it.
+export function isChosenCover(
+  photos: readonly { id: string; taken_on: string; title: string | null }[],
+  dob: string,
+  covers: readonly PhotoCover[],
+  id: string,
+): boolean {
+  return (
+    covers.some((cover) => cover.photo_id === id) &&
+    photoMonths(photos, dob, covers).some((month) => month.cover.id === id)
+  );
+}
+
 // Spec 2026-12-31 R25: the small squares of a month, two rows of four at most
 // until it is opened. more > 0: the last of `shown` is dimmed and reads
 // "+{more}", which counts that photo too.

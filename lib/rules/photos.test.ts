@@ -8,6 +8,7 @@ import {
   defaultTakenOn,
   fitWithin,
   foldRest,
+  isChosenCover,
   memoryLabel,
   memoryLine,
   monthLabel,
@@ -245,6 +246,20 @@ describe("the months of the memory book", () => {
       expect(three.cover.id).toBe(coverOf3);
     },
   );
+
+  // Spec 2026-12-31 R58, T18.
+  it("C/C32: a photo is a chosen cover only when someone chose it, and last", () => {
+    const month = [
+      memory("a", "2026-12-20", "A"),
+      memory("b", "2026-12-16", null),
+    ];
+    const chosen = (covers: PhotoCover[]) =>
+      ["a", "b"].map((id) => isChosenCover(month, D, covers, id));
+    expect(chosen([chose("a")])).toEqual([true, false]);
+    expect(chosen([chose("a"), chose("b", late)])).toEqual([false, true]);
+    // The app itself takes "a", the one with a name.
+    expect(chosen([])).toEqual([false, false]);
+  });
 
   it("A/C38: at most 8 small squares, the last one counting what is behind it", () => {
     const rest = (n: number) => Array.from({ length: n }, (_, i) => i);
