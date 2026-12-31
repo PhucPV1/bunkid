@@ -409,6 +409,24 @@ describe("HomeScreen", () => {
     expect(html).not.toContain("Bé ngủ");
   });
 
+  // Spec 2026-12-30 §5.3: it stands where the status card does, over the foot
+  // of the scene.
+  it("F/C3: the retry card is strong glass", () => {
+    const html = render({
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new Error("boom"),
+      fetchStatus: "idle",
+    });
+    const names =
+      /<div role="alert" class="([^"]*)"><p[^>]*>[^<]*<\/p><button[^>]*>Thử lại</
+        .exec(html)?.[1]
+        .split(" ") ?? [];
+    expect(names).toContain("glass-strong");
+    expect(names).toContain("border-danger!");
+  });
+
   it("offline at start (paused fetch) keeps the full page so logs can go to the outbox", () => {
     const html = render({
       data: undefined,

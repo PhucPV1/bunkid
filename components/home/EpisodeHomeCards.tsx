@@ -13,7 +13,10 @@ import type {
 import { CATEGORY_CHIP } from "@/lib/ui/categories";
 import { cx } from "@/lib/ui/cx";
 
-const CARD = "glass flex flex-col rounded-[26px] p-4";
+// The first card of the page lies over the foot of the scene, where the thin
+// glass leaves its words under 4.5:1 in Tối and Ban đêm. AlertBanners and the
+// load error of HomeScreen are strong glass for the same reason.
+const CARD = "glass-strong flex flex-col rounded-[26px] p-4";
 
 // Spec 2026-11-26 §7.1 (board "Hôm nay · C"): the open episode on the home
 // page. The top row leads to its page; the three quick logs are those of the

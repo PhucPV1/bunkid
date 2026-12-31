@@ -53,6 +53,23 @@ describe("AlertBanners", () => {
     expect(html).not.toContain("tel:115");
   });
 
+  // Spec 2026-12-30 §5.3: the first banner lies over the foot of the scene.
+  it("F/C2: a yellow banner is strong glass, a red one is solid", () => {
+    const html = renderToStaticMarkup(
+      <AlertBanners alerts={[red, fever, pale]} />,
+    );
+    const [danger, ...yellow] = [
+      ...html.matchAll(/<div role="alert" class="([^"]*)"/g),
+    ].map((match) => match[1].split(" "));
+    expect(danger).toContain("bg-danger-solid");
+    expect(danger.filter((name) => name.startsWith("glass"))).toEqual([]);
+    expect(yellow).toHaveLength(2);
+    for (const names of yellow) {
+      expect(names).toContain("glass-strong");
+      expect(names).toContain("border-warn!");
+    }
+  });
+
   it("renders nothing without alerts", () => {
     expect(renderToStaticMarkup(<AlertBanners alerts={[]} />)).toBe("");
   });

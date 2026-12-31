@@ -166,6 +166,7 @@ export function HomeScreen({
 
           {failed ? (
             <ErrorCard
+              strong
               message={toVietnameseError(logs.error)}
               onRetry={() => void logs.refetch()}
             />

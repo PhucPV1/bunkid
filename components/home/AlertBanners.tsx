@@ -85,6 +85,7 @@ export function AlertBanners({
         ) : (
           <Glass
             key={alert.key}
+            strong
             role="alert"
             className="border-warn! p-4 text-warn-ink"
           >

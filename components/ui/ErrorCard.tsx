@@ -5,12 +5,16 @@ import { Glass } from "./Glass";
 export function ErrorCard({
   message,
   onRetry,
+  strong = false,
 }: {
   message: string;
   onRetry: () => void;
+  // For a page where the card lies over a picture.
+  strong?: boolean;
 }) {
   return (
     <Glass
+      strong={strong}
       role="alert"
       className="flex flex-col items-start gap-3 border-danger! p-4"
     >

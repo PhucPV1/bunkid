@@ -136,3 +136,22 @@ describe("CloseReminder", () => {
     expect(render(true)).toMatch(/aria-busy="true"[^>]*>Bé đã khỏi</);
   });
 });
+
+// Spec 2026-12-30 §5.3 (4.5:1 in all seven themes): the first card of the page
+// lies over the foot of the scene, where the thin glass lets too much through.
+describe("the illness cards over the scene", () => {
+  it("F/C1: both are strong glass, with the same corners", () => {
+    const reminder = renderToStaticMarkup(
+      <CloseReminder
+        view={reminderView()}
+        busy={false}
+        onClose={() => {}}
+        onSnooze={() => {}}
+      />,
+    );
+    for (const html of [card(), reminder])
+      expect(html).toMatch(
+        /^<section class="glass-strong [^"]*rounded-\[26px\]/,
+      );
+  });
+});

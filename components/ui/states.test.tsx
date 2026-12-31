@@ -83,6 +83,15 @@ describe("ErrorCard", () => {
     (retry.props.onClick as () => void)();
     expect(onRetry).toHaveBeenCalledOnce();
   });
+
+  // Only Hôm nay, where it can lie over the scene, asks for the strong glass.
+  it("F/G1: is thin glass unless the page asks for the strong one", () => {
+    const html = renderToStaticMarkup(
+      <ErrorCard message="Mất kết nối" onRetry={() => {}} />,
+    );
+    expect(html).toMatch(/^<div role="alert" class="glass /);
+    expect(html).not.toContain("glass-strong");
+  });
 });
 
 describe("NeedsNetwork", () => {
