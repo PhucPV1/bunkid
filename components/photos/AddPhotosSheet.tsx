@@ -231,7 +231,7 @@ function PickTile({
         onClick={onChoose}
         className={cx(
           "block w-full overflow-hidden rounded-[16px]",
-          chosen && "outline-3 outline-offset-2 outline-accent",
+          chosen && "outline-3 outline-offset-2 outline-accent-text",
         )}
       >
         <img

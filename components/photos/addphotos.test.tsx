@@ -283,7 +283,8 @@ describe("AddPhotosView: the chosen photo", () => {
     const { page } = view({ ...picked, chosen: three[2] });
     const tile = (name: string) => buttonOf(page, name) ?? "";
     expect(tile("Ảnh 3")).toContain('aria-pressed="true"');
-    expect(tile("Ảnh 3")).toContain("outline-accent");
+    // Not "outline-accent": at night that one can hardly be seen on the sheet.
+    expect(tile("Ảnh 3")).toMatch(/outline-accent-text[" ]/);
     for (const name of ["Ảnh 1", "Ảnh 2"]) {
       expect(tile(name)).toContain('aria-pressed="false"');
       expect(tile(name)).not.toContain("outline-accent");

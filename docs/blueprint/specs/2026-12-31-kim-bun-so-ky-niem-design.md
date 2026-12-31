@@ -214,7 +214,7 @@ Các hàm thuần, trong `lib/rules/photos.ts`.
 - **R91.** Chọn xong, app đọc lần lượt từng tệp: ngày chụp theo `defaultTakenOn`, và bản nhỏ của R10, dùng luôn để xem trước. Trong lúc đọc có dòng "Đang đọc ảnh {k}/{n}…" và nút lưu tắt.
 - **R92.** Đọc xong tiêu đề là "Thêm {n} ảnh". Ảnh gom theo ngày chụp, ngày mới trước; đầu mỗi nhóm là "{dd/mm/yyyy} · {tuổi}" và nút "Đổi ngày"; dưới là lưới 3 cột ô vuông bo 16 px.
 - **R93.** "Đổi ngày" dùng ô ngày trong suốt như `DayLine`, từ ngày sinh đến hôm nay, áp dụng ngay cho cả nhóm. Lịch đang mở không tự đóng khi nhóm đổi ngày. Trùng ngày với nhóm khác thì hai nhóm nhập làm một.
-- **R94.** Luôn có một ảnh đang chọn, có viền `accent`; ban đầu là ảnh đầu tiên. Ngay dưới lưới chứa nó là hai ô "Tên của ảnh đang chọn (không bắt buộc)" (tối đa 60 ký tự) và "Ghi chú (không bắt buộc)" (tối đa 200). Chọn ảnh khác không làm mất chữ đã gõ.
+- **R94.** Luôn có một ảnh đang chọn, có viền `accent-text` (người dùng đổi 2026-12-31: ở Ban đêm `accent` quá mờ); ban đầu là ảnh đầu tiên. Ngay dưới lưới chứa nó là hai ô "Tên của ảnh đang chọn (không bắt buộc)" (tối đa 60 ký tự) và "Ghi chú (không bắt buộc)" (tối đa 200). Chọn ảnh khác không làm mất chữ đã gõ.
 - **R95.** Nút X trên ô, vùng chạm 44 px, bỏ ảnh đó ra. Bỏ ảnh đang chọn thì ảnh kế được chọn. Bỏ hết thì phiếu về như R90.
 - **R96.** "Chọn thêm ảnh" thêm vào danh sách đang có, giữ chữ và ngày đã sửa.
 - **R97.** Quá 30 ảnh thì lấy 30 ảnh đầu và báo "Mỗi lần thêm tối đa 30 ảnh, đã bỏ qua {n} ảnh.".
