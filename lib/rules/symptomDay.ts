@@ -1,5 +1,5 @@
 import { TRIAGE } from "@/lib/content/triage";
-import { addDays, formatDayShort } from "./days";
+import { addDays, formatDayShort, weekdayShort } from "./days";
 import type { EpisodeLike } from "./illness";
 import { detailsSchemas } from "./logDetails";
 import type { LogPatch } from "./logForm";
@@ -172,7 +172,6 @@ export type StripDay = {
   bottom: string;
 };
 
-const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const STRIP_DAYS = 7;
 
 // Spec §4.3: the cells of the day strip, oldest first (today is the last
@@ -208,7 +207,7 @@ export function dayStrip(input: {
           ? "Hôm nay"
           : day === yesterday
             ? "Hôm qua"
-            : WEEKDAY_SHORT[new Date(`${day}T00:00:00Z`).getUTCDay()],
+            : weekdayShort(day),
       bottom: formatDayShort(day),
     }));
   return { label: "Ngày nào?", days };

@@ -16,6 +16,7 @@ import {
   TODAY,
   TYPED_MEAL,
   UNREADABLE_MEAL,
+  weekOfMeals,
 } from "@/lib/rules/testMeals";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { MealList } from "./MealList";
@@ -288,16 +289,21 @@ describe("WeaningScreen and the meals of today", () => {
     state.first = { data: null };
     // 30/12 is the 14th day from 17/12.
     state.logs = loaded([today, mealOn("2026-12-17", bowl("chao"))]);
-    expect(draw()).not.toContain("Thiếu");
+    const last = draw();
+    expect(last).not.toContain("Thiếu");
+    // The card above the list goes by the same first day.
+    expect(last).toContain(">Đang tập ăn<");
     // And the 15th from 16/12.
     state.logs = loaded([today, mealOn("2026-12-16", bowl("chao"))]);
-    expect(lists(draw())[0].rows[0]).toContain(
-      "Thiếu đạm, rau quả và chất béo",
-    );
+    const after = draw();
+    expect(lists(after)[0].rows[0]).toContain("Thiếu đạm, rau quả và chất béo");
+    expect(after).toContain(">Còn thiếu<");
     state.first = { data: undefined };
     const unknown = draw();
     expect(lists(unknown)[0].rows).toHaveLength(1);
     expect(unknown).not.toContain("Thiếu");
+    expect(unknown).not.toContain(">Còn thiếu<");
+    expect(unknown).not.toContain(">Đang tập ăn<");
   });
 
   it("C1/C12: a day with no meal yet has no list", () => {
@@ -377,6 +383,37 @@ describe("WeaningScreen and the card Ăn dặm hôm nay", () => {
       expect(html).not.toContain("Ăn dặm hôm nay");
       expect(html).not.toContain("Chưa ghi bữa nào");
     }
+  });
+});
+
+// Spec 2026-12-30 R71, R73, R74, R114, R119 (T21): the card "7 ngày qua".
+describe("WeaningScreen and the card 7 ngày qua", () => {
+  it("C1/C44: the card stands under today's meals once the page holds a meal with foods", () => {
+    state.logs = loaded(weekOfMeals(TODAY));
+    expectOrder(draw(), [
+      "Ăn dặm hôm nay",
+      "</ul>",
+      ">7 ngày qua</h2>",
+      "3 trên 5 ngày có ghi",
+    ]);
+    // Typed meals say nothing of the food groups.
+    state.logs = loaded([
+      mealOn(YESTERDAY, TYPED_MEAL),
+      mealOn(TODAY, TYPED_MEAL),
+    ]);
+    expect(draw()).not.toContain("7 ngày qua");
+    state.logs = loaded([mealOn(TODAY, bowl("chao"))]);
+    expectOrder(draw(), [">7 ngày qua</h2>", "Chưa đủ dữ liệu 7 ngày."]);
+  });
+
+  it("C1/C45: while the first meal is not known no day is judged", () => {
+    state.logs = loaded(weekOfMeals(TODAY));
+    expect(draw()).toContain('aria-label="có"');
+    state.first = { data: undefined };
+    const html = draw();
+    expectOrder(html, [">7 ngày qua</h2>", "Chưa đủ dữ liệu 7 ngày."]);
+    expect(html).not.toContain('aria-label="có"');
+    expect(html).not.toContain('aria-label="không có"');
   });
 });
 

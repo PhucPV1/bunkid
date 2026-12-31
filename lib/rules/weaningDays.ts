@@ -1,6 +1,8 @@
+import { foodById } from "@/lib/content/foods";
 import { weaningStage } from "@/lib/content/weaning";
+import { vnDayRange } from "./days";
 import type { LogLike } from "./describeLog";
-import { mealDetails } from "./logDetails";
+import { mealDetails, type MealItem } from "./logDetails";
 import { mealGroups, mealLine, type MealLine, missingGroupsText } from "./meal";
 import { vnDateString } from "./time";
 import { FOOD_GROUPS, type FoodGroup } from "./weaning";
@@ -97,5 +99,92 @@ export function weaningToday(input: {
     ...day,
     chip: { text: "Còn thiếu", tone: "warn" },
     note: `Bữa sau nên có ${missingGroupsText(groups)}.`,
+  };
+}
+
+// §7.0, D22: one of the 7 full Vietnam days before today.
+export type WeaningWeekDay = {
+  day: string; // "YYYY-MM-DD"
+  // At least one meal with foods, and not one of the learning days.
+  counted: boolean;
+  // What the day's meals with foods had, taken together; [] and false on a
+  // day that is not counted.
+  groups: FoodGroup[];
+  // Meat, fish or egg.
+  animal: boolean;
+};
+export type WeaningWeek = {
+  days: WeaningWeekDay[]; // 7, oldest first
+  counted: number; // the spec's c
+  full: number; // a: counted days with the four groups
+  animal: number; // b: counted days with meat, fish or egg
+};
+
+const WEEK_DAYS = 7;
+// With fewer counted days than this the week has no totals (R74, R94).
+const MIN_COUNTED_DAYS = 3;
+
+// §7.0: what the catalogue marks as meat, fish or egg. Milk is not, and
+// neither is any food of the family's own (D11).
+function isMeatFishEgg(item: MealItem): boolean {
+  if (!("id" in item)) return false;
+  const animal = foodById(item.id)?.animal;
+  return animal === "flesh" || animal === "egg";
+}
+
+// A meal typed by hand, or one this build cannot read, does not make a day
+// count: nobody knows what was in the bowl, so the day must not read as one
+// that lacks something. learningFrom null: no day counts (R114).
+export function weaningWeek(input: {
+  logs: readonly LogLike[];
+  now: Date;
+  learningFrom: string | null;
+}): WeaningWeek {
+  const { now, learningFrom } = input;
+  // Eight days ending today, without today.
+  const range = vnDayRange(now, WEEK_DAYS + 1).slice(0, WEEK_DAYS);
+  // The foods of each day of the week that had a meal with foods.
+  const eaten = new Map<string, MealItem[]>();
+  for (const log of input.logs) {
+    if (log.type !== "solids") continue;
+    const day = vnDateString(new Date(log.started_at));
+    if (!range.includes(day)) continue;
+    const meal = mealDetails(log.details);
+    if (meal) eaten.set(day, [...(eaten.get(day) ?? []), ...meal.items]);
+  }
+  const days = range.map((day): WeaningWeekDay => {
+    const items = eaten.get(day);
+    if (!items || learningFrom === null || isLearningDay(day, learningFrom))
+      return { day, counted: false, groups: [], animal: false };
+    return {
+      day,
+      counted: true,
+      groups: mealGroups(items),
+      animal: items.some(isMeatFishEgg),
+    };
+  });
+  return {
+    days,
+    counted: days.filter((day) => day.counted).length,
+    full: days.filter((day) => day.groups.length === FOOD_GROUPS.length).length,
+    animal: days.filter((day) => day.animal).length,
+  };
+}
+
+// R74, R94: the chips of the two totals; null with fewer than 3 counted days.
+export function weekChips(
+  week: WeaningWeek,
+): { full: WeaningChip; animal: WeaningChip } | null {
+  const { counted, full, animal } = week;
+  if (counted < MIN_COUNTED_DAYS) return null;
+  return {
+    full:
+      full === counted
+        ? { text: "Đều", tone: "good" }
+        : { text: `Sót ${counted - full} ngày`, tone: "neutral" },
+    animal:
+      animal === counted
+        ? { text: "Đều", tone: "good" }
+        : { text: "Còn thiếu", tone: "warn" },
   };
 }

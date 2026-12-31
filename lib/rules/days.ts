@@ -54,6 +54,13 @@ export function formatDayFull(day: string): string {
   return `${date}/${month}/${year}`;
 }
 
+const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+// "T2" … "T7", "CN".
+export function weekdayShort(day: string): string {
+  return WEEKDAY_SHORT[new Date(`${day}T00:00:00Z`).getUTCDay()];
+}
+
 export function vnDayLabel(day: string, now: Date): string {
   const today = vnDateString(now);
   if (day === today) return "Hôm nay";

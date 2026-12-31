@@ -9,11 +9,18 @@ import {
   LONG_AGO,
   mealOn,
   NOW,
+  PACK,
   TODAY,
   TYPED_MEAL,
   UNREADABLE_MEAL,
+  weekOfMeals,
 } from "./testMeals";
-import { todaysMeals, weaningToday } from "./weaningDays";
+import {
+  todaysMeals,
+  weaningToday,
+  weaningWeek,
+  weekChips,
+} from "./weaningDays";
 
 // Spec 2026-12-30 R72: the meals the page Ăn dặm lists.
 describe("todaysMeals", () => {
@@ -151,5 +158,110 @@ describe("weaningToday", () => {
     // 00:30 of today, then 23:30 of yesterday.
     expect(at("2026-12-29T17:30:00.000Z")).toBe(1);
     expect(at("2026-12-29T16:30:00.000Z")).toBe(0);
+  });
+});
+
+// Spec 2026-12-30 §7.0, D22 (T25): the seven full days before today. Unless a
+// case says otherwise no day is a learning day.
+describe("weaningWeek", () => {
+  const week = (logs: LogRow[], learningFrom: string | null = LONG_AGO) =>
+    weaningWeek({ logs, now: NOW, learningFrom });
+  const MEALS = weekOfMeals(TODAY);
+  const ALL = ["starch", "protein", "veg", "fat"];
+
+  it("C1/C35: a day counts when it has a meal with foods, whose bowls are taken together; today and the day before the week are left out", () => {
+    const { days, ...totals } = week(MEALS);
+    expect(days).toEqual([
+      { day: "2026-12-23", counted: true, groups: ALL, animal: true },
+      // Two bowls, the meat in the second.
+      { day: "2026-12-24", counted: true, groups: ALL, animal: true },
+      // Tofu is protein, and no meat, fish or egg.
+      { day: "2026-12-25", counted: true, groups: ALL, animal: false },
+      // A typed meal alone, then no meal at all.
+      { day: "2026-12-26", counted: false, groups: [], animal: false },
+      { day: "2026-12-27", counted: false, groups: [], animal: false },
+      // Yogurt is no meat, fish or egg either.
+      {
+        day: "2026-12-28",
+        counted: true,
+        groups: ["starch", "protein"],
+        animal: false,
+      },
+      { day: "2026-12-29", counted: true, groups: ["protein"], animal: true },
+    ]);
+    expect(totals).toEqual({ counted: 5, full: 3, animal: 3 });
+  });
+
+  it("C1/C36: a learning day does not count: the 14th day is one, the 15th is not", () => {
+    // 25/12 is the 14th day from 12/12, and the 15th from 11/12.
+    expect(week(MEALS, "2026-12-12")).toMatchObject({
+      counted: 2,
+      full: 0,
+      animal: 1,
+    });
+    expect(week(MEALS, "2026-12-11")).toMatchObject({
+      counted: 3,
+      full: 1,
+      animal: 1,
+    });
+  });
+
+  it("C1/C37: while the first day is not known no day counts", () => {
+    const { days, ...totals } = week(MEALS, null);
+    expect(totals).toEqual({ counted: 0, full: 0, animal: 0 });
+    expect(days).toHaveLength(7);
+    for (const day of days)
+      expect(day).toMatchObject({ counted: false, groups: [], animal: false });
+  });
+
+  it("C1/C38: the family's own food brings its groups and is never meat; a food that is gone counts the day; a meal that cannot be read does not", () => {
+    const result = week([
+      mealOn("2026-12-27", { items: [PACK], amount: "some" }),
+      mealOn("2026-12-28", { items: [{ id: "mon_da_bo" }], amount: "some" }),
+      mealOn("2026-12-29", UNREADABLE_MEAL),
+    ]);
+    expect(result.days.slice(4)).toEqual([
+      {
+        day: "2026-12-27",
+        counted: true,
+        groups: ["starch", "protein"],
+        animal: false,
+      },
+      { day: "2026-12-28", counted: true, groups: [], animal: false },
+      { day: "2026-12-29", counted: false, groups: [], animal: false },
+    ]);
+    expect(result.counted).toBe(2);
+  });
+
+  it("C1/C39: the days turn at midnight in Vietnam, at both ends of the week", () => {
+    const { days, counted } = week([
+      // 00:30 of today, then 00:30 of the first day of the week.
+      logAt("2026-12-29T17:30:00.000Z", "solids", bowl("trung")),
+      logAt("2026-12-22T17:30:00.000Z", "solids", bowl("trung")),
+    ]);
+    expect(counted).toBe(1);
+    expect(days.filter((day) => day.counted).map((day) => day.day)).toEqual([
+      "2026-12-23",
+    ]);
+  });
+});
+
+// Spec 2026-12-30 R74, R94 (T21): the chips of the two totals of the week.
+describe("weekChips", () => {
+  it("C1/C40: none with fewer than three counted days; else even, or how much is missing", () => {
+    const chips = (counted: number, full: number, animal: number) =>
+      weekChips({ days: [], counted, full, animal });
+    const even = { text: "Đều", tone: "good" };
+    const lacking = { text: "Còn thiếu", tone: "warn" };
+    expect(chips(2, 2, 2)).toBeNull();
+    expect(chips(3, 3, 3)).toEqual({ full: even, animal: even });
+    expect(chips(5, 3, 3)).toEqual({
+      full: { text: "Sót 2 ngày", tone: "neutral" },
+      animal: lacking,
+    });
+    expect(chips(3, 0, 0)).toEqual({
+      full: { text: "Sót 3 ngày", tone: "neutral" },
+      animal: lacking,
+    });
   });
 });
