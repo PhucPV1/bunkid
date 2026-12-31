@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldList } from "@/components/quick/FieldList";
 import type { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
-import { hostElements } from "@/components/ui/testTree";
+import { findElements, hostElements } from "@/components/ui/testTree";
 import type { FoodChooser } from "@/components/weaning/FoodChooser";
 import type { LogRow } from "@/lib/supabase/rows";
 import { LogEditSheet } from "./LogEditSheet";
@@ -284,5 +284,38 @@ describe("LogEditSheet and a meal with foods it cannot read", () => {
     });
     expect(input.patch.started_at).toBe(AT);
     expect(input.patch.note).toBe("bé ăn ngoan");
+  });
+});
+
+// Spec 2026-12-30 R126 (T33): a reaction whose details this build's schema
+// does not take, as a newer build may write one. The sheet has nothing of it
+// to write back, so it can only be deleted.
+describe("LogEditSheet and a reaction log it cannot read", () => {
+  const log = row("reaction", { ...P, severity: 2 });
+
+  it("F/G2: it has its line and the time, no field and no note; Lưu says what is wrong and writes nothing", () => {
+    const alert = /<p role="alert"[^>]*>Bản ghi không hợp lệ<\/p>/;
+    const html = render(log);
+    expect(html).toContain("09:00 · Bản ghi không hợp lệ · Mẹ");
+    expect(html).toContain(">Lúc</span>");
+    expect(seen.fields?.fields).toEqual([]);
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toMatch(alert);
+    pressSave();
+    expect(writes.save).not.toHaveBeenCalled();
+    expect(render(log)).toMatch(alert);
+  });
+
+  it("F/G2: Xóa bản ghi asks, then deletes it", () => {
+    render(log);
+    const [button] = findElements(
+      seen.sheet?.footer,
+      (el) => el.props.children === "Xóa bản ghi",
+    );
+    (button.props.onClick as () => void)();
+    render(log);
+    expect(writes.hold).not.toHaveBeenCalled();
+    seen.sheet?.ask?.onConfirm();
+    expect(writes.hold.mock.calls.map(([id]) => id)).toEqual(["reaction-1"]);
   });
 });

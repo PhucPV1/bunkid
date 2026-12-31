@@ -241,6 +241,18 @@ describe("describeLog", () => {
       reaction({ foods: [{ id: "mon_da_bo" }], signs: ["dau_hieu_da_bo"] }),
     ).toBe("Phản ứng sau ăn");
   });
+  // Spec 2026-12-30 R126 (T33).
+  it("F/G3: a reaction this build cannot read is Bản ghi không hợp lệ", () => {
+    const good = { foods: [{ id: "trung" }], signs: ["rash"] };
+    expect(reaction(good)).toBe("Phản ứng sau ăn · trứng · mẩn đỏ");
+    for (const bad of [
+      {},
+      { ...good, foods: [] },
+      { ...good, signs: [] },
+      { ...good, severity: 2 },
+    ])
+      expect(reaction(bad)).toBe("Bản ghi không hợp lệ");
+  });
   it("falls back for invalid details", () => {
     expect(
       describeLog(
