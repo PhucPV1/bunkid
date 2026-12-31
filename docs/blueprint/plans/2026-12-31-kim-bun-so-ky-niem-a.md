@@ -4,7 +4,7 @@ Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Spec:** `docs/blueprint/specs/2026-12-31-kim-bun-so-ky-niem-design.md` (approved 2026-12-31)
 
-**Status:** approved 2026-12-31
+**Status:** implemented 2026-12-31
 
 **Goal:** Từ plan này, mỗi ảnh thêm vào Sổ kỷ niệm có thêm một bản nhỏ 480 px trong kho, và gửi lại một ảnh bị rớt mạng không sinh ảnh thứ hai. Có sẵn cho mốc B, C, D: bảng `photo_covers` với cách đọc và đặt ảnh bìa, và luật xếp ảnh theo tháng tuổi. Màn hình chưa đổi gì.
 
@@ -394,12 +394,12 @@ Expected: mọi test xanh; `tsc` thoát 0
 
 **Files:** không sửa tệp nào của repo.
 
-- [ ] **Step 1: Cả bộ test, kiểu và build**
+- [x] **Step 1: Cả bộ test, kiểu và build**
 
 Run, song song được: `bunx vitest run`; `bun run typecheck && bun run build`
 Expected (not run here): không test nào đỏ, tổng lớn hơn 3556; `tsc` và build thoát 0. Nếu `next build` thoát ngay với một thông báo về bản vá bảo mật thì chạy lại một lần
 
-- [ ] **Step 2: Mở app với máy chủ cục bộ**
+- [x] **Step 2: Mở app với máy chủ cục bộ**
 
 Các bước 2–4 đã chạy thử trên mã chưa sửa ngày 2026-12-31; khi đó kho chỉ có một tệp `<id>.jpg` sau khi thêm. `W` là một thư mục tạm ngoài repo; mọi lệnh chạy từ gốc repo.
 
@@ -426,7 +426,7 @@ Mở `http://localhost:3917/offline` bằng Claude in Chrome (không nối đư�
 
 Expected: dòng lệnh trả `true`; trang ghi "Chưa có kỷ niệm nào."; các máy chủ là `localhost:3917,127.0.0.1:54321`. **Có tên máy chủ nào khác thì dừng ngay, không thêm ảnh.**
 
-- [ ] **Step 3: Thêm một ảnh, xem kho, rồi xóa**
+- [x] **Step 3: Thêm một ảnh, xem kho, rồi xóa**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-add` in ra: nó vẽ một ảnh giả, thêm bằng phiếu hiện tại với tên "Ảnh thử" và đợi thẻ hiện.
 
@@ -438,7 +438,7 @@ Rồi chạy trong trang đoạn mà `bun "$W/walk.mjs" page-delete` in ra: nó 
 Run: `bun "$W/walk.mjs" check`
 Expected: trang trả `true`; lệnh in `{"rows":0,"files":[],"sameSize":true,"title":null}`
 
-- [ ] **Step 4: Dọn, kể cả khi bước trên hỏng**
+- [x] **Step 4: Dọn, kể cả khi bước trên hỏng**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-clean` in ra (nó chỉ chịu chạy ở cổng 3917, trả "clean page"), rồi đóng tab. Sau đó:
 
@@ -452,3 +452,8 @@ Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu 
 - **2026-12-31, Task 1, Step 1:** `Expected` ghi C1–C15 đỏ; thật ra C9 đã xanh trên mã cũ, vì mã cũ cũng dừng ngay khi lưu tệp gốc lỗi. Giữ nguyên test C9 như một dòng canh. Đã thử phá mã (đọc lỗi của tệp gốc sau khi lưu bản nhỏ) thì C9 đỏ, nên nó có bắt lỗi. 14 dòng kia đỏ đúng như ghi.
 - **2026-12-31, Task 2, Step 2:** không dòng nào nói phải làm gì khi có `id`, tệp đã có sẵn từ lần gửi trước (409), rồi lệnh thêm dòng bị trả lỗi có `code` (ví dụ máy chủ quá giờ). Lần gửi trước có thể đã lưu xong dòng mà câu trả lời bị rớt, nên xóa tệp lúc đó là mất ảnh. Quyết định: chỉ xóa những tệp do chính lần gửi đó lưu được ("mọi tệp vừa lưu" của R16); nhầm thì chỉ tốn chỗ trong kho. Thêm một test thứ hai mang tên A/C20 cho chỗ này.
 - **2026-12-31, Task 4, Step 1:** G5 nói các test đang có không sửa, còn mục "Ghi chú khi thực thi" đòi mỗi dòng có test mang tên nó. Giữ nguyên các test cũ và thêm một test ngắn mang tên A/G5 cho bốn hàm `memoryLine`, `memoryLabel`, `photoBatches`, `usage`.
+- **2026-12-31, Task 3:** đúng plan. Trước migration tệp 021 hỏng vì chưa có bảng, 20 tệp kia xanh; sau đó `Files=21, Tests=304`, `Result: PASS`. `types.ts` chỉ có 26 dòng thêm.
+- **2026-12-31, Task 5:** đúng plan. `Tests  3599 passed (3599)`, 310 tệp; `tsc` và build thoát 0. Đi thử trong Chrome: từ lúc mở trang tới lúc dọn chỉ có `localhost:3917,127.0.0.1:54321`; hai dòng `check` đúng từng chữ như Expected; tệp gốc 34.313 byte, bản nhỏ 8.316 byte.
+- **2026-12-31, ngoài plan:** phá thử 27 chỗ trong `lib/photoCompress.ts`, `lib/rules/photos.ts`, `lib/data/photos.ts`, test bắt đủ 27. Migration không phá thử.
+- **2026-12-31, đối chiếu Requirement Coverage:** mọi dòng dưới đây xanh. T1: A/C23–C26 (R1–R4), A/C30 (R4). T2: A/C27 (R5), A/C28, C29 (R6), A/C31 (R1, R114). T3: A/C32, C33 (R7), A/C34 (R9). T4: A/G1, C1, C2 (R10), A/C3 (R11). T5: A/G2 (R13), A/C4–C12 (R12, R14–R16), A/G4, C16–C22 (R19). T6: A/C13 (R16). T7, phần ký: A/G3 (R17, R18, R111), A/C14, C15 (R17). T8: A/C35 (R20, R112). T9: A/C36 (R21, R22). T10: A/C36, C37 (R8, R23, R66, R113). T11: A/C36 (R24), A/C38 (R25). T27 và R116 cho mốc A: cả bộ test, `tsc`, build, và lần đi thử của Task 5; test của Mốc phát triển và ô Sổ kỷ niệm không phải sửa.
+- **2026-12-31, để ý cho plan D:** theo R19, gửi lại một ảnh mà dòng đã có thì coi là xong, nên tên, ghi chú hay ngày người dùng sửa giữa hai lần gửi sẽ không được ghi, và không có lời báo nào. R101 cho sửa các ô đó trước khi bấm "Thử lại", nên plan D cần chốt cách xử lý.
