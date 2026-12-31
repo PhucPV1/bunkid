@@ -11,17 +11,24 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toVietnameseError } from "@/lib/data/errors";
-import { usePhotoActions, usePhotos, usePhotosUsage } from "@/lib/data/photos";
+import {
+  usePhotoActions,
+  usePhotoCovers,
+  usePhotoLinks,
+  usePhotos,
+  usePhotosUsage,
+} from "@/lib/data/photos";
 import { formatDayFull } from "@/lib/rules/days";
 import {
   memoryLine,
   parsePhotoText,
-  photoBatches,
+  photoLink,
+  photoMonths,
   usage,
 } from "@/lib/rules/photos";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { AddMemorySheet } from "./AddMemorySheet";
-import { MemoryBatch } from "./MemoryCard";
+import { MonthBlock } from "./MonthBlock";
 
 const BAR = {
   // accent is dark brown at night (1.69:1 on the track); accent-text stays visible in every theme.
@@ -30,7 +37,7 @@ const BAR = {
   full: "bg-danger",
 } as const;
 
-// Spec 2026-12-24 §5.5: the Sổ kỷ niệm page.
+// Spec 2026-12-31 §7.4: the Sổ kỷ niệm page, the photos by month of age.
 export function PhotosScreen({
   baby,
   userId,
@@ -43,11 +50,16 @@ export function PhotosScreen({
   const photos = usePhotos(baby.id);
   const rows = photos.data ?? [];
   const total = usePhotosUsage(baby.family_id);
+  // An error leaves `data` empty: nobody chose a cover (R8).
+  const covers = usePhotoCovers(baby.id);
+  const links = usePhotoLinks(rows);
   const [adding, setAdding] = useState(false);
   // The viewer reads its row from the list by id, so a saved name or note
-  // shows at once (spec R66).
-  const [open, setOpen] = useState<{ id: string; url?: string } | null>(null);
-  const viewed = viewedPhoto(rows, open?.id ?? null);
+  // shows at once (spec 2026-12-24 R66).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const viewed = viewedPhoto(rows, openId);
+  // The months whose "+N" was pressed, by age; forgotten with the page (R36).
+  const [unfolded, setUnfolded] = useState<readonly number[]>([]);
   const used = usage(total.data ?? 0);
 
   return (
@@ -95,18 +107,16 @@ export function PhotosScreen({
       ) : rows.length === 0 ? (
         <EmptyState icon="image" text="Chưa có kỷ niệm nào." />
       ) : (
-        <div className="flex flex-col gap-4">
-          {/* Keyed by position: a new photo shifts the runs, and each keeps
-              the links it already has while the new ones are signed. */}
-          {photoBatches(rows).map((batch, index) => (
-            <MemoryBatch
-              key={index}
-              photos={batch}
-              dob={baby.dob}
-              onOpen={(photo, url) => setOpen({ id: photo.id, url })}
-            />
-          ))}
-        </div>
+        photoMonths(rows, baby.dob, covers.data ?? []).map((month) => (
+          <MonthBlock
+            key={month.months}
+            month={month}
+            links={links}
+            open={unfolded.includes(month.months)}
+            onUnfold={() => setUnfolded((months) => [...months, month.months])}
+            onOpen={(photo) => setOpenId(photo.id)}
+          />
+        ))
       )}
       {adding && (
         <AddMemorySheet baby={baby} onClose={() => setAdding(false)} />
@@ -114,10 +124,10 @@ export function PhotosScreen({
       {viewed && (
         <PhotoViewer
           photo={viewed}
-          url={open?.url}
+          url={photoLink(links, viewed, "full")}
           baby={baby}
           canDelete={isOwner || viewed.created_by === userId}
-          onClose={() => setOpen(null)}
+          onClose={() => setOpenId(null)}
         />
       )}
     </main>

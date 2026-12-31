@@ -1,8 +1,12 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keptState } from "@/components/ui/testState";
+import { hostElements } from "@/components/ui/testTree";
+import { thumbPath } from "@/lib/rules/photos";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
+import type { MonthBlock } from "./MonthBlock";
 import {
   PhotoEditForm,
   PhotosScreen,
@@ -12,20 +16,39 @@ import {
 
 const state = vi.hoisted(() => ({
   photos: {} as Record<string, unknown>,
+  covers: {} as Record<string, unknown>,
   usage: 0,
-  urls: undefined as Record<string, string> | undefined,
+  links: {} as Record<string, string>,
   online: true,
 }));
-const usePhotoUrls = vi.hoisted(() => vi.fn());
+const usePhotoLinks = vi.hoisted(() => vi.fn());
+const usePhotoCovers = vi.hoisted(() => vi.fn());
+// What each month of the latest draw returned: its buttons can be pressed.
+const drawn = vi.hoisted(() => ({ months: [] as ReactElement[] }));
 const idle = { isPending: false, mutate: () => {} };
 
 vi.mock("@/lib/data/photos", () => ({
   usePhotos: () => state.photos,
   usePhotosUsage: () => ({ data: state.usage }),
-  usePhotoUrls,
+  usePhotoLinks,
+  usePhotoCovers,
   usePhotoActions: () => ({ upload: idle, edit: idle, remove: idle }),
 }));
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
+vi.mock("./MonthBlock", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./MonthBlock")>();
+  return {
+    MonthBlock: (props: ComponentProps<typeof MonthBlock>) => {
+      const block = actual.MonthBlock(props);
+      drawn.months.push(block);
+      return block;
+    },
+  };
+});
 
 const MB = 1024 ** 2;
 const baby = {
@@ -53,26 +76,59 @@ const loaded = (data: PhotoRow[]) => ({
   isError: false,
   fetchStatus: "idle",
 });
-const screen = (userId = "u1", isOwner = false) =>
-  renderToStaticMarkup(
-    <PhotosScreen baby={baby} userId={userId} isOwner={isOwner} />,
-  );
+const screen = (of: Baby = baby) => {
+  keptState.rewind();
+  drawn.months = [];
+  // React writes "<!-- -->" between the pieces of a text; it is dropped.
+  return renderToStaticMarkup(
+    <PhotosScreen baby={of} userId="u1" isOwner={false} />,
+  ).replaceAll("<!-- -->", "");
+};
 const html = (node: ReactNode) => renderToStaticMarkup(node);
-const CARD =
-  '<button type="button" aria-label="LABEL" class="glass flex flex-col overflow-hidden rounded-[28px] text-left text-ink">';
+
+// The memory book of a baby born on 2026-08-15: `count` photos from that day on
+// back, one a day. "2026-12-31" is in the fourth month, "2026-12-10" in the third.
+const BORN = { ...baby, dob: "2026-08-15" } as Baby;
+const days = (id: string, last: string, count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    photo(`${id}${i + 1}`, {
+      taken_on: new Date(Date.parse(last) - i * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+    }),
+  );
+const linksOf = (rows: PhotoRow[]) =>
+  Object.fromEntries(
+    rows.flatMap(({ storage_path: path }) =>
+      [path, thumbPath(path)].map((file) => [file, `https://x.test/${file}`]),
+    ),
+  );
+const buttonsOf = (month: ReactElement) => hostElements(month, "button");
+const labelsOf = (month: ReactElement) =>
+  buttonsOf(month).map((button) => button.props["aria-label"]);
+const press = (label: string) => {
+  const button = drawn.months
+    .flatMap(buttonsOf)
+    .find((one) => one.props["aria-label"] === label);
+  (button?.props.onClick as () => void)();
+};
 
 beforeEach(() => {
   state.photos = LOADING;
+  state.covers = { data: [] };
   state.usage = 0;
-  state.urls = undefined;
+  state.links = {};
   state.online = true;
-  usePhotoUrls.mockReset();
-  usePhotoUrls.mockImplementation(() => ({ data: state.urls }));
+  keptState.reset();
+  usePhotoLinks.mockReset();
+  usePhotoLinks.mockImplementation(() => state.links);
+  usePhotoCovers.mockReset();
+  usePhotoCovers.mockImplementation(() => state.covers);
 });
 
 // Spec 2026-12-24 R62, R65, R68.
 describe("PhotosScreen", () => {
-  it("is titled Sổ kỷ niệm, goes back to Lớn lên, and has the Thêm pill in its header", () => {
+  it("B/G1: is titled Sổ kỷ niệm, goes back to Lớn lên, and has the Thêm pill in its header", () => {
     const page = screen();
     expect(page).toContain(">Sổ kỷ niệm</h1>");
     expect(page).not.toContain("Ảnh của bé");
@@ -91,7 +147,7 @@ describe("PhotosScreen", () => {
     expect(page.indexOf("bg-line")).toBeLessThan(page.indexOf("aspect-[5/4]"));
   });
 
-  it("has no form on the page any more: nothing is open until Thêm is pressed", () => {
+  it("B/G1: has no form on the page any more: nothing is open until Thêm is pressed", () => {
     state.photos = loaded([photo("p1")]);
     const page = screen();
     expect(page).not.toContain('type="file"');
@@ -114,10 +170,10 @@ describe("PhotosScreen", () => {
     expect(page.match(/aspect-\[5\/4\] rounded-\[28px\]/g)).toHaveLength(2);
     expect(page).not.toContain("aspect-square");
     expect(page).not.toContain("grid-cols-3");
-    expect(usePhotoUrls).not.toHaveBeenCalled();
+    expect(usePhotoLinks.mock.calls).toEqual([[[]]]);
   });
 
-  it("offline at start and after an error: the words they had before", () => {
+  it("B/G1: offline at start and after an error: the words they had before", () => {
     state.photos = { ...LOADING, fetchStatus: "paused" };
     expect(screen()).toContain(">Cần mạng để tải ảnh.</p>");
     state.photos = {
@@ -132,60 +188,96 @@ describe("PhotosScreen", () => {
     expect(failed).not.toContain("aspect-[5/4]");
   });
 
-  it("no photo: the image icon and Chưa có kỷ niệm nào.", () => {
+  it("B/G1: no photo: the image icon and Chưa có kỷ niệm nào.", () => {
     state.photos = loaded([]);
     const page = screen();
     expect(page).toContain(">Chưa có kỷ niệm nào.</p>");
     expect(page).toContain(`d="${ICON_PATHS.image}"`);
     expect(page).not.toContain("Chưa có ảnh nào");
   });
+});
 
-  it("the memories are one column of cards, 16 px apart, in the order of the list", () => {
+// Spec 2026-12-31 R8, R17, R33, R36, R38.
+describe("the months of the memory book", () => {
+  // Months 4, 4, 3, 3 and 0. Only the second photo has a name.
+  const five = [
+    photo("p1", { taken_on: "2026-12-30" }),
+    photo("p2", { taken_on: "2026-12-29", title: "A" }),
+    photo("p3", { taken_on: "2026-12-10" }),
+    photo("p4", { taken_on: "2026-11-20" }),
+    photo("p5", { taken_on: "2026-08-20" }),
+  ];
+  const covers = () => drawn.months.map((month) => String(labelsOf(month)[0]));
+
+  it("B/C12: one block for each month that has photos, the oldest age first, with the cover the family chose", () => {
+    state.photos = loaded(five);
+    state.covers = {
+      data: [{ photo_id: "p1", chosen_at: "2026-12-31T00:00:00+00:00" }],
+    };
+    screen(BORN);
+    expect(covers()).toEqual([
+      "4 tháng tuổi, 2 ảnh, ảnh bìa: Ảnh ngày 2026-12-30",
+      "3 tháng tuổi, 2 ảnh, ảnh bìa: Ảnh ngày 2026-12-10",
+      "Dưới 1 tháng tuổi, 1 ảnh, ảnh bìa: Ảnh ngày 2026-08-20",
+    ]);
+    expect(usePhotoCovers).toHaveBeenCalledWith("b1");
+    expect(usePhotoLinks.mock.calls).toEqual([[five]]);
+  });
+
+  it("B/C13: covers that cannot be read count as none chosen, with no error on the page", () => {
+    state.photos = loaded(five);
+    state.covers = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new Error("boom"),
+      fetchStatus: "idle",
+    };
+    const page = screen(BORN);
+    expect(covers()).toEqual([
+      "4 tháng tuổi, 2 ảnh, ảnh bìa: A",
+      "3 tháng tuổi, 2 ảnh, ảnh bìa: Ảnh ngày 2026-12-10",
+      "Dưới 1 tháng tuổi, 1 ảnh, ảnh bìa: Ảnh ngày 2026-08-20",
+    ]);
+    expect(page).not.toContain('role="alert"');
+    expect(page).not.toContain("Thử lại");
+  });
+
+  it("B/C14: +N unfolds its own month and no other", () => {
     state.photos = loaded([
-      photo("p3", { title: "Ba", taken_on: "2026-12-01" }),
-      photo("p2", { title: "Hai", taken_on: "2026-10-05" }),
-      photo("p1", { title: "Một", taken_on: "2026-11-20" }),
+      ...days("a", "2026-12-31", 12),
+      ...days("b", "2026-12-10", 12),
     ]);
-    const page = screen();
-    expect(page).toContain(
-      `<div class="flex flex-col gap-4">${CARD.replace("LABEL", "Ba")}`,
+    screen(BORN);
+    expect(drawn.months.map((month) => buttonsOf(month).length)).toEqual([
+      9, 9,
+    ]);
+    press("Hiện thêm 4 ảnh của 4 tháng tuổi");
+    screen(BORN);
+    expect(drawn.months.map((month) => buttonsOf(month).length)).toEqual([
+      12, 9,
+    ]);
+    expect(labelsOf(drawn.months[1])[8]).toBe(
+      "Hiện thêm 4 ảnh của 3 tháng tuổi",
     );
-    const order = [">Ba<", ">Hai<", ">Một<"].map((t) => page.indexOf(t));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(page.match(/rounded-\[28px\] text-left/g)).toHaveLength(3);
-    // No headings by month of age any more.
-    expect(page).not.toContain("<h2");
-    expect(page).not.toContain("tháng tuổi");
-    expect(page).not.toContain("grid-cols-3");
   });
 
-  it("signs the photos in runs of 24, in list order", () => {
-    const rows = Array.from({ length: 30 }, (_, i) => photo(`p${i}`));
+  it("B/C15: a photo of the grid opens in the viewer, drawn from its file", () => {
+    const rows = [photo("p1"), photo("p2", { taken_on: "2026-10-31" })];
     state.photos = loaded(rows);
-    screen();
-    expect(usePhotoUrls.mock.calls.map(([paths]) => paths.length)).toEqual([
-      24, 6,
-    ]);
-    expect(usePhotoUrls.mock.calls.flatMap(([paths]) => paths)).toEqual(
-      rows.map((row) => row.storage_path),
-    );
-  });
-
-  it("a card shows its photo once the link is known, a grey block until then", () => {
-    state.photos = loaded([photo("p1"), photo("p2")]);
-    state.urls = { "f1/b1/p1.jpg": "https://example.test/p1.jpg" };
-    const page = screen();
-    expect(page).toContain(
-      '<img src="https://example.test/p1.jpg" alt="" loading="lazy" class="aspect-[5/3] w-full object-cover"/>',
-    );
-    expect(page.match(/<img /g)).toHaveLength(1);
-    expect(page.match(/aspect-\[5\/3\] w-full rounded-none/g)).toHaveLength(1);
+    state.links = linksOf(rows);
+    expect(screen(BORN)).not.toContain("<dialog");
+    press("Ảnh ngày 2026-10-31");
+    const page = screen(BORN);
+    const dialog = page.slice(page.indexOf("<dialog"));
+    expect(dialog).toContain(">31/10/2026</h2>");
+    expect(dialog).toContain('src="https://x.test/f1/b1/p2.jpg"');
+    expect(dialog).not.toContain(".thumb.jpg");
   });
 });
 
 // Spec 2026-12-24 R66, R113.
-describe("PhotoViewer", () => {
+describe("B/G1: PhotoViewer", () => {
   const viewer = (row: PhotoRow, canDelete: boolean) =>
     html(
       <PhotoViewer
@@ -262,7 +354,7 @@ describe("PhotoViewer", () => {
 });
 
 // Spec 2026-12-24 R67, R111.
-describe("PhotoEditForm", () => {
+describe("B/G1: PhotoEditForm", () => {
   const edit = (row: PhotoRow) =>
     html(
       <PhotoEditForm
@@ -315,7 +407,7 @@ describe("PhotoEditForm", () => {
 });
 
 // Spec 2026-12-24 R66.
-describe("viewedPhoto", () => {
+describe("B/G1: viewedPhoto", () => {
   const rows = [photo("p1"), photo("p2", { title: "Hai" })];
 
   it("is the row the list has now for that id", () => {

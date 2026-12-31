@@ -109,7 +109,7 @@ export function MonthBlock(props: {
 }): ReactElement;
 ```
 
-- [ ] **Step 1: Màu trên ảnh, đúng từng chữ**
+- [x] **Step 1: Màu trên ảnh, đúng từng chữ**
 
 Trong `app/globals.css`, ngay sau khối `:root[data-theme="night"] { … }` đang có:
 
@@ -156,7 +156,7 @@ export const PHOTO_SHADE = {
 } as const;
 ```
 
-- [ ] **Step 2: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 2: Viết test cho từng dòng, xem chúng đỏ**
 
 **Test seams:** `photoLinks.test.ts`: TanStack Query thật; một component nhỏ dựng bằng `createElement` in kết quả của `usePhotoLinks`, vẽ bằng `renderToStaticMarkup` trong `QueryClientProvider`; đường dẫn đã có đặt bằng `client.setQueryData(key, data, { updatedAt })`; client Supabase giả không bao giờ trả lời. `monthblock.test.tsx`: `renderToStaticMarkup`; lần bấm gọi `onClick` đọc từ cây phần tử, như `components/photos/memorycard.test.tsx:65-80` đang làm. `photos.test.tsx`: các hàm giả đang có, `usePhotoUrls` thay bằng `usePhotoLinks` và thêm `usePhotoCovers`; dòng có bấm dùng `withKeptState` (`components/ui/testState.ts`). Ngày sinh trong hai tệp sau là "2026-08-15"; ảnh "tháng 4" có ngày chụp từ "2026-12-15" tới "2027-01-14".
 
@@ -186,7 +186,7 @@ export const PHOTO_SHADE = {
 Run: `bunx vitest run components/photos lib/data/photoLinks.test.ts lib/ui/photoShade.test.ts`
 Expected (not run here): G1 xanh sau khi đổi các hàm giả; C16, C17 xanh (Step 1 đã làm chúng); C1–C15 đỏ
 
-- [ ] **Step 3: Viết `usePhotoLinks`, `MonthBlock`, và nối vào trang**
+- [x] **Step 3: Viết `usePhotoLinks`, `MonthBlock`, và nối vào trang**
 
 Notes:
 
@@ -196,7 +196,7 @@ Notes:
 - Khối bìa: một `<button>` `relative` bo `rounded-[26px] overflow-hidden`; khối chữ `absolute inset-x-0 bottom-0 pt-[70px] px-[18px] pb-4`, nhãn `text-[26px] leading-8 font-bold`, dòng nhỏ `text-[14px] leading-[19px]`. Bìa và lưới cách nhau 6 px, các tháng cách nhau 18 px.
 - Các test cũ mô tả thẻ 5:3, một cột 16 px, lô 24 đường dẫn trong `photos.test.tsx:143-185` nói về giao diện đã bỏ: thay bằng các dòng trên. Test "loading: two card-sized blocks" còn đòi `usePhotoUrls` không được gọi: nay là `usePhotoLinks` được gọi với danh sách rỗng, phần còn lại của nó để Task 2 thay.
 
-- [ ] **Step 4: Chạy lại, xem chúng xanh**
+- [x] **Step 4: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run components/photos components/milestones components/illness lib/data lib/ui lib/themeGuard.test.ts & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0; `git grep -n MemoryCard -- components lib` không ra dòng nào

@@ -3,17 +3,30 @@
 import {
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { compressPhoto, makeThumb } from "@/lib/photoCompress";
-import { MAX_PHOTO_BYTES, photoPath, thumbPath } from "@/lib/rules/photos";
+import {
+  MAX_PHOTO_BYTES,
+  photoBatches,
+  photoPath,
+  photoPaths,
+  thumbPath,
+} from "@/lib/rules/photos";
 import { supabase } from "@/lib/supabase/client";
 import type { PhotoCover, PhotoRow } from "@/lib/supabase/rows";
 import { PermissionDeniedError } from "./errors";
 
 const BUCKET = "photos";
 const URL_SECONDS = 3600;
+const URLS_KEY = "photo-urls";
+// A link lives 60 minutes. It is signed again after 50, and until 55 it is still
+// good enough to draw with.
+const RESIGN_MS = 50 * 60_000;
+const USABLE_MS = 55 * 60_000;
 const PAGE_ROWS = 1000;
 const photosKey = (babyId: string) => ["photos", babyId] as const;
 const coversKey = (babyId: string) => ["photo-covers", babyId] as const;
@@ -61,28 +74,81 @@ export function usePhotosUsage(familyId: string) {
 }
 
 // Spec §6.14: signed URLs valid for 1 hour, refreshed before they expire.
-// One query per run of the list (photoBatches), so an upload does not blank
-// every card.
+const photoUrlsQuery = (paths: string[]) => ({
+  queryKey: [URLS_KEY, ...paths],
+  queryFn: async (): Promise<Record<string, string>> => {
+    if (paths.length === 0) return {};
+    const { data, error } = await supabase()
+      .storage.from(BUCKET)
+      .createSignedUrls(paths, URL_SECONDS);
+    if (error) throw error;
+    const urls: Record<string, string> = {};
+    for (const item of data)
+      if (item.path && item.signedUrl) urls[item.path] = item.signedUrl;
+    return urls;
+  },
+  staleTime: RESIGN_MS,
+  gcTime: USABLE_MS,
+  refetchInterval: RESIGN_MS,
+  enabled: paths.length > 0,
+});
+
 export function usePhotoUrls(paths: string[]) {
   return useQuery({
-    queryKey: ["photo-urls", ...paths],
-    queryFn: async (): Promise<Record<string, string>> => {
-      if (paths.length === 0) return {};
-      const { data, error } = await supabase()
-        .storage.from(BUCKET)
-        .createSignedUrls(paths, URL_SECONDS);
-      if (error) throw error;
-      const urls: Record<string, string> = {};
-      for (const item of data)
-        if (item.path && item.signedUrl) urls[item.path] = item.signedUrl;
-      return urls;
-    },
-    staleTime: 50 * 60_000,
-    gcTime: 55 * 60_000,
-    refetchInterval: 50 * 60_000,
+    ...photoUrlsQuery(paths),
     placeholderData: keepPreviousData,
-    enabled: paths.length > 0,
   });
+}
+
+// Spec 2026-12-31 R17, R18: the links of every photo of the page, signed in runs
+// of 24. While a run is being signed, the links the cache already has for its
+// photos stand in: a new photo shifts every run, and `keepPreviousData` keeps
+// nothing for a run whose key changed under `useQueries`.
+export function usePhotoLinks(
+  photos: readonly { storage_path: string }[],
+): Record<string, string> {
+  const client = useQueryClient();
+  return useQueries({
+    queries: photoBatches(photos).map((run) => {
+      const paths = photoPaths(run);
+      return {
+        ...photoUrlsQuery(paths),
+        placeholderData: () => knownLinks(client, paths, Date.now()),
+      };
+    }),
+    combine: mergeLinks,
+  });
+}
+
+// Outside the hook: the merged table then stays the same object from one draw to
+// the next until a run changes.
+function mergeLinks(
+  runs: { data: Record<string, string> | undefined }[],
+): Record<string, string> {
+  return Object.assign({}, ...runs.map((run) => run.data));
+}
+
+// What the cache knows of these files, whichever run they were signed in; of two
+// links to one file, the one signed last.
+export function knownLinks(
+  client: QueryClient,
+  paths: readonly string[],
+  now: number,
+): Record<string, string> {
+  const wanted = new Set(paths);
+  const runs = client
+    .getQueryCache()
+    .findAll({ queryKey: [URLS_KEY] })
+    .map((query) => query.state)
+    .filter((state) => now - state.dataUpdatedAt <= USABLE_MS)
+    .sort((a, b) => a.dataUpdatedAt - b.dataUpdatedAt);
+  const links: Record<string, string> = {};
+  for (const { data } of runs)
+    for (const [path, url] of Object.entries(
+      (data ?? {}) as Record<string, string>,
+    ))
+      if (wanted.has(path)) links[path] = url;
+  return links;
 }
 
 // Spec §9: photos need the network (OnlineOnly in the UI).

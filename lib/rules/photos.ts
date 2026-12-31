@@ -105,11 +105,13 @@ export function memoryLabel(photo: {
   return photo.title ?? photo.caption ?? `Ảnh ngày ${photo.taken_on}`;
 }
 
-// Spec 2026-12-24 R65: the photos are signed in runs of 24, in list order,
-// so adding one does not blank every card.
+// Spec 2026-12-31 R17: the photos are signed in runs of 24, in list order.
 export const PHOTO_BATCH = 24;
 
-export function photoBatches<T>(photos: T[], size = PHOTO_BATCH): T[][] {
+export function photoBatches<T>(
+  photos: readonly T[],
+  size = PHOTO_BATCH,
+): T[][] {
   const batches: T[][] = [];
   for (let from = 0; from < photos.length; from += size)
     batches.push(photos.slice(from, from + size));
