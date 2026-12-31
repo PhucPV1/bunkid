@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./days";
 import type { LogLike } from "./describeLog";
-import { habitStats } from "./habits";
+import { habitStats, weaningHabits } from "./habits";
+import { weekOf } from "./testMeals";
 
 // "Now" is noon on 25/11 in Việt Nam: the window is 18/11 to 24/11.
 const NOW = new Date("2026-11-25T05:00:00Z");
@@ -320,5 +321,66 @@ describe("habitStats: what needs attention", () => {
       habitStats(everyDay("tummy", 15), addDays(TODAY, -400), NOW).attention
         .tummy,
     ).toBeNull();
+  });
+});
+
+// Spec 2026-12-30 R94 (T27): the two rows of Ăn dặm.
+describe("weaningHabits", () => {
+  it("C2/C21: meat, fish or egg first, then the four groups, each over the counted days, with the chips of the week", () => {
+    expect(weaningHabits(weekOf("xxo..ox", 3))).toEqual([
+      {
+        key: "animal",
+        title: "Thịt, cá, trứng",
+        line: "Có trong 3 trên 5 ngày có ghi · nên mỗi ngày",
+        chip: { text: "Còn thiếu", tone: "warn" },
+        progress: 0.6,
+      },
+      {
+        key: "groups",
+        title: "Đủ 4 nhóm",
+        line: "Đủ trong 3 trên 5 ngày có ghi",
+        chip: { text: "Sót 2 ngày", tone: "neutral" },
+        progress: 0.6,
+      },
+    ]);
+  });
+
+  it("C2/C22: every counted day is even and fills the bar; none empties it", () => {
+    const said = (rows: ReturnType<typeof weaningHabits>) =>
+      rows.map((row) => [row.chip, row.progress]);
+    expect(said(weaningHabits(weekOf("xxxxxxx", 7)))).toEqual([
+      [{ text: "Đều", tone: "good" }, 1],
+      [{ text: "Đều", tone: "good" }, 1],
+    ]);
+    expect(said(weaningHabits(weekOf("ooo....", 0)))).toEqual([
+      [{ text: "Còn thiếu", tone: "warn" }, 0],
+      [{ text: "Sót 3 ngày", tone: "neutral" }, 0],
+    ]);
+  });
+
+  it("C2/C23: with fewer than three counted days neither is judged", () => {
+    const notEnough = {
+      line: "Chưa đủ dữ liệu ăn dặm 7 ngày",
+      chip: null,
+      progress: null,
+    };
+    expect(weaningHabits(weekOf("x....x."))).toEqual([
+      { key: "animal", title: "Thịt, cá, trứng", ...notEnough },
+      { key: "groups", title: "Đủ 4 nhóm", ...notEnough },
+    ]);
+  });
+
+  // The two numbers above are the same: here they differ.
+  it("C2/C21: each row has its own number", () => {
+    expect(
+      weaningHabits(weekOf("xxxxo..", 2)).map((row) => [
+        row.line,
+        row.chip?.text,
+        row.progress,
+      ]),
+    ).toEqual([
+      ["Có trong 4 trên 5 ngày có ghi · nên mỗi ngày", "Còn thiếu", 0.8],
+      ["Đủ trong 2 trên 5 ngày có ghi", "Sót 3 ngày", 0.4],
+    ]);
   });
 });

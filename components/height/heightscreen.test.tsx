@@ -1,7 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { vnDayRange } from "@/lib/rules/days";
+import { weekOfMeals } from "@/lib/rules/testMeals";
 import type { Baby, GrowthRow } from "@/lib/supabase/rows";
 import { HeightScreen } from "./HeightScreen";
 
@@ -9,14 +18,31 @@ const state = vi.hoisted(() => ({
   growth: {} as Record<string, unknown>,
   table: {} as Record<string, unknown>,
   logs: {} as Record<string, unknown>,
+  // Whether the phase of Ăn dặm on this device is open; what the query of the
+  // first meal answers, and what it was asked with.
+  weaningOpen: false,
+  first: {} as Record<string, unknown>,
+  firstAsked: [] as unknown[][],
 }));
 const useGrowth = vi.hoisted(() => vi.fn());
 const useWhoTable = vi.hoisted(() => vi.fn());
 const useStatsLogs = vi.hoisted(() => vi.fn());
 const useNotificationPrefs = vi.hoisted(() => vi.fn());
+// The whole-life list of Ăn dặm, watched: this page must never ask for it.
+const useWeaningLogs = vi.hoisted(() => vi.fn(() => ({ data: undefined })));
 
 vi.mock("@/lib/data/growth", () => ({ useGrowth, useWhoTable }));
 vi.mock("@/lib/data/logs", () => ({ useStatsLogs }));
+vi.mock("@/components/actions/QuickActions", () => ({
+  useQuickActions: () => ({ weaningOpen: state.weaningOpen }),
+}));
+vi.mock("@/lib/data/weaning", () => ({
+  useFirstSolidsAt: (...args: unknown[]) => {
+    state.firstAsked.push(args);
+    return state.first;
+  },
+  useWeaningLogs,
+}));
 vi.mock("@/lib/data/notificationPrefs", () => ({
   DEFAULT_PREFS: { growth_measure: true },
   useNotificationPrefs,
@@ -123,6 +149,13 @@ beforeAll(() => {
   vi.setSystemTime(new Date("2026-11-20T05:00:00Z")); // 12:00 giờ VN
 });
 afterAll(() => vi.useRealTimers());
+// Unless a test says otherwise the phase of Ăn dặm is not open.
+beforeEach(() => {
+  state.weaningOpen = false;
+  state.first = { data: undefined };
+  state.firstAsked = [];
+  useWeaningLogs.mockClear();
+});
 
 // Spec 2026-11-25 §6.3.
 describe("HeightScreen", () => {
@@ -390,5 +423,63 @@ describe("HeightScreen", () => {
       expect(html).toContain(">Thử lại</button>");
       expect(html).not.toContain("Di truyền dự kiến");
     }
+  });
+});
+
+// Spec 2026-12-30 R18, R28, R94, R107, R109, R114 (T27, T29). The baby is 203
+// days old; of the seven days before today five count, three had the four
+// groups and three had meat, fish or egg.
+describe("HeightScreen and the two habits of Ăn dặm", () => {
+  const LONG_AGO = { data: "2026-10-01T02:00:00.000Z" };
+  const draw = (weaningOpen: boolean, first: Record<string, unknown>) => {
+    state.weaningOpen = weaningOpen;
+    state.first = first;
+    return render(
+      { logs: loaded(weekOfMeals("2026-11-20")) },
+      baby({ dob: "2026-05-01" }),
+    );
+  };
+  // The names of the rows of "Thói quen 7 ngày qua".
+  const habits = (html: string) => {
+    const [, group] = html.split(">Thói quen 7 ngày qua</h2>");
+    return [
+      ...group
+        .slice(0, group.indexOf("</ul>"))
+        .matchAll(/text-base font-bold text-ink">([^<]*)</g),
+    ].map((match) => match[1]);
+  };
+  const THREE = ["Giấc ngủ", "Nằm sấp", "Vitamin D"];
+
+  it("C2/G2: where the phase is not open the three habits stay as they were", () => {
+    const html = draw(false, { data: undefined });
+    expect(habits(html)).toEqual(THREE);
+    expect(html).not.toContain("Thịt, cá, trứng");
+    expect(html).not.toContain("WHO 2023.");
+  });
+
+  it("C2/G3: whatever the phase, the whole-life list of Ăn dặm is never asked for", () => {
+    for (const open of [true, false])
+      expect(habits(draw(open, LONG_AGO)).slice(0, 3)).toEqual(THREE);
+    expect(useWeaningLogs).not.toHaveBeenCalled();
+  });
+
+  it("C2/C26: where it is open two rows follow Vitamin D, from the 14-day list and the first meal", () => {
+    const html = draw(true, LONG_AGO);
+    expect(habits(html)).toEqual([...THREE, "Thịt, cá, trứng", "Đủ 4 nhóm"]);
+    expect(html).toContain(">Có trong 3 trên 5 ngày có ghi · nên mỗi ngày<");
+    expect(html).toContain(">Đủ trong 3 trên 5 ngày có ghi<");
+    expect(state.firstAsked).toEqual([["b1", true]]);
+  });
+
+  it("C2/C27: where it is not, the query of the first meal is off, whatever the device kept of it", () => {
+    const html = draw(false, LONG_AGO);
+    expect(state.firstAsked).toEqual([["b1", false]]);
+    expect(habits(html)).toEqual(THREE);
+  });
+
+  it("C2/C28: while the first meal is not known neither row is judged", () => {
+    const html = draw(true, { data: undefined });
+    expect(habits(html)).toHaveLength(5);
+    expect(html.split(">Chưa đủ dữ liệu ăn dặm 7 ngày<")).toHaveLength(3);
   });
 });

@@ -5,10 +5,11 @@ import { detailsSchemas } from "./logDetails";
 import { VITAMIN_D } from "./medicineNames";
 import { dailyNorm } from "./ratings";
 import { ageDays, formatDuration, vnDateString } from "./time";
+import { type WeaningWeek, weekChips } from "./weaningDays";
 
 // Spec 2026-11-25 §7.1: three habits that help a child grow, over the seven
-// full days before today.
-export type HabitKey = "sleep" | "tummy" | "vitaminD";
+// full days before today. Spec 2026-12-30 R94: and two of Ăn dặm.
+export type HabitKey = "sleep" | "tummy" | "vitaminD" | "animal" | "groups";
 
 export type HabitRow = {
   key: HabitKey;
@@ -144,4 +145,42 @@ export function habitStats(
   }
 
   return { rows, attention };
+}
+
+// Spec 2026-12-30 R94: the two rows of Ăn dặm, over the counted days of the
+// same seven days. Apart from habitStats: only the Chiều cao page shows them,
+// and only where the phase is open. The chips are those of "7 ngày qua" on
+// the page Ăn dặm, which also says when a week has too few counted days.
+export function weaningHabits(week: WeaningWeek): HabitRow[] {
+  const { counted, full, animal } = week;
+  const chips = weekChips(week);
+  if (chips === null) {
+    const line = "Chưa đủ dữ liệu ăn dặm 7 ngày";
+    return [
+      {
+        key: "animal",
+        title: "Thịt, cá, trứng",
+        line,
+        chip: null,
+        progress: null,
+      },
+      { key: "groups", title: "Đủ 4 nhóm", line, chip: null, progress: null },
+    ];
+  }
+  return [
+    {
+      key: "animal",
+      title: "Thịt, cá, trứng",
+      line: `Có trong ${animal} trên ${counted} ngày có ghi · nên mỗi ngày`,
+      chip: chips.animal,
+      progress: animal / counted,
+    },
+    {
+      key: "groups",
+      title: "Đủ 4 nhóm",
+      line: `Đủ trong ${full} trên ${counted} ngày có ghi`,
+      chip: chips.full,
+      progress: full / counted,
+    },
+  ];
 }

@@ -12,10 +12,13 @@ const LOOK: Record<
   sleep: { icon: "moon", token: "cat-sleep", bar: "bg-cat-sleep" },
   tummy: { icon: "smile", token: "cat-tummy", bar: "bg-cat-tummy" },
   vitaminD: { icon: "sun", token: "cat-med", bar: "bg-cat-med" },
+  animal: { icon: "bowl", token: "cat-solids", bar: "bg-cat-solids" },
+  groups: { icon: "grid", token: "cat-solids", bar: "bg-cat-solids" },
 };
 
 // Spec 2026-11-25 §7.1: sleep, tummy time and vitamin D over the seven days
-// before today, each against its norm.
+// before today, each against its norm. Spec 2026-12-30 R94: then the two rows
+// of Ăn dặm, where they are given.
 export function HabitsCard({ rows }: { rows: HabitRow[] }) {
   return (
     <section className="flex flex-col gap-2.5">
@@ -74,15 +77,23 @@ export function HabitsCard({ rows }: { rows: HabitRow[] }) {
         })}
       </ul>
       {/* The source of the tummy-time norm is named only while that row is
-          shown, in the baby's first year. It wraps as a whole: at 375 and
-          390 px the note is a few px too long for one line, and "2019."
-          would drop onto a line of its own. */}
+          shown, in the baby's first year, and that of Ăn dặm with its rows.
+          Each wraps as a whole: at 375 and 390 px the note is a few px too
+          long for one line, and "2019." would drop onto a line of its own. */}
       <p className="px-1 text-[13px] leading-[18px] text-muted">
         Chuẩn giấc ngủ như trang Thống kê.
         {rows.some((row) => row.key === "tummy") && (
           <>
             {" "}
             <span className="whitespace-nowrap">Nằm sấp: WHO 2019.</span>
+          </>
+        )}
+        {rows.some((row) => row.key === "animal") && (
+          <>
+            {" "}
+            <span className="whitespace-nowrap">
+              Thịt, cá, trứng: WHO 2023.
+            </span>
           </>
         )}
       </p>

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { useQuickActions } from "@/components/actions/QuickActions";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { IconButton } from "@/components/ui/IconButton";
 import { NeedsNetwork, waitingForNetwork } from "@/components/ui/NeedsNetwork";
@@ -11,13 +12,15 @@ import { whoSex, type LmsRow } from "@/lib/content/who";
 import { toVietnameseError } from "@/lib/data/errors";
 import { useGrowth, useWhoTable } from "@/lib/data/growth";
 import { useStatsLogs } from "@/lib/data/logs";
+import { useLearningFrom } from "@/lib/hooks/useLearningFrom";
 import { type Back, backFor } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { vnDayRange } from "@/lib/rules/days";
-import { habitStats } from "@/lib/rules/habits";
+import { habitStats, weaningHabits } from "@/lib/rules/habits";
 import { heightView } from "@/lib/rules/heightView";
 import { latestDay, measureReminder } from "@/lib/rules/measureSchedule";
 import { ageDays, vnDateString } from "@/lib/rules/time";
+import { weaningWeek } from "@/lib/rules/weaningDays";
 import type { Baby } from "@/lib/supabase/rows";
 import {
   HeightGoalCard,
@@ -70,6 +73,14 @@ export function HeightScreen({
   const now = new Date();
   const logs = useStatsLogs(baby.id, statsFetchSince(vnDayRange(now, 14)));
   const habits = logs.data ? habitStats(logs.data, baby.dob, now) : null;
+  // Spec 2026-12-30 R94: where the phase of Ăn dặm is open, two more habits
+  // from the same list; the whole-life list is never read here (R18).
+  const { weaningOpen } = useQuickActions();
+  const learningFrom = useLearningFrom(baby.id, weaningOpen, logs.data ?? []);
+  const eating =
+    weaningOpen && logs.data
+      ? weaningHabits(weaningWeek({ logs: logs.data, now, learningFrom }))
+      : [];
   // Spec §8.3: counted from the newest measurement of any indicator.
   const reminder = growth.data
     ? measureReminder({
@@ -138,7 +149,7 @@ export function HeightScreen({
               <VelocityCard velocity={view.velocity} />
             </>
           )}
-          {habits && <HabitsCard rows={habits.rows} />}
+          {habits && <HabitsCard rows={[...habits.rows, ...eating]} />}
           <NutritionCard ageDays={ageDays(baby.dob, now)} />
           {reminder && (
             <MeasureReminderRow userId={userId} reminder={reminder} />

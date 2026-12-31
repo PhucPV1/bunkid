@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { HabitRow } from "@/lib/rules/habits";
+import { type HabitRow, weaningHabits } from "@/lib/rules/habits";
+import { weekOf } from "@/lib/rules/testMeals";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import { HabitsCard } from "./HabitsCard";
 
@@ -125,5 +126,41 @@ describe("HabitsCard", () => {
     expect(html.match(/<li /g)).toHaveLength(2);
     expect(html).toContain(">Chuẩn giấc ngủ như trang Thống kê.</p>");
     expect(html).not.toContain("WHO 2019");
+  });
+});
+
+// Spec 2026-12-30 R94 (T27).
+describe("HabitsCard with the two rows of Ăn dặm", () => {
+  it("C2/C24: they come last, in the colour of Ăn dặm, and the note names their norm as a whole", () => {
+    const html = render([
+      sleep,
+      tummy,
+      vitaminD,
+      ...weaningHabits(weekOf("xxo..ox", 3)),
+    ]);
+    const rows = html.split("<li ").slice(1);
+    expect(rows).toHaveLength(5);
+    for (const [row, icon, title] of [
+      [rows[3], "bowl", "Thịt, cá, trứng"],
+      [rows[4], "grid", "Đủ 4 nhóm"],
+    ] as const) {
+      expect(row).toContain(`>${title}</span>`);
+      expect(row).toContain("bg-cat-solids/15 text-cat-solids");
+      expect(row).toContain(`d="${ICON_PATHS[icon]}"`);
+      expect(row).toContain(
+        'class="block h-full rounded-full bg-cat-solids" style="width:60%"',
+      );
+    }
+    expect(html).toContain(
+      '>Chuẩn giấc ngủ như trang Thống kê. <span class="whitespace-nowrap">Nằm sấp: WHO 2019.</span> <span class="whitespace-nowrap">Thịt, cá, trứng: WHO 2023.</span></p>',
+    );
+  });
+
+  it("C2/C25: for a child of two or more the note names the norm of Ăn dặm without that of tummy time", () => {
+    const html = render([sleep, ...weaningHabits(weekOf("x....x."))]);
+    expect(html.match(/<li /g)).toHaveLength(3);
+    expect(html).toContain(
+      '>Chuẩn giấc ngủ như trang Thống kê. <span class="whitespace-nowrap">Thịt, cá, trứng: WHO 2023.</span></p>',
+    );
   });
 });
