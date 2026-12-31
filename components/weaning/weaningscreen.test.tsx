@@ -23,8 +23,10 @@ import { ICON_PATHS } from "@/lib/ui/icons";
 import { MealList } from "./MealList";
 import { WeaningScreen } from "./WeaningScreen";
 
-// What the two queries answer, and what each was asked with.
+// What the queries answer, and what two of them were asked with.
 const state = vi.hoisted(() => ({
+  // The whole-life list of Ăn dặm: undefined while it has not loaded.
+  book: undefined as unknown[] | undefined,
   logs: {} as Record<string, unknown>,
   logsAsked: [] as unknown[][],
   first: {} as Record<string, unknown>,
@@ -37,8 +39,11 @@ const seen = vi.hoisted(() => ({
   error: null as ComponentProps<typeof ErrorCard> | null,
   sheets: null as ComponentProps<typeof LogSheets> | null,
 }));
-// The whole-life list of Ăn dặm, watched: this page must not ask for it.
-const useWeaningLogs = vi.hoisted(() => vi.fn(() => ({ data: undefined })));
+// The whole-life list of Ăn dặm, watched: this page needs it for the row "Bé
+// đã thử" alone (R18, R75).
+const useWeaningLogs = vi.hoisted(() =>
+  vi.fn((..._args: unknown[]) => ({ data: state.book })),
+);
 const useLogsRealtime = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
 const showUndo = vi.hoisted(() => vi.fn());
@@ -179,6 +184,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   keptState.reset();
   state.logs = loaded([]);
+  state.book = undefined;
   state.logsAsked = [];
   // Long ago: no day of these tests is a learning day.
   state.first = { data: "2026-12-01T02:00:00.000Z" };
@@ -209,12 +215,12 @@ describe("WeaningScreen", () => {
     expect(openInstant.mock.calls).toEqual([["solids"]]);
   });
 
-  it("C1/C9: reads the 14-day list and the one-row query of the first meal, never the whole-life list", () => {
+  it("C1/C9: reads the 14-day list, the one-row query of the first meal, and the whole-life list once", () => {
     draw();
     expect(state.logsAsked).toEqual([["b1", "2026-12-15T17:00:00.000Z"]]);
     expect(state.firstAsked).toEqual([["b1", true]]);
     expect(useLogsRealtime.mock.calls).toEqual([["b1"]]);
-    expect(useWeaningLogs).not.toHaveBeenCalled();
+    expect(useWeaningLogs.mock.calls).toEqual([["b1", true]]);
   });
 
   it("C1/C16: while the list is loading, waits for the network or failed, the head and Ghi bữa stay and no meal is drawn", () => {
@@ -461,6 +467,53 @@ describe("WeaningScreen and the row Lộ trình", () => {
     expectOrder(week, [">7 ngày qua</h2>", 'href="/an-dam/lo-trinh"']);
     // 820 days old: past the last stage.
     expectRow(draw("2024-10-01"), "Xem các giai đoạn");
+  });
+});
+
+// Spec 2026-12-30 R50, R75, R123 (T21): the way to the page Bé đã thử.
+describe("WeaningScreen and the row Bé đã thử", () => {
+  const ways = (html: string) => {
+    const last = lists(html).at(-1);
+    expect(last?.rows).toHaveLength(2);
+    return last?.rows ?? [];
+  };
+
+  it("E2/C15: it stands before Lộ trình in the same list, with the count of the whole-life list under it", () => {
+    state.book = [
+      ...weekOfMeals(TODAY),
+      logOn(TODAY, "reaction", {
+        foods: [{ id: "sua_chua" }],
+        signs: ["rash"],
+      }),
+    ];
+    const [tried, road] = ways(draw());
+    expectOrder(tried, [
+      'href="/an-dam/da-thu"',
+      "bg-cat-solids",
+      ICON_PATHS.star,
+      ">Bé đã thử<",
+      ">8 món · 1 món có phản ứng<",
+    ]);
+    expect(road).toContain('href="/an-dam/lo-trinh"');
+    expect(useWeaningLogs.mock.calls).toEqual([["b1", true]]);
+    state.book = [];
+    expect(ways(draw())[0]).toContain(">Chưa thử món nào<");
+  });
+
+  it("E2/C15: while that list has not loaded the row has no second line, and it stays whatever became of the 14 days", () => {
+    const expectBare = (html: string) => {
+      const [tried] = ways(html);
+      expect(tried).toContain(">Bé đã thử<");
+      expect(tried).not.toMatch(/\d+ món|Chưa thử/);
+    };
+    expectBare(draw());
+    state.logs = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "fetching",
+    };
+    expectBare(draw());
   });
 });
 

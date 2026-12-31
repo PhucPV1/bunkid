@@ -323,6 +323,18 @@ describe("backFor", () => {
     expect(backFor("/an-dam/lo-trinh", q("tu=hom-nay"))).toEqual(WEANING);
   });
 
+  // Spec 2026-12-30 R52, R70.
+  it("E2/C13: the page Bé đã thử lights up Lớn lên and goes back to Ăn dặm; Khẩn cấp opened from it goes back to it", () => {
+    const WEANING: Back = { href: "/an-dam", label: "Ăn dặm" };
+    expect(activeTab("/an-dam/da-thu")).toBe("health");
+    expect(backFor("/an-dam/da-thu")).toEqual(WEANING);
+    expect(backFor("/an-dam/da-thu", q("tu=hom-nay"))).toEqual(WEANING);
+    expect(backFor("/khan-cap", q("tu=da-thu"))).toEqual({
+      href: "/an-dam/da-thu",
+      label: "Bé đã thử",
+    });
+  });
+
   // R39.
   it("each of the ten links names the place it came from", () => {
     expect(ROWS).toHaveLength(10);
@@ -399,6 +411,7 @@ describe("backFor", () => {
       "/bong-be": "tools",
       "/an-dam": "health",
       "/an-dam/lo-trinh": "health",
+      "/an-dam/da-thu": "health",
       "/thong-ke": "health",
       "/tang-truong/chieu-cao": "health",
       "/cai-app": null,
@@ -407,6 +420,6 @@ describe("backFor", () => {
       expect(activeTab(page), page).toBe(tab[page]);
       expect(backFor(page, q(query))).toEqual(back);
     }
-    expect(Object.keys(tab)).toHaveLength(14);
+    expect(Object.keys(tab)).toHaveLength(15);
   });
 });

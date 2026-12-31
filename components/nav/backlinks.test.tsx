@@ -29,6 +29,7 @@ const BACK_FOR = [
   // Spec 2026-12-30 R70.
   ["components/weaning/WeaningScreen.tsx", "/an-dam"],
   ["components/weaning/RoadScreen.tsx", "/an-dam/lo-trinh"],
+  ["components/weaning/TriedScreen.tsx", "/an-dam/da-thu"],
 ];
 
 // Comments may still tell the history; nothing that is drawn may. Only

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuickActions } from "@/components/actions/QuickActions";
 import { LogSheets } from "@/components/history/LogSheets";
 import { AddPill } from "@/components/ui/AddPill";
@@ -13,9 +13,10 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useMembers } from "@/lib/data/family";
 import { useStatsLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
+import { useWeaningLogs } from "@/lib/data/weaning";
 import { useLearningFrom } from "@/lib/hooks/useLearningFrom";
 import { useNow } from "@/lib/hooks/useNow";
-import { type Back, backFor, WEANING_ROAD } from "@/lib/nav";
+import { type Back, backFor, WEANING_ROAD, WEANING_TRIED } from "@/lib/nav";
 import { statsFetchSince } from "@/lib/rules/dailyStats";
 import { vnDayRange } from "@/lib/rules/days";
 import { historySheet, type HistorySheet } from "@/lib/rules/history";
@@ -26,6 +27,7 @@ import {
   weaningToday,
   weaningWeek,
 } from "@/lib/rules/weaningDays";
+import { triedCount } from "@/lib/rules/weaningHistory";
 import { roadDetail } from "@/lib/rules/weaningRoad";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
 import { MealList } from "./MealList";
@@ -36,9 +38,10 @@ const NO_LOGS: LogRow[] = [];
 
 // Spec 2026-12-30 R71–R75: the page Ăn dặm where the phase is open, which
 // WeaningPage has asked. It reads the 14-day list of Thống kê and Lớn lên,
-// through their cache, never the whole-life list (R18). "Ghi bữa" and the way
-// to Lộ trình need no list, so both stay while the list is loading, waits for
-// the network or failed.
+// through their cache. "Ghi bữa" and the ways to the two other pages need no
+// list, so they stay while the list is loading, waits for the network or
+// failed. The whole-life list is only for the count under "Bé đã thử" (R18):
+// until it has loaded that row has no second line (R123).
 export function WeaningScreen({
   baby,
   member,
@@ -59,6 +62,12 @@ export function WeaningScreen({
   const [sheet, setSheet] = useState<HistorySheet<LogRow> | null>(null);
   const rows = logs.data ?? NO_LOGS;
   const learningFrom = useLearningFrom(baby.id, true, rows);
+  const { data: everyMeal } = useWeaningLogs(baby.id, true);
+  // Once for each list: it may hold a few thousand logs.
+  const tried = useMemo(
+    () => everyMeal && triedCount(everyMeal).text,
+    [everyMeal],
+  );
   const meals = todaysMeals(rows, now);
   const age = ageDays(baby.dob, now);
   // R74, R119: a baby who has had no meal with foods has no card "7 ngày qua".
@@ -124,6 +133,13 @@ export function WeaningScreen({
       )}
 
       <ListGroup>
+        <ListRow
+          label={WEANING_TRIED.label}
+          detail={tried}
+          icon={WEANING_TRIED.icon}
+          iconColor={WEANING_TRIED.color}
+          href={WEANING_TRIED.href}
+        />
         <ListRow
           label={WEANING_ROAD.label}
           detail={roadDetail(age)}

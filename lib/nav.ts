@@ -61,6 +61,14 @@ export const WEANING_ROAD: NavItem = {
   color: "cat-tummy",
 };
 
+// Spec 2026-12-30 R75: the way from the page Ăn dặm to its page Bé đã thử.
+export const WEANING_TRIED: NavItem = {
+  label: "Bé đã thử",
+  href: "/an-dam/da-thu",
+  icon: "star",
+  color: "cat-solids",
+};
+
 // Spec 2026-12-24 R44–R47: the four tiles under the growth card, in order.
 export type GrowTileKey = "vaccine" | "milestones" | "memories" | "stats";
 export type GrowTileItem = {
@@ -222,6 +230,7 @@ const BACK_DEFAULT = {
   "/dot-om/chi-tiet": BACK_EPISODES,
   "/an-dam": BACK_GROW,
   "/an-dam/lo-trinh": BACK_WEANING,
+  "/an-dam/da-thu": BACK_WEANING,
   "/thong-ke": BACK_GROW,
   "/tang-truong/chieu-cao": BACK_GROWTH,
   "/cai-app": { href: "/", label: "Quay lại" },
@@ -232,7 +241,11 @@ export type BackPage = keyof typeof BACK_DEFAULT;
 // R39: the values of `tu` each page knows. "episode" is the episode the
 // address names in `dot`.
 const BACK_FROM: Partial<Record<BackPage, Record<string, Back | "episode">>> = {
-  "/khan-cap": { "hom-nay": BACK_HOME },
+  "/khan-cap": {
+    "hom-nay": BACK_HOME,
+    // Spec 2026-12-30 R52: the row "Hồ sơ dị ứng" of the page Bé đã thử.
+    "da-thu": { href: WEANING_TRIED.href, label: WEANING_TRIED.label },
+  },
   "/trieu-chung": {
     "hom-nay": BACK_HOME,
     "dot-om": "episode",

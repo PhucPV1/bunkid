@@ -155,6 +155,15 @@ describe("service worker", () => {
     );
   });
 
+  // Spec 2026-12-30 R7.
+  it("E2/C14: install keeps the page Bé đã thử, so it opens without the network", async () => {
+    const { listeners, caches } = loadWorker(async () => new Response());
+    await dispatch(listeners.install, {});
+    expect([...caches.stores.get("be-yeu-test")!.keys()]).toContain(
+      "/an-dam/da-thu",
+    );
+  });
+
   // Spec 2026-12-26 R7: a page of the version before may still be open.
   it("activate keeps this version and the one before it, and deletes the rest", async () => {
     const { listeners, caches, self } = loadWorker(async () => new Response());
