@@ -1,0 +1,147 @@
+// Walk of plan C on the LOCAL Supabase only, run from the root of the repo.
+// Usage: bun walk.mjs setup | page-seed | page-book | page-pinch | page-clean | clean
+// setup and the four page- commands print a line to run in the page of localhost:3917.
+import { createRequire } from "node:module";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const require = createRequire(process.cwd() + "/package.json");
+const { createClient } = require("@supabase/supabase-js");
+const env = JSON.parse(execFileSync("bunx", ["supabase", "status", "-o", "json"], { stdio: ["ignore", "pipe", "ignore"] }).toString());
+if (!/^http:\/\/127\.0\.0\.1:/.test(env.API_URL)) throw new Error("not the local Supabase");
+const quiet = { auth: { persistSession: false } };
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, quiet);
+const FILE = new URL("./walk-state.json", import.meta.url).pathname;
+const must = ({ data, error }) => { if (error) throw error; return data; };
+// These run in the page, not here.
+// 16 drawn photos of a baby born on 2026-08-15: 12 at 4 months (the family chose
+// number 5, which has no name), 3 at 3 months (the named one has 60 characters),
+// 1 under a month. Every second one has no small copy, like the photos from
+// before milestone A. Each has a face in its upper third and its number; numbers 1
+// to 4 are 3:4, 4:3, 1:1 and 9:16. Then an illness episode with one visit and one
+// drawn prescription; its page is /dot-om/chi-tiet?id=<what this returns>.
+async function pageSeed(api, key, family, baby) {
+  const token = JSON.parse(localStorage.getItem("sb-127-auth-token")).access_token;
+  const send = async (path, body, type, more = {}) => {
+    const r = await fetch(api + path, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": type, ...more }, body });
+    if (!r.ok) throw new Error(`${path.slice(0, 24)} ${r.status} ${await r.text()}`);
+  };
+  const days = [30, 29, 28, 27, 26, 25, 24, 22, 20, 18, 16, 15].map((d) => `2026-12-${d}`).concat("2026-12-10", "2026-11-28", "2026-11-16", "2026-08-20");
+  const names = { 2: "Ngồi vững", 8: "Cười thành tiếng", 14: "Lần đầu đi công viên cùng ông bà nội và cả nhà mình ở Đà Lạt" };
+  const sizes = [[1200, 1600], [1600, 1200], [1200, 1200], [900, 1600]];
+  const draw = (w, h, n, side, q) => {
+    const k = Math.min(1, side / Math.max(w, h)), c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext("2d"); g.scale(k, k);
+    g.fillStyle = n % 3 ? `hsl(${n * 47} 60% 82%)` : "#fff"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#e8b48f"; g.beginPath(); g.arc(w / 2, h / 3, Math.min(w, h) / 5, 0, 7); g.fill();
+    g.fillStyle = "#333"; g.font = `bold ${Math.min(w, h) / 6}px sans-serif`; g.textAlign = "center"; g.fillText(n, w / 2, h / 3 + Math.min(w, h) / 17);
+    return new Promise((ok) => c.toBlob(ok, "image/jpeg", q));
+  };
+  const rows = [];
+  for (const [i, day] of days.entries()) {
+    const n = i + 1, id = crypto.randomUUID(), path = `${family}/${baby}/${id}.jpg`, [w, h] = sizes[i % 4];
+    const file = await draw(w, h, n, 1600, 0.8), small = n % 2 ? await draw(w, h, n, 480, 0.75) : null;
+    await send(`/storage/v1/object/photos/${path}`, file, "image/jpeg");
+    if (small) await send(`/storage/v1/object/photos/${path.replace(".jpg", ".thumb.jpg")}`, small, "image/jpeg");
+    rows.push({ id, baby_id: baby, storage_path: path, taken_on: day, size_bytes: file.size + (small?.size ?? 0), title: names[n] ?? null });
+  }
+  await send("/rest/v1/photos", JSON.stringify(rows), "application/json");
+  await send("/rest/v1/photo_covers", JSON.stringify({ photo_id: rows[4].id, baby_id: baby }), "application/json");
+  const episode = crypto.randomUUID(), visit = crypto.randomUUID(), sheet = crypto.randomUUID(), path = `${family}/${baby}/${sheet}.jpg`;
+  await send("/rest/v1/illness_episodes", JSON.stringify({ id: episode, baby_id: baby, started_at: "2026-12-20T01:00:00Z", ended_at: "2026-12-23T01:00:00Z" }), "application/json");
+  await send("/rest/v1/illness_visits", JSON.stringify({ id: visit, episode_id: episode, baby_id: baby, visited_at: "2026-12-21T03:00:00Z", conclusion: "Viêm họng" }), "application/json");
+  const page = await draw(1200, 1600, 99, 1600, 0.8);
+  await send(`/storage/v1/object/photos/${path}`, page, "image/jpeg");
+  await send("/rest/v1/photos", JSON.stringify({ id: sheet, baby_id: baby, storage_path: path, taken_on: "2026-12-21", size_bytes: page.size, visit_id: visit }), "application/json");
+  return `${rows.length} ${episode}`;
+}
+// Opens the book at photo 1 in two frames, 390 × 844 and 375 × 812, and reads photos
+// 1 to 4 (3:4, 4:3, 1:1, 9:16) in every theme. `whole`: the picture is drawn at its own
+// proportions, inside its page. `row`: the four buttons share one line, each at least
+// 44 px. `cut`: texts that do not fit their box. The frames stay, for a look.
+async function pageBook() {
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  document.getElementById("walk")?.remove();
+  const box = document.createElement("div"); box.id = "walk";
+  box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#777;display:flex;gap:24px;padding:12px";
+  const frames = [[390, 844], [375, 812]].map(([w, h]) => { const f = document.createElement("iframe"); f.src = "/anh"; f.style.cssText = `width:${w}px;height:${h}px;border:0;flex:none`; box.append(f); return f; });
+  document.body.append(box);
+  for (let i = 0; i < 100 && !frames.every((f) => f.contentDocument?.querySelectorAll("main img").length); i++) await pause(150);
+  const out = {};
+  // Side by side: one frame after the other would run past the 45 s a page script gets.
+  await Promise.all(frames.map(async (f, at) => {
+    const d = f.contentDocument;
+    d.head.insertAdjacentHTML("beforeend", "<style>html{scrollbar-width:none}</style>");
+    d.querySelectorAll("main .grid button")[0].click();
+    await pause(600);
+    for (const theme of ["light", "rose", "peach", "lavender", "sea", "dark", "night"]) {
+      d.documentElement.dataset.theme = theme;
+      const seen = [];
+      for (let n = 1; n <= 4; n++) {
+        await pause(450);
+        const book = d.querySelector("dialog[open]"), img = book.querySelector('button[aria-label="Xem toàn màn hình"] img');
+        const r = img.getBoundingClientRect(), page = img.closest("[data-page]").getBoundingClientRect();
+        const bar = ["Sửa", "Đặt làm bìa", "Đang là bìa", "Gửi", "Xóa"].map((t) => [...book.querySelectorAll("button")].find((b) => b.textContent.trim() === t)).filter(Boolean).map((b) => b.getBoundingClientRect());
+        const cut = [...book.querySelectorAll("*")].filter((e) => getComputedStyle(e).overflowX === "hidden" && e.scrollWidth > e.clientWidth + 1 && e.textContent.trim()).map((e) => e.textContent.trim().slice(0, 24));
+        seen.push({ n, whole: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight) < 0.02 && r.left >= page.left - 1 && r.right <= page.right + 1 && r.top >= page.top - 1, row: bar.length === 4 && new Set(bar.map((b) => Math.round(b.top))).size === 1 && bar.every((b) => b.width >= 44 && b.height >= 44), cut });
+        book.dispatchEvent(new f.contentWindow.KeyboardEvent("keydown", { key: n < 4 ? "ArrowRight" : "x", bubbles: true }));
+      }
+      for (let n = 0; n < 3; n++) { d.querySelector("dialog[open]").dispatchEvent(new f.contentWindow.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); await pause(450); }
+      const bad = seen.filter((s) => !s.whole || !s.row || s.cut.length);
+      (out[theme] ??= [])[at] = bad.length ? bad : "ok";
+    }
+  }));
+  return JSON.stringify(out);
+}
+// In the full-screen view: two made-up fingers around the middle go from 100 px to
+// 250 px apart, lift, then one finger taps. Says how wide the picture was drawn before
+// and after, and whether the view was still open after the pinch and after the tap.
+async function pagePinch() {
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const top = () => [...document.querySelectorAll("dialog[open]")].at(-1), view = top(), img = view.querySelector("img");
+  const wide = () => Math.round(img.getBoundingClientRect().width), x = innerWidth / 2, y = innerHeight / 2;
+  const fire = (type, id, cx) => img.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: cx, clientY: y, bubbles: true, cancelable: true }));
+  const before = wide();
+  fire("pointerdown", 1, x - 50); fire("pointerdown", 2, x + 50);
+  for (let k = 1; k <= 15; k++) { fire("pointermove", 1, x - 50 - 5 * k); fire("pointermove", 2, x + 50 + 5 * k); await pause(10); }
+  fire("pointerup", 1, x - 125); fire("pointerup", 2, x + 125); img.click();
+  await pause(300);
+  const after = wide(), openAfterPinch = top() === view;
+  fire("pointerdown", 3, x); fire("pointerup", 3, x); img.click();
+  await pause(500);
+  return { before, after, openAfterPinch, openAfterTap: view.isConnected && view.open };
+}
+async function pageClean() {
+  if (location.host !== "localhost:3917") return "wrong page";
+  localStorage.clear();
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  for (const k of await caches.keys()) await caches.delete(k);
+  for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name);
+  return "clean page";
+}
+
+const [cmd] = process.argv.slice(2);
+const saved = () => JSON.parse(readFileSync(FILE, "utf8"));
+if (cmd === "page-seed") console.log(`await (${pageSeed})(${JSON.stringify([env.API_URL, env.ANON_KEY, saved().family, saved().baby]).slice(1, -1)})`);
+else if (cmd === "page-book") console.log(`await (${pageBook})()`);
+else if (cmd === "page-pinch") console.log(`await (${pagePinch})()`);
+else if (cmd === "page-clean") console.log(`await (${pageClean})()`);
+else if (cmd === "setup") {
+  const email = `walk-${Date.now()}@example.com`, password = crypto.randomUUID();
+  const { user } = must(await admin.auth.admin.createUser({ email, password, email_confirm: true }));
+  const s = { user: user.id, family: crypto.randomUUID(), baby: crypto.randomUUID() };
+  must(await admin.from("families").insert({ id: s.family, name: "Nhà thử" }));
+  must(await admin.from("family_members").insert({ family_id: s.family, email, user_id: s.user, role: "owner", display_name: "Thử" }));
+  must(await admin.from("babies").insert({ id: s.baby, family_id: s.family, name: "Bé thử", dob: "2026-08-15", sex: "female" }));
+  writeFileSync(FILE, JSON.stringify(s));
+  // Run in the page of localhost:3917: signs the made-up user in, on the local server.
+  console.log(`await fetch("${env.API_URL}/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: "${env.ANON_KEY}", "Content-Type": "application/json" }, body: JSON.stringify({ email: "${email}", password: "${password}" }) }).then((r) => r.json()).then((s) => { localStorage.setItem("sb-127-auth-token", JSON.stringify(s)); return Boolean(s.access_token); })`);
+} else if (cmd === "clean") {
+  const s = saved(), dir = `${s.family}/${s.baby}`;
+  const files = must(await admin.storage.from("photos").list(dir, { limit: 1000 })) ?? [];
+  if (files.length) must(await admin.storage.from("photos").remove(files.map((f) => `${dir}/${f.name}`)));
+  must(await admin.from("families").delete().eq("id", s.family));
+  must(await admin.auth.admin.deleteUser(s.user));
+  rmSync(FILE);
+  console.log("clean");
+}
