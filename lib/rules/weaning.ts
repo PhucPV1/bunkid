@@ -32,6 +32,12 @@ export function weaningPhase(ageDays: number): WeaningPhase {
   return "closed";
 }
 
+// Spec 2026-12-30 R76, R85: how many days until the phase opens by age, for a
+// baby not there yet.
+export function daysToOpen(ageDays: number): number {
+  return OPEN_FROM_DAY - ageDays;
+}
+
 // Spec 2026-12-30 R5: whether Cài đặt has the try-out row: the owner's, and
 // only until the phase opens by age.
 export function showsTryOutRow(input: {

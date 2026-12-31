@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALLERGENS,
+  daysToOpen,
   deviceWeaningPhase,
   FOOD_GROUPS,
   showsTryOutRow,
@@ -35,6 +36,13 @@ describe("weaningPhase", () => {
     ]);
     expect([153, 182].map(weaningPhase)).toEqual(["preview", "preview"]);
     expect([183, 2000].map(weaningPhase)).toEqual(["open", "open"]);
+  });
+});
+
+// Spec 2026-12-30 R76, R85: the count of the reading page and of its card.
+describe("daysToOpen", () => {
+  it("D/C31: thirty days on the first day of the reading pages, one on the last", () => {
+    expect([153, 163, 182].map(daysToOpen)).toEqual([30, 20, 1]);
   });
 });
 
