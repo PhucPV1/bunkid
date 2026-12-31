@@ -187,11 +187,11 @@ export function HealthScreen({ baby }: { baby: Baby }) {
   const habits = logs.data
     ? habitStats(logs.data, baby.dob, now).attention
     : null;
-  // Spec 2026-12-30 R84: the card "Ăn dặm", where its phase is open. Today and
-  // the week come from the same 14-day list; how many foods the baby has had
-  // is the one thing here that needs the whole-life list (R18). Worked out
-  // once for each list: with a few thousand meals, doing it at every draw
-  // would be felt.
+  // Spec 2026-12-30 R84, R95: the card "Ăn dặm" and its row of "Cần chú ý",
+  // where the phase is open. Today and the week come from the same 14-day
+  // list; how many foods the baby has had is the one thing here that needs the
+  // whole-life list (R18). Worked out once for each list: with a few thousand
+  // meals, doing it at every draw would be felt.
   const { weaningOpen } = useQuickActions();
   const learningFrom = useLearningFrom(baby.id, weaningOpen, logs.data ?? []);
   const { data: meals } = useWeaningLogs(baby.id, weaningOpen);
@@ -275,6 +275,7 @@ export function HealthScreen({ baby }: { baby: Baby }) {
     growth: alerts,
     vaccine: next,
     measure,
+    weaning: week,
     habits,
     today,
   });

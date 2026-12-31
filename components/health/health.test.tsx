@@ -904,7 +904,7 @@ describe("HealthScreen: the four tiles", () => {
 // Spec 2026-12-30 R18, R28, R84, R107, R114, R118, R119, R123, R129 (T24). The
 // meals are those of weekOfMeals: of the seven days before today five count,
 // three had the four groups and three had meat, fish or egg; eight foods.
-describe("HealthScreen: the card Ăn dặm", () => {
+describe("HealthScreen and Ăn dặm", () => {
   const TODAY = "2026-11-20";
   const WEEK = weekOfMeals(TODAY);
   const BEFORE_TODAY = WEEK.slice(0, -1);
@@ -1100,5 +1100,42 @@ describe("HealthScreen: the card Ăn dặm", () => {
     expect(state.firstAsked).toEqual([["b1", true]]);
     expect(state.weaningAsked).toEqual([["b1", true]]);
     expect(useStatsLogs).toHaveBeenCalledOnce();
+  });
+
+  // R95 (T28). With tofu in place of yesterday's egg, the last three days that
+  // count had no meat, fish or egg.
+  const LACKING = loaded(
+    WEEK.map((log) =>
+      log.started_at.startsWith("2026-11-19")
+        ? mealOn("2026-11-19", bowl("chao", "dau_phu"))
+        : log,
+    ),
+  );
+  const LACKS = "Thiếu thịt, cá, trứng";
+
+  it("C2/C19: three counted days without meat, fish or egg are a warn row of Cần chú ý that opens the page", () => {
+    const page = openPage({ logs: LACKING });
+    expect(page.indexOf(">Cần chú ý<")).toBeGreaterThan(-1);
+    expect(page.indexOf(">Cần chú ý<")).toBeLessThan(page.indexOf(LACKS));
+    expect(page.indexOf(LACKS)).toBeLessThan(page.indexOf(TRACK));
+    const row = link(page, "/an-dam");
+    expect(row).toContain(`>${LACKS}</span>`);
+    expect(row).toContain(
+      '<span class="text-[13px] font-semibold text-warn">3 ngày ăn gần nhất chưa có · nên mỗi ngày</span>',
+    );
+    expect(row).toMatch(/class="[^"]*\bbg-cat-solids"><svg/);
+    expect(row).toContain(`d="${ICON_PATHS.bowl}"`);
+  });
+
+  it("C2/C20: no such row while the first meal is not known, where the phase is not open, or after a day that had some", () => {
+    // The same meals do give the row where the phase is open.
+    expect(openPage({ logs: LACKING })).toContain(LACKS);
+    expect(
+      openPage({ logs: LACKING, first: { data: undefined } }),
+    ).not.toContain(LACKS);
+    state.first = LONG_AGO;
+    state.weaningOpen = false;
+    expect(render({ logs: LACKING }, "2026-05-01")).not.toContain(LACKS);
+    expect(openPage()).not.toContain(LACKS);
   });
 });

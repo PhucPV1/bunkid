@@ -188,3 +188,13 @@ export function weekChips(
         : { text: "Còn thiếu", tone: "warn" },
   };
 }
+
+// The row of "Cần chú ý" names this number of days (attention.ts).
+const LACKING_DAYS = 3;
+
+// R95: at least 3 counted days, and none of the latest 3 of them had meat,
+// fish or egg. A day that does not count is passed over, wherever it stands.
+export function lacksAnimal(week: WeaningWeek): boolean {
+  const latest = week.days.filter((day) => day.counted).slice(-LACKING_DAYS);
+  return latest.length === LACKING_DAYS && latest.every((day) => !day.animal);
+}

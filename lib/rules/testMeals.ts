@@ -1,5 +1,6 @@
 import type { LogRow } from "@/lib/supabase/rows";
 import { addDays, vnDayStartMs } from "./days";
+import type { WeaningWeek } from "./weaningDays";
 
 // The meals the tests of the page Ăn dặm share (spec 2026-12-30 §7.6, §7.7).
 // Made-up data; nothing of the app imports this file.
@@ -94,4 +95,22 @@ export function weekOfMeals(today: string): LogRow[] {
     mealOn(day(1), bowl("trung")),
     mealOn(today, FULL_BOWL),
   ];
+}
+
+// A week written as seven characters, the oldest day first: "x" a counted day
+// with meat, fish or egg, "o" a counted day without, "." a day that does not
+// count. How many days had the four groups is given apart.
+export function weekOf(pattern: string, full = 0): WeaningWeek {
+  const days = [...pattern].map((mark, index) => ({
+    day: addDays("2026-12-23", index),
+    counted: mark !== ".",
+    groups: [],
+    animal: mark === "x",
+  }));
+  return {
+    days,
+    counted: days.filter((day) => day.counted).length,
+    full,
+    animal: days.filter((day) => day.animal).length,
+  };
 }

@@ -13,9 +13,11 @@ import {
   TODAY,
   TYPED_MEAL,
   UNREADABLE_MEAL,
+  weekOf,
   weekOfMeals,
 } from "./testMeals";
 import {
+  lacksAnimal,
   todaysMeals,
   weaningToday,
   weaningWeek,
@@ -263,5 +265,23 @@ describe("weekChips", () => {
       full: { text: "Sót 3 ngày", tone: "neutral" },
       animal: lacking,
     });
+  });
+});
+
+// Spec 2026-12-30 R95 (T28).
+describe("lacksAnimal", () => {
+  it("C2/C14: at least three counted days, and none of the latest three had meat, fish or egg; days that do not count are passed over", () => {
+    const answers: [string, boolean][] = [
+      ["xxo..ox", false],
+      ["xxo..oo", true],
+      ["..o.o.o", true],
+      // Two counted days are not enough to say so.
+      ["o....o.", false],
+      ["oooooox", false],
+      ["xxxxooo", true],
+      [".......", false],
+    ];
+    for (const [pattern, lacks] of answers)
+      expect(lacksAnimal(weekOf(pattern)), pattern).toBe(lacks);
   });
 });

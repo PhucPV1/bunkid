@@ -1,9 +1,11 @@
+import { HEALTH_WEANING } from "@/lib/nav";
 import type { CategoryToken } from "@/lib/ui/categories";
 import type { IconName } from "@/lib/ui/icons";
 import { formatDayShort, vnDayStartMs } from "./days";
 import { alertTone, type GrowthAlert } from "./growthAlerts";
 import type { HabitStats } from "./habits";
 import type { ScheduleItem } from "./vaccines";
+import { lacksAnimal, type WeaningWeek } from "./weaningDays";
 
 export type AttentionTone = "normal" | "warn" | "danger";
 
@@ -92,6 +94,25 @@ export function measureAttention(
   };
 }
 
+// Spec 2026-12-30 R95: the last three days that count had no meat, fish or
+// egg. null when the week is fine, or not known: the logs have not loaded, or
+// the phase of Ăn dặm is not open. The page goes back to Lớn lên by itself, so
+// the address does not say where the user came from.
+export function weaningAttention(
+  week: WeaningWeek | null,
+): AttentionItem | null {
+  if (week === null || !lacksAnimal(week)) return null;
+  return {
+    key: "weaning",
+    icon: HEALTH_WEANING.icon,
+    color: HEALTH_WEANING.color,
+    title: "Thiếu thịt, cá, trứng",
+    detail: "3 ngày ăn gần nhất chưa có · nên mỗi ngày",
+    tone: "warn",
+    href: HEALTH_WEANING.href,
+  };
+}
+
 // Rows 5 and 6 of the table: `habits` is what habitStats worked out, the
 // detail of each row or null. null: the logs have not loaded yet.
 export function habitAttention(
@@ -129,6 +150,7 @@ export function attentionItems(input: {
   growth: GrowthAlert[] | null;
   vaccine: ScheduleItem | null;
   measure: { measureDue: boolean; lastMeasuredOn: string | null } | null;
+  weaning?: WeaningWeek | null;
   habits: HabitStats["attention"] | null;
   today: string;
 }): AttentionItem[] {
@@ -136,6 +158,7 @@ export function attentionItems(input: {
     ...growthAttention(input.growth),
     vaccineAttention(input.vaccine, input.today),
     measureAttention(input.measure),
+    weaningAttention(input.weaning ?? null),
     ...habitAttention(input.habits),
   ];
   return rows

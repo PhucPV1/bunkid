@@ -6,9 +6,11 @@ import {
   habitAttention,
   measureAttention,
   vaccineAttention,
+  weaningAttention,
   type AttentionItem,
 } from "./attention";
 import type { GrowthAlert } from "./growthAlerts";
+import { weekOf } from "./testMeals";
 import type { DoseState, ScheduleItem } from "./vaccines";
 
 const alert = (
@@ -304,5 +306,61 @@ describe("measureAttention", () => {
       "measure",
       "sleep",
     ]);
+  });
+});
+
+// Spec 2026-12-30 R95 (T28).
+describe("weaningAttention", () => {
+  const LACKING = weekOf("xxo..oo");
+  const HABITS = {
+    sleep: "13,5 giờ mỗi ngày · nên 14–17 giờ",
+    tummy: "15 phút mỗi ngày · nên từ 30 phút",
+  };
+  const keys = (changed: Partial<Parameters<typeof attentionItems>[0]>) =>
+    attentionItems({
+      growth: null,
+      vaccine: null,
+      measure: null,
+      habits: HABITS,
+      weaning: LACKING,
+      today: TODAY,
+      ...changed,
+    }).map((item) => item.key);
+
+  it("C2/C15: three counted days without meat, fish or egg: a warn row that opens the page Ăn dặm; a fine week or an unknown one gives none", () => {
+    expect(weaningAttention(LACKING)).toEqual({
+      key: "weaning",
+      icon: "bowl",
+      color: "cat-solids",
+      title: "Thiếu thịt, cá, trứng",
+      detail: "3 ngày ăn gần nhất chưa có · nên mỗi ngày",
+      tone: "warn",
+      href: "/an-dam",
+    });
+    expect(weaningAttention(weekOf("xxo..ox"))).toBeNull();
+    expect(weaningAttention(null)).toBeNull();
+  });
+
+  it("C2/C16: it comes after the growth and vaccine rows and before the habits, and the cut stays at four", () => {
+    expect(
+      keys({
+        growth: [alert("wfa", "yellow")],
+        vaccine: dose("overdue", "2026-11-10"),
+      }),
+    ).toEqual(["growth-wfa", "vaccine", "weaning", "sleep"]);
+  });
+
+  it("C2/C17: it comes after Đến kỳ đo", () => {
+    expect(
+      keys({
+        growth: [alert("wfa", "yellow")],
+        vaccine: dose("overdue", "2026-11-10"),
+        measure: { measureDue: true, lastMeasuredOn: "2026-10-16" },
+      }),
+    ).toEqual(["growth-wfa", "vaccine", "measure", "weaning"]);
+  });
+
+  it("C2/C18: with nothing else it is the first row, before both habits", () => {
+    expect(keys({})).toEqual(["weaning", "sleep", "tummy"]);
   });
 });
