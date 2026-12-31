@@ -9,7 +9,7 @@ import {
   TYPED_MEAL,
   weekOfMeals,
 } from "./testMeals";
-import { allergenRows, type BookRow, bookRows } from "./triedFoods";
+import { allergenRows, type BookRow, bookRows, foodFacts } from "./triedFoods";
 
 // Three rows of own_foods: a bought cereal, with its groups written out of
 // order, a biscuit and a soup.
@@ -178,5 +178,57 @@ describe("bookRows", () => {
     expect(ownOf(rows, 0)).toEqual([["Bột gói gạo sữa", "tried"]]);
     expect(ownOf(rows, 1)).toEqual([["Cháo tươi SG", "tried"]]);
     expect(ownOf(rows, 2)).toEqual([]);
+  });
+});
+
+// Spec 2026-12-30 R54, R13 (T17): what the popup of a food says.
+describe("foodFacts", () => {
+  const LOGS = [
+    mealOn("2026-12-24", bowl("trung", "chao")),
+    mealOn("2026-12-23", bowl("trung")),
+    mealOn("2026-12-25", bowl("sua_chua")),
+    logOn(
+      "2026-12-25",
+      "reaction",
+      {
+        foods: [{ id: "sua_chua" }],
+        signs: ["rash", "swelling"],
+        note: "quanh miệng",
+      },
+      "11:00",
+    ),
+    // No meal of the list has beef, and the content has no such sign.
+    reaction("2026-12-26", "thit_bo", ["la_lam"]),
+  ];
+  const facts = (key: string) => foodFacts(key, LOGS, "Bun");
+
+  it("E2/C16: a tried food says since when and how many times, and its latest reaction with the signs and the note", () => {
+    expect(facts("id trung")).toStrictEqual({
+      tried: true,
+      lines: ["Lần đầu 23/12/2026", "Đã ăn 2 lần"],
+      note: null,
+    });
+    expect(facts("id sua_chua")).toStrictEqual({
+      tried: true,
+      lines: [
+        "Lần đầu 25/12/2026",
+        "Đã ăn 1 lần",
+        "Phản ứng 25/12: mẩn đỏ; sưng mặt, môi, lưỡi hoặc họng",
+      ],
+      note: "quanh miệng",
+    });
+  });
+
+  it("E2/C16: a food the baby has not had says so, and still tells of a reaction whose meal is gone", () => {
+    expect(facts("id ngo")).toStrictEqual({
+      tried: false,
+      lines: ["Bun chưa thử món này."],
+      note: null,
+    });
+    expect(facts("id thit_bo")).toStrictEqual({
+      tried: false,
+      lines: ["Bun chưa thử món này.", "Phản ứng 26/12"],
+      note: null,
+    });
   });
 });

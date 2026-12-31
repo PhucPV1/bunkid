@@ -4,8 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ErrorCard } from "@/components/ui/ErrorCard";
 import { keptState } from "@/components/ui/testState";
 import { WEANING } from "@/lib/content/weaning";
-import { logOn, NOW, TODAY, weekOfMeals } from "@/lib/rules/testMeals";
-import type { Baby, LogRow } from "@/lib/supabase/rows";
+import {
+  logOn,
+  mealOn,
+  NOW,
+  PACK,
+  TODAY,
+  weekOfMeals,
+} from "@/lib/rules/testMeals";
+import type { Baby, LogRow, OwnFoodRow } from "@/lib/supabase/rows";
+import type { FoodPopup } from "./FoodPopup";
 import type { BookRows } from "./TriedFoods";
 import { TriedScreen } from "./TriedScreen";
 
@@ -19,6 +27,7 @@ const state = vi.hoisted(() => ({
 const seen = vi.hoisted(() => ({
   book: null as ComponentProps<typeof BookRows> | null,
   error: null as ComponentProps<typeof ErrorCard> | null,
+  popup: null as ComponentProps<typeof FoodPopup> | null,
 }));
 const openReaction = vi.hoisted(() => vi.fn());
 
@@ -62,6 +71,16 @@ vi.mock("./TriedFoods", async (importOriginal) => {
   };
 });
 
+vi.mock("./FoodPopup", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./FoodPopup")>();
+  return {
+    FoodPopup: (props: ComponentProps<typeof FoodPopup>) => {
+      seen.popup = props;
+      return actual.FoodPopup(props);
+    },
+  };
+});
+
 const loaded = (data: unknown[]) => ({
   data,
   isPending: false,
@@ -89,7 +108,7 @@ const WEEK: LogRow[] = [
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
 const draw = (allergies: string | null = null) => {
   keptState.rewind();
-  Object.assign(seen, { book: null, error: null });
+  Object.assign(seen, { book: null, error: null, popup: null });
   state.asked = { logs: [], own: [] };
   return renderToStaticMarkup(
     <TriedScreen
@@ -197,5 +216,107 @@ describe("TriedScreen", () => {
       expectOrder(draw(), FULL);
       expect(seen.error).toBeNull();
     }
+  });
+});
+
+// Rows of own_foods: a bought cereal, a biscuit and a soup.
+const ownRow = (id: string, name: string, groups: string[]) =>
+  ({
+    id,
+    baby_id: "b1",
+    name,
+    groups,
+    allergens: ["milk"],
+    created_by: "u1",
+    created_at: "2026-12-20T02:00:00.000Z",
+    updated_at: "2026-12-20T02:00:00.000Z",
+  }) as OwnFoodRow;
+const CEREAL = ownRow(PACK.own, "Bột gói gạo sữa", ["protein", "starch"]);
+const BISCUIT = ownRow("0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e02", "Bánh ăn dặm", [
+  "starch",
+]);
+const SOUP = ownRow("0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e03", "Súp bí đỏ hộp", [
+  "veg",
+  "fat",
+]);
+// A food of the family's own that was deleted since: only its meal names it.
+const GONE = {
+  own: "0b9d8f6e-3c2a-4e1b-9a7d-5f4c3b2a1e04",
+  name: "Cháo tươi SG",
+  groups: ["protein"],
+  allergens: [],
+};
+const keyOf = (id: string) => `own ${id}`;
+
+// Spec 2026-12-30 R54, R57 (T17): a tap on a chip.
+describe("TriedScreen and the popup of a food", () => {
+  // Taps the chip of that food, and draws the page again.
+  const pick = (key: string) => {
+    seen.book?.onPick(key);
+    return draw();
+  };
+
+  beforeEach(() => {
+    state.logs = loaded([
+      mealOn("2026-12-26", { items: [{ id: "chao" }, PACK], amount: "some" }),
+      mealOn("2026-12-28", { items: [GONE], amount: "some" }),
+    ]);
+    state.own = loaded([SOUP, CEREAL, BISCUIT]);
+    draw();
+  });
+
+  it("E2/C19: the popup of a food of the catalogue: its facts and Ghi phản ứng, no Sửa món; closing takes it away", () => {
+    expect(seen.popup).toBeNull();
+    const html = pick("id chao");
+    expect(html).toMatch(/<h2 [^>]*>Cháo<\/h2>/);
+    expect(html).toContain(">Lần đầu 26/12/2026</p>");
+    expect(html).toContain(">Đã ăn 1 lần</p>");
+    expect(seen.popup?.name).toBe("Cháo");
+    expect(seen.popup?.onReaction).not.toBeNull();
+    expect(seen.popup?.onEdit).toBeNull();
+    seen.popup?.onClose();
+    draw();
+    expect(seen.popup).toBeNull();
+    expect(openReaction).not.toHaveBeenCalled();
+  });
+
+  it("E2/C19: Ghi phản ứng closes the popup and opens the reaction sheet about that food", () => {
+    pick("id chao");
+    seen.popup?.onReaction?.();
+    draw();
+    expect(seen.popup).toBeNull();
+    pick(keyOf(PACK.own));
+    expect(seen.popup?.onEdit).not.toBeNull();
+    seen.popup?.onReaction?.();
+    draw();
+    expect(seen.popup).toBeNull();
+    expect(openReaction.mock.calls).toStrictEqual([
+      [{ food: { key: "id chao", food: { id: "chao" }, name: "Cháo" } }],
+      [
+        {
+          food: {
+            key: keyOf(PACK.own),
+            food: { own: PACK.own, name: "Bột gói gạo sữa" },
+            name: "Bột gói gạo sữa",
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("E2/C19: a deleted food can only have its reaction written down, one not tried yet can only be changed", () => {
+    pick(keyOf(GONE.own));
+    expect(seen.popup?.name).toBe("Cháo tươi SG");
+    expect(seen.popup?.onReaction).not.toBeNull();
+    expect(seen.popup?.onEdit).toBeNull();
+    const html = pick(keyOf(SOUP.id));
+    expect(html).toContain(">Bun chưa thử món này.</p>");
+    expect(seen.popup?.onReaction).toBeNull();
+    expect(seen.popup?.onEdit).not.toBeNull();
+    // While the family's list has not loaded there is no row to change.
+    state.own = missing;
+    pick(keyOf(PACK.own));
+    expect(seen.popup?.name).toBe("Bột gói gạo sữa");
+    expect(seen.popup?.onEdit).toBeNull();
   });
 });

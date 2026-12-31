@@ -1,7 +1,10 @@
 import { FOODS } from "@/lib/content/foods";
-import type { LogLike } from "./describeLog";
+import { formatDayFull, formatDayShort } from "./days";
+import { type LogLike, signNames } from "./describeLog";
 import { foodKey, mealDetails } from "./logDetails";
 import { choiceRows, mealChoices, ownChoices, type OwnFoodLike } from "./meal";
+import type { ReactionChoice } from "./reaction";
+import { vnDateString } from "./time";
 import { type Allergen, FOOD_GROUPS, type FoodGroup } from "./weaning";
 import {
   allergenStates,
@@ -115,4 +118,51 @@ export function bookRows(
           : "untried",
     })),
   }));
+}
+
+// R57: a food of the page as the sheet "Phản ứng sau ăn" takes it. The key is
+// foodKey's: "id …" for the catalogue, "own …" for the family's own.
+export function bookChoice({ key, name, own }: BookFood): ReactionChoice {
+  return {
+    key,
+    food: own
+      ? { own: key.slice("own ".length), name }
+      : { id: key.slice("id ".length) },
+    name,
+  };
+}
+
+// R54: what the popup of a food says. tried: whether a meal of the list has
+// it. lines: one a paragraph. note: the note of its latest reaction, as it was
+// written.
+export type FoodFacts = {
+  tried: boolean;
+  lines: string[];
+  note: string | null;
+};
+
+const dayOf = (at: string) => vnDateString(new Date(at));
+
+export function foodFacts(
+  key: string,
+  logs: readonly LogLike[],
+  babyName: string,
+): FoodFacts {
+  const eaten = foodHistory(logs).get(key);
+  const reaction = latestReactions(logs).get(key);
+  const lines = eaten
+    ? [
+        `Lần đầu ${formatDayFull(dayOf(eaten.firstAt))}`,
+        `Đã ăn ${eaten.meals} lần`,
+      ]
+    : [`${babyName} chưa thử món này.`];
+  // Told also when the meal that had the food is gone: a reaction that was
+  // written down is not hidden.
+  if (reaction) {
+    const signs = signNames(reaction.signs);
+    lines.push(
+      `Phản ứng ${formatDayShort(dayOf(reaction.at))}${signs && `: ${signs}`}`,
+    );
+  }
+  return { tried: eaten !== undefined, lines, note: reaction?.note ?? null };
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useQuickActions } from "@/components/actions/QuickActions";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import { NeedsNetwork, waitingForNetwork } from "@/components/ui/NeedsNetwork";
@@ -11,9 +12,16 @@ import { toVietnameseError } from "@/lib/data/errors";
 import { useOwnFoods } from "@/lib/data/ownFoods";
 import { useWeaningLogs } from "@/lib/data/weaning";
 import { backFor } from "@/lib/nav";
-import { allergenRows, bookRows } from "@/lib/rules/triedFoods";
+import { foodKey } from "@/lib/rules/logDetails";
+import {
+  allergenRows,
+  bookChoice,
+  bookRows,
+  foodFacts,
+} from "@/lib/rules/triedFoods";
 import { triedCount } from "@/lib/rules/weaningHistory";
 import type { Baby } from "@/lib/supabase/rows";
+import { FoodPopup } from "./FoodPopup";
 import { AllergenList, BookRows } from "./TriedFoods";
 
 const H2 = "mx-1 text-xl leading-[26px] font-bold text-ink";
@@ -23,7 +31,11 @@ const H2 = "mx-1 text-xl leading-[26px] font-bold text-ink";
 // to the baby's allergy profile, and every food by food group.
 // R115, R123: the whole-life list of Ăn dặm is all the page waits for. Without
 // the family's own foods it is drawn all the same, with those its meals name.
+// R54: a tap on a food opens its popup. From there its reaction can be written
+// down, once the baby has had it, and a food still in the family's list can be
+// changed.
 export function TriedScreen({ baby }: { baby: Baby }) {
+  const { openReaction } = useQuickActions();
   const logs = useWeaningLogs(baby.id, true);
   const own = useOwnFoods(baby.id, true);
   const meals = logs.data;
@@ -38,6 +50,15 @@ export function TriedScreen({ baby }: { baby: Baby }) {
       },
     [meals, ownFoods],
   );
+
+  // The key of the food whose popup is open, not what it says: a reaction
+  // written down from there is in the list at once, and the popup reads it.
+  const [picked, setPicked] = useState<string | null>(null);
+  const food = book?.rows
+    .flatMap((row) => row.foods)
+    .find((one) => one.key === picked);
+  const facts = food && meals && foodFacts(food.key, meals, baby.name);
+  const listed = ownFoods?.find((row) => foodKey({ own: row.id }) === picked);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">
@@ -65,8 +86,26 @@ export function TriedScreen({ baby }: { baby: Baby }) {
           </section>
           <section className="flex flex-col gap-3.5">
             <h2 className={H2}>Theo nhóm chất</h2>
-            <BookRows rows={book.rows} onPick={() => {}} />
+            <BookRows rows={book.rows} onPick={setPicked} />
           </section>
+          {food && facts && (
+            <FoodPopup
+              name={food.name}
+              facts={facts}
+              // The popup goes in the same tap that opens a sheet: both are
+              // modal dialogs, and the popup would stay on top.
+              onReaction={
+                facts.tried
+                  ? () => {
+                      setPicked(null);
+                      openReaction({ food: bookChoice(food) });
+                    }
+                  : null
+              }
+              onEdit={listed ? () => setPicked(null) : null}
+              onClose={() => setPicked(null)}
+            />
+          )}
         </>
       ) : waitingForNetwork(logs) ? (
         <NeedsNetwork what="các món bé đã thử" />

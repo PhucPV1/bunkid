@@ -59,6 +59,16 @@ export function lowerNames(
     .join(joiner);
 }
 
+// D49: the signs of a reaction by their codes, joined by "; ", because the
+// names of two of them have commas of their own. A code the content no longer
+// has is left out.
+export function signNames(codes: readonly string[]): string {
+  return lowerNames(
+    codes.map((code) => SIGN_NAME.get(code)),
+    "; ",
+  );
+}
+
 function isLogType(type: string): type is LogType {
   return (LOG_TYPES as readonly string[]).includes(type);
 }
@@ -133,8 +143,7 @@ export function describeLog(log: LogLike, now: Date): string {
     }
     // Spec 2026-12-30 R14: the foods, then the signs, both in the order they
     // were saved, then the note as written. A part with nothing left to read
-    // goes, and its dot with it. D49: the signs are joined by "; ", because
-    // the names of two of them have commas of their own.
+    // goes, and its dot with it.
     case "reaction": {
       const d = parsed.data as LogDetails["reaction"];
       const foods = lowerNames(
@@ -142,11 +151,7 @@ export function describeLog(log: LogLike, now: Date): string {
           "id" in food ? foodById(food.id)?.name : food.name,
         ),
       );
-      const signs = lowerNames(
-        d.signs.map((code) => SIGN_NAME.get(code)),
-        "; ",
-      );
-      return ["Phản ứng sau ăn", foods, signs, d.note]
+      return ["Phản ứng sau ăn", foods, signNames(d.signs), d.note]
         .filter(Boolean)
         .join(" · ");
     }
