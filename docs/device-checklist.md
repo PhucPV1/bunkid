@@ -942,6 +942,10 @@ Trong ngoặc là số của mục đó ở phần 9.2 của spec. Trước mụ
 2. (M2) Lớn lên → "Sổ kỷ niệm". Kỳ vọng: ảnh cũ còn đủ và nằm đúng tháng tuổi; mỗi tháng có một ảnh bìa lớn, các ảnh khác là ô nhỏ ở dưới; cuối trang có dòng "… ảnh · đã dùng … MB / 1 GB". Ảnh bìa nào cắt mất mặt thì ghi lại.
 3. Thêm một ảnh. Kỳ vọng: ảnh vào đúng tháng, các ảnh đang có không chớp trắng. Chạm ảnh đó, xóa nó.
 4. (M8, phần danh sách) Bật "Ban đêm". Kỳ vọng: trang không có chữ trắng, chữ trên ảnh bìa vẫn đọc rõ.
+5. (M3) Chạm một ảnh, vuốt qua vài ảnh. Kỳ vọng: mỗi lần vuốt sang đúng một ảnh, ảnh hiện trọn. Bấm "Đặt làm bìa" ở một ảnh, bấm "Sửa" đổi ngày sang tháng khác rồi đổi lại. Kỳ vọng: ảnh đi theo ngày. Trên máy của một thành viên khác: thấy bìa mới, và đặt bìa được bằng ảnh do người khác thêm.
+6. (M4) iPhone 11: chạm ảnh ra toàn màn hình, chụm hai ngón phóng to, kéo, chạm một cái để đóng. Kỳ vọng: mượt, đóng xong vẫn ở ảnh đó. Làm lại với một ảnh đơn thuốc trong "Đợt ốm".
+7. (M5) iPhone 11, app cài ra màn hình chính: bấm "Gửi", gửi cho một người, rồi lưu một ảnh vào máy. Nếu có câu "Ảnh đã sẵn sàng, bấm Gửi lần nữa." thì bấm lần nữa.
+8. (M8, trang sổ) Bật "Ban đêm", xem một ảnh rồi ra toàn màn hình. Kỳ vọng: không có chữ hay icon trắng.
 
 Kết quả: Chờ người dùng.
 

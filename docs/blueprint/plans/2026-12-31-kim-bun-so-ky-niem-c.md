@@ -4,7 +4,7 @@ Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Spec:** `docs/blueprint/specs/2026-12-31-kim-bun-so-ky-niem-design.md` (approved 2026-12-31)
 
-**Status:** approved 2026-12-31
+**Status:** implemented 2026-12-31
 
 **Goal:** Chạm một ảnh trong Sổ kỷ niệm thì mở trang sổ: ảnh hiện trọn, vuốt sang ảnh kế, bốn nút Sửa, Đặt làm bìa, Gửi, Xóa ở dưới. Chạm ảnh lần nữa thì ảnh ra toàn màn hình và chụm phóng to được. Ảnh đơn thuốc của lần khám mở thẳng toàn màn hình.
 
@@ -379,12 +379,12 @@ Expected: mọi test xanh; `tsc` thoát 0
 
 **Files:** `docs/device-checklist.md` (Bước 50).
 
-- [ ] **Step 1: Cả bộ test, kiểu và build**
+- [x] **Step 1: Cả bộ test, kiểu và build**
 
 Run, song song được: `bunx vitest run`; `bun run typecheck && bun run build`
 Expected (not run here): không test nào đỏ; `tsc` và build thoát 0. Nếu `next build` thoát ngay với một thông báo về bản vá bảo mật thì chạy lại một lần
 
-- [ ] **Step 2: Mở trang thật với ảnh giả**
+- [x] **Step 2: Mở trang thật với ảnh giả**
 
 `setup`, `page-seed`, `page-clean`, `clean` đã chạy thử ngày 2026-12-31. `page-pinch` đã chạy được trên màn xem cũ (nó báo ảnh không đổi cỡ, đúng như màn đó). `page-book` chưa chạy lần nào: nó cần giao diện mới. `W` là một thư mục tạm ngoài repo; mọi lệnh chạy từ gốc repo.
 
@@ -408,7 +408,7 @@ Mở `http://localhost:3917/offline` bằng Claude in Chrome (không nối đư�
 
 Expected: `true`; "16 …"; `localhost:3917,127.0.0.1:54321`. Có địa chỉ Supabase nào ngoài `127.0.0.1` thì dừng ngay. `fonts.googleapis.com` là của tiện ích trong Chrome (app không gọi nó): làm tiếp trong khung Browser của app
 
-- [ ] **Step 3: Trang sổ ở hai cỡ, bảy theme, bốn tỉ lệ ảnh**
+- [x] **Step 3: Trang sổ ở hai cỡ, bảy theme, bốn tỉ lệ ảnh**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-book` in ra.
 
@@ -416,7 +416,7 @@ Expected (not run here): mọi theme là `["ok","ok"]`: ảnh 3:4, 4:3, 1:1 và 
 
 Rồi chụp màn hình ở `lavender` và `night`, so với bản vẽ "Xem từng trang", và đưa cho người dùng xem.
 
-- [ ] **Step 4: Đi tay một vòng trên trang, không trong khung**
+- [x] **Step 4: Đi tay một vòng trên trang, không trong khung**
 
 Mở lại `/anh`. Trước khi bấm "Gửi", chạy `navigator.share = async (d) => { window.shared = d.files[0].name }` để không mở bảng chia sẻ của máy tính.
 
@@ -428,14 +428,14 @@ Mở lại `/anh`. Trước khi bấm "Gửi", chạy `navigator.share = async (
 6. "Xóa" ở ảnh số 3, "Giữ lại", rồi "Xóa", "Xóa ảnh": hiện ảnh số 4, tổng còn 15.
 7. `/dot-om/chi-tiet?id={mã đợt ốm}`, chạm "Ảnh 1": toàn màn hình, chỉ có nút "Đóng"; Esc đóng nó.
 
-- [ ] **Step 5: Dọn, kể cả khi bước trên hỏng**
+- [x] **Step 5: Dọn, kể cả khi bước trên hỏng**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-clean` in ra (trả "clean page"), đóng tab. Sau đó:
 
 Run: `bun "$W/walk.mjs" clean; kill "$(cat "$W/next.pid")"; bunx supabase stop; git status --short`
 Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu tệp của plan này
 
-- [ ] **Step 6: Thêm mục vào Bước 50**
+- [x] **Step 6: Thêm mục vào Bước 50**
 
 Trong `docs/device-checklist.md`, ngay sau mục 4 của Bước 50, thêm bằng lệnh shell, đúng từng chữ:
 
@@ -452,3 +452,15 @@ Expected: bốn dòng thêm, không dòng nào bị xóa
 ---
 
 ## Execution Log
+
+- **2026-12-31, Task 1:** đúng plan. C1–C13 đỏ trước khi viết mã, G1 xanh. `ZoomState` không có chỗ ghi điểm chạm đầu, nên khi còn là một cú chạm (dưới 10 px) thì ngón tay giữ chỗ nó đặt xuống: kéo chậm từng 3 px vẫn tính đủ quãng. `alt` của ảnh lần khám là `memoryLabel`, vì plan không nói.
+- **2026-12-31, Task 2:** đúng plan; C14–C22 đỏ trước, G2 xanh (mang số bằng cách thêm vào tên nhóm test cũ). Thêm ngoài plan, để đúng R42 và R50: trang sau bị khóa cuộn (`overflow: hidden` trên `<html>`) khi sổ mở, và con trỏ bàn phím được đưa lại vào sổ khi lớp trên đóng hoặc nút vừa bấm bị tắt. Nút bọc ảnh có ở cả ảnh bên cạnh (không tên riêng, không nhận Tab), để khi lật trang thẻ `<img>` không bị dựng lại và ảnh không nháy.
+- **2026-12-31, Task 3:** đúng plan; C23–C30 đỏ trước, C31 xanh sẵn nhờ Task 2. Sửa thêm `lib/ui/categories.test.ts`: test đếm icon đổi từ 48 thành 50 vì có hai icon mới. Phiếu, câu hỏi xóa và toàn màn hình nhớ mã ảnh của mình: ảnh khác thế chỗ thì chúng mất, không bao giờ hỏi xóa nhầm ảnh. Phím mũi tên không lật trang sau hộp hỏi. "Hủy" đóng luôn, không hỏi "Bỏ thay đổi?", như biểu mẫu cũ.
+- **2026-12-31, Task 4:** đúng plan; C32–C38 đỏ trước. C33 nằm trong Task 3 một phần, đúng như plan ghi. Tệp đang chờ gửi bị bỏ cả khi mở phiếu sửa, vì tên tệp có ngày chụp.
+- **2026-12-31, ngoài plan:** phá thử 56 chỗ trong mã mới, test bắt 53. Thêm câu kiểm cho ba chỗ còn lại (hai ngón chạm rồi nhấc không phải là chạm; nút tắt khi đang đặt bìa; tệp đã gửi thì không chờ nữa), rồi bắt đủ 56.
+- **2026-12-31, Task 5, Step 1:** `Test Files  317 passed (317)`, `Tests  3649 passed (3649)`; `tsc` và build thoát 0, chạy lại sau lần sửa mã cuối cùng.
+- **2026-12-31, Task 5, Step 2 và 3:** đúng plan. `true`, "16 …", đúng hai máy chủ. Cả bảy theme là `["ok","ok"]`. Đo ở 390 px: trang rộng 318, ảnh 292 (trừ thêm 2 px viền), khe 12, thanh nút 358 × 62, mỗi nút 85 × 60; ở `night` không chữ nào màu trắng. So với bản vẽ "Xem từng trang": khớp.
+- **2026-12-31, Task 5, Step 4:** mục 1–6 và phần mở ảnh của mục 7 làm trong Chrome, đúng plan: 7, 8, 7 trên 16; `{ before: 2796, after: 6990, openAfterPinch: true, openAfterTap: false }`; bìa theo ảnh 7 sang "3 tháng tuổi"; "kim-bun-2026-11-20.jpg"; xóa ảnh 3 thì hiện ảnh 4, "3 / 15". Một khác biệt: Esc không đóng được sổ hay toàn màn hình trong Chrome đó. Một `<dialog>` trắng thêm bằng tay cũng không đóng được và sự kiện phím bị `preventDefault`, trong khi app không có chỗ nào bắt Esc: đó là một tiện ích của Chrome, chưa rõ cái nào. Cùng lúc có `fonts.googleapis.com`, nên làm nốt trong khung Browser của app như plan dặn: ở đó Esc đóng đúng từng lớp.
+- **2026-12-31, kiểm thêm:** trong khung Browser: mất mạng thì có câu báo và bốn nút tắt; ảnh hỏng thì có "Không tải được ảnh."; trang dài thì cuộn trong trang; một cú cuộn ngang sang đúng một ảnh; danh sách phía sau đứng yên. Trên WebKit của máy Mac (không phải iOS 16.3) ở 390 × 844, với sự kiện do script tạo: mở đúng ảnh, tới được ảnh cuối, chụm và kéo dừng đúng mép, đổi ngày qua lại vẫn ở đúng ảnh.
+- **2026-12-31, để ý:** trong lúc một tệp gốc chưa tải xong, thẻ chỉ có chữ rồi mới cao lên khi ảnh tới, vì dòng ảnh không lưu cỡ ảnh. Ảnh trước và ảnh sau được tải sẵn nên thường chỉ thấy ở lần mở đầu. Spec không nói tới, chưa sửa.
+- **2026-12-31, đối chiếu Requirement Coverage:** mọi dòng dưới đây xanh. R41: C/C17, C21. R42: C/C17, C21 và Step 4. R43: C/C17. R44: C/C15 và Step 4. R45, R46, R48: C/C18, C16. R47: C/C16, C18. R49: C/C17, C20. R50: C/C19 và Step 4; nhảy thẳng khi bật "Giảm chuyển động": chưa thử. R51: C/C17. R52, R53: C/C14, C22, C31. R54: C/C23 và Step 3. R55: C/C23, C25. R56, R57: C/C24, C38. R58: C/C32, C33. R59: C/C34, C35 và Step 4. R60–R63: C/C36–C38; bảng chia sẻ thật: chưa thử (M5). R64: C/C27. R65: C/C26, C28. R66: plan A và Step 4. R67: C/C29, C30. R68: C/C30, C31. R70: C/C1, C11. R71, R72: C/C2–C6, C9. R73: C/C7, C8 và Step 4. R74, R75: C/C10, C11. R76: C/C12. R77: C/C19, C21 và Step 4. R80: C/C13 và Step 4. R81: C/G1. R82: `git grep` không còn dòng nào. R110: C/C20. R111: phần không nháy thử trên WebKit lúc viết plan; ký lại mỗi 50 phút có test ở plan A và B. R115: C/C34, C35. R116: C/G2 và test của Mốc phát triển, ô Sổ kỷ niệm. T16: C/C16–C18, C20, C21. T17: C/C14. T18: C/C23–C25, C30, C32–C34. T19: C/C36–C38. T20: C/C26–C28. T21: C/C29 và `git grep`. T22: C/C1–C10. T23: C/C11–C13. T27: Step 1. T28, phần trang sổ: Step 3 và 4.
