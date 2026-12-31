@@ -1,4 +1,5 @@
-import { formatDayFull } from "./days";
+import type { PhotoCover } from "@/lib/supabase/rows";
+import { addMonths, formatDayFull } from "./days";
 import { formatAgeVi, vnDateString } from "./time";
 
 // Spec §6.14: longest side at most 1600 px, JPEG quality 0.8.
@@ -113,6 +114,98 @@ export function photoBatches<T>(photos: T[], size = PHOTO_BATCH): T[][] {
   for (let from = 0; from < photos.length; from += size)
     batches.push(photos.slice(from, from + size));
   return batches;
+}
+
+// Spec 2026-12-31 R20: whole calendar months from the day of birth to that day,
+// the number formatAgeVi writes; 0 before the birth.
+export function ageMonthsOn(dob: string, day: string): number {
+  const [birthYear, birthMonth] = dob.split("-").map(Number);
+  const [year, month] = day.split("-").map(Number);
+  const months = (year - birthYear) * 12 + (month - birthMonth);
+  return Math.max(0, addMonths(dob, months) > day ? months - 1 : months);
+}
+
+// Spec 2026-12-31 R22.
+export function monthLabel(months: number): string {
+  return months === 0 ? "Dưới 1 tháng tuổi" : `${months} tháng tuổi`;
+}
+
+export type PhotoMonth<T> = {
+  months: number;
+  label: string;
+  photos: T[];
+  cover: T;
+  rest: T[];
+};
+
+// Spec 2026-12-31 R21, R23, R24: the months that have photos, the oldest age
+// first. `photos` comes in the order of the list, the newest first, and keeps
+// it; `covers` comes in any order.
+export function photoMonths<
+  T extends { id: string; taken_on: string; title: string | null },
+>(
+  photos: readonly T[],
+  dob: string,
+  covers: readonly PhotoCover[],
+): PhotoMonth<T>[] {
+  const chosenAt = new Map(
+    covers.map((cover) => [cover.photo_id, cover.chosen_at]),
+  );
+  const byMonths = new Map<number, T[]>();
+  for (const photo of photos) {
+    const months = ageMonthsOn(dob, photo.taken_on);
+    const list = byMonths.get(months);
+    if (list) list.push(photo);
+    else byMonths.set(months, [photo]);
+  }
+  return [...byMonths]
+    .sort(([a], [b]) => b - a)
+    .map(([months, list]) => {
+      const cover = coverOf(list, chosenAt);
+      return {
+        months,
+        label: monthLabel(months),
+        photos: list,
+        cover,
+        rest: list.filter((photo) => photo !== cover),
+      };
+    });
+}
+
+// Spec 2026-12-31 R23: the photo chosen last, else the first with a name, else
+// the first. The moments are compared as the text the server sent: Date.parse
+// drops the microseconds.
+function coverOf<T extends { id: string; title: string | null }>(
+  list: readonly T[],
+  chosenAt: ReadonlyMap<string, string>,
+): T {
+  let chosen: T | undefined;
+  let last = "";
+  for (const photo of list) {
+    const at = chosenAt.get(photo.id);
+    if (at !== undefined && at > last) {
+      chosen = photo;
+      last = at;
+    }
+  }
+  return chosen ?? list.find((photo) => photo.title) ?? list[0];
+}
+
+// Spec 2026-12-31 R25: the small squares of a month, two rows of four at most
+// until it is opened. more > 0: the last of `shown` is dimmed and reads
+// "+{more}", which counts that photo too.
+const FOLDED_SQUARES = 8;
+
+export function foldRest<T>(
+  rest: readonly T[],
+  open: boolean,
+): { shown: T[]; more: number } {
+  if (open || rest.length <= FOLDED_SQUARES)
+    return { shown: [...rest], more: 0 };
+  return {
+    shown: rest.slice(0, FOLDED_SQUARES),
+    more: rest.length - (FOLDED_SQUARES - 1),
+  };
 }
 
 // Default "Ngày chụp": the EXIF capture day if the photo has one, otherwise the

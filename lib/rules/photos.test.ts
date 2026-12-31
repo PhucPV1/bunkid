@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
-import * as photos from "./photos";
+import type { PhotoCover } from "@/lib/supabase/rows";
+import { addDays, addMonths } from "./days";
 import {
+  ageMonthsOn,
   defaultTakenOn,
   fitWithin,
+  foldRest,
   memoryLabel,
   memoryLine,
+  monthLabel,
   parsePhotoForm,
   parsePhotoText,
   PHOTO_BATCH,
   photoBatches,
   photoLink,
+  photoMonths,
   photoPath,
   photoPaths,
   thumbPath,
   usage,
 } from "./photos";
+import { formatAgeVi } from "./time";
 
 const MB = 1024 ** 2;
 
@@ -90,13 +96,8 @@ describe("usage (spec §6.14)", () => {
   });
 });
 
-// Spec 2026-12-24 R65, R69.
+// Spec 2026-12-24 R65.
 describe("the list of memories", () => {
-  it("is no longer grouped by month of age", () => {
-    for (const name of ["groupByAgeMonth", "monthLabel", "ageMonthsOn"])
-      expect(Object.keys(photos), name).not.toContain(name);
-  });
-
   it("memoryLine is the day in full and the age on that day", () => {
     expect(memoryLine("2026-09-14", "2026-11-14")).toBe("14/11/2026 · 2 tháng");
     expect(memoryLine("2026-09-14", "2026-09-20")).toBe("20/09/2026 · 6 ngày");
@@ -127,6 +128,119 @@ describe("the list of memories", () => {
     expect(batches.flat()).toEqual(list);
     expect(photoBatches(list.slice(0, 24))).toHaveLength(1);
     expect(photoBatches([1, 2, 3], 2)).toEqual([[1, 2], [3]]);
+  });
+});
+
+// Spec 2026-12-31 R20–R25: the memory book is sorted by month of age.
+describe("the months of the memory book", () => {
+  const D = "2026-08-15";
+  const memory = (id: string, taken_on: string, title: string | null) => ({
+    id,
+    taken_on,
+    title,
+  });
+  const a = memory("a", "2026-12-20", null);
+  const b = memory("b", "2026-12-16", "A");
+  const c = memory("c", "2026-12-14", null);
+  const d = memory("d", "2026-11-15", "B");
+  const e = memory("e", "2026-08-20", null);
+  const L = [a, b, c, d, e];
+
+  it("A/G5: the rules in use before the months stay as they are", () => {
+    expect(memoryLine(D, "2026-12-16")).toBe("16/12/2026 · 4 tháng 1 ngày");
+    expect(memoryLabel({ ...b, caption: "Ở nhà bà" })).toBe("A");
+    expect(photoBatches(L).map((batch) => batch.length)).toEqual([5]);
+    expect(usage(250 * MB).text).toBe("Đã dùng 250 MB / 1 GB");
+  });
+
+  it.each(["2026-01-31", "2024-02-29", "2026-08-15"])(
+    "A/C35: ageMonthsOn counts the months formatAgeVi writes, every day of 26 months from %s",
+    (dob) => {
+      const end = addMonths(dob, 26);
+      let days = 0;
+      for (let day = dob; day <= end; day = addDays(day, 1)) {
+        const age = formatAgeVi(dob, new Date(`${day}T05:00:00Z`));
+        const written = Number(/^(\d+) tháng/.exec(age)?.[1] ?? 0);
+        expect(ageMonthsOn(dob, day), `${day}: ${age}`).toBe(written);
+        days += 1;
+      }
+      expect(days).toBeGreaterThan(780);
+    },
+  );
+
+  it("A/C35: a month ends on the last day of a short month; before the birth is 0", () => {
+    const months = [
+      "2026-02-27",
+      "2026-02-28",
+      "2026-03-30",
+      "2026-03-31",
+      "2025-12-31",
+    ].map((day) => ageMonthsOn("2026-01-31", day));
+    expect(months).toEqual([0, 1, 1, 2, 0]);
+  });
+
+  it("A/C36: the oldest month of age first, each with its label, cover and other photos", () => {
+    const f = memory("f", "2026-08-01", null); // before the day of birth
+    expect(photoMonths([...L, f], D, [])).toEqual([
+      {
+        months: 4,
+        label: "4 tháng tuổi",
+        photos: [a, b],
+        cover: b,
+        rest: [a],
+      },
+      {
+        months: 3,
+        label: "3 tháng tuổi",
+        photos: [c, d],
+        cover: d,
+        rest: [c],
+      },
+      {
+        months: 0,
+        label: "Dưới 1 tháng tuổi",
+        photos: [e, f],
+        cover: e,
+        rest: [f],
+      },
+    ]);
+    expect(photoMonths([], D, [])).toEqual([]);
+    expect(monthLabel(1)).toBe("1 tháng tuổi");
+    expect(monthLabel(15)).toBe("15 tháng tuổi");
+  });
+
+  // The two moments differ only below the millisecond.
+  const early = "2026-12-31T07:00:00.1234+00:00";
+  const late = "2026-12-31T07:00:00.123456+00:00";
+  const chose = (photo_id: string, chosen_at = early): PhotoCover => ({
+    photo_id,
+    chosen_at,
+  });
+  it.each([
+    ["one photo chosen", [chose("a")], "a", ["b"], "d"],
+    ["two chosen", [chose("a"), chose("b", late)], "b", ["a"], "d"],
+    ["the same two", [chose("b", late), chose("a")], "b", ["a"], "d"],
+    ["a choice in another month", [chose("c")], "b", ["a"], "c"],
+    ["a photo that is gone", [chose("z")], "b", ["a"], "d"],
+    ["two at the same moment", [chose("a"), chose("b")], "a", ["b"], "d"],
+  ])(
+    "A/C37: %s: the cover is the last one chosen of that month",
+    (_, covers, cover, rest, coverOf3) => {
+      const [four, three] = photoMonths(L, D, covers);
+      expect(four.months).toBe(4);
+      expect(four.cover.id).toBe(cover);
+      expect(four.rest.map((photo) => photo.id)).toEqual(rest);
+      expect(three.months).toBe(3);
+      expect(three.cover.id).toBe(coverOf3);
+    },
+  );
+
+  it("A/C38: at most 8 small squares, the last one counting what is behind it", () => {
+    const rest = (n: number) => Array.from({ length: n }, (_, i) => i);
+    const folded = [0, 1, 8, 9, 39].map((n) => foldRest(rest(n), false));
+    expect(folded.map(({ shown }) => shown)).toEqual([0, 1, 8, 8, 8].map(rest));
+    expect(folded.map(({ more }) => more)).toEqual([0, 0, 0, 2, 32]);
+    expect(foldRest(rest(39), true)).toEqual({ shown: rest(39), more: 0 });
   });
 });
 

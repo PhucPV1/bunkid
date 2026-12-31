@@ -372,12 +372,12 @@ export function foldRest<T>(rest: readonly T[], open: boolean): { shown: T[]; mo
 | C37 | `L`; lựa chọn lần lượt: [a]; [a lúc "2026-12-31T07:00:00.1234+00:00", b lúc "2026-12-31T07:00:00.123456+00:00"] và thứ tự ngược lại; [c]; [một mã không có trong danh sách]; [a, b] cùng một lúc | `photoMonths` | bìa của tháng 4: a (còn lại [b]); b, b; b, và bìa của tháng 3 là c; b; a | R23, R66, R113; T10 |
 | C38 | số ảnh còn lại 0, 1, 8, 9, 39 | `foldRest(rest, false)`; `foldRest` của 39 với `open` là `true` | số ô 0, 1, 8, 8, 8; `more` 0, 0, 0, 2, 32; các ô là những ảnh đầu, đúng thứ tự; khi mở: 39 ô, `more` 0 | R25; T11 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photos.test.ts`
 Expected (not run here): G5 xanh, C35–C38 đỏ
 
-- [ ] **Step 2: Viết các hàm**
+- [x] **Step 2: Viết các hàm**
 
 Notes:
 
@@ -385,7 +385,7 @@ Notes:
 - Đếm tháng như `formatAgeVi` (`lib/rules/time.ts:45-57`): hiệu của năm và tháng, bớt một khi `addMonths(dob, n)` còn sau ngày đó. Hiệu số ngày chia 30 hay so ngày trong tháng đều sai ở C35.
 - So `chosen_at` bằng chuỗi, không bằng `Date.parse`: PostgREST trả phần triệu giây, `Date.parse` cắt mất (C37).
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules/photos.test.ts && bun run typecheck`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -451,3 +451,4 @@ Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu 
 
 - **2026-12-31, Task 1, Step 1:** `Expected` ghi C1–C15 đỏ; thật ra C9 đã xanh trên mã cũ, vì mã cũ cũng dừng ngay khi lưu tệp gốc lỗi. Giữ nguyên test C9 như một dòng canh. Đã thử phá mã (đọc lỗi của tệp gốc sau khi lưu bản nhỏ) thì C9 đỏ, nên nó có bắt lỗi. 14 dòng kia đỏ đúng như ghi.
 - **2026-12-31, Task 2, Step 2:** không dòng nào nói phải làm gì khi có `id`, tệp đã có sẵn từ lần gửi trước (409), rồi lệnh thêm dòng bị trả lỗi có `code` (ví dụ máy chủ quá giờ). Lần gửi trước có thể đã lưu xong dòng mà câu trả lời bị rớt, nên xóa tệp lúc đó là mất ảnh. Quyết định: chỉ xóa những tệp do chính lần gửi đó lưu được ("mọi tệp vừa lưu" của R16); nhầm thì chỉ tốn chỗ trong kho. Thêm một test thứ hai mang tên A/C20 cho chỗ này.
+- **2026-12-31, Task 4, Step 1:** G5 nói các test đang có không sửa, còn mục "Ghi chú khi thực thi" đòi mỗi dòng có test mang tên nó. Giữ nguyên các test cũ và thêm một test ngắn mang tên A/G5 cho bốn hàm `memoryLine`, `memoryLabel`, `photoBatches`, `usage`.
