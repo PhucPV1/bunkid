@@ -1,18 +1,14 @@
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { keptState } from "@/components/ui/testState";
-import { hostElements } from "@/components/ui/testTree";
+import { findElements, hostElements } from "@/components/ui/testTree";
 import { thumbPath } from "@/lib/rules/photos";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { ICON_PATHS } from "@/lib/ui/icons";
 import type { MonthBlock } from "./MonthBlock";
-import {
-  PhotoEditForm,
-  PhotosScreen,
-  PhotoViewer,
-  viewedPhoto,
-} from "./PhotosScreen";
+import type { PhotoBook, PhotoBookView } from "./PhotoBook";
+import { PhotosScreen } from "./PhotosScreen";
 
 const state = vi.hoisted(() => ({
   photos: {} as Record<string, unknown>,
@@ -23,8 +19,12 @@ const state = vi.hoisted(() => ({
 }));
 const usePhotoLinks = vi.hoisted(() => vi.fn());
 const usePhotoCovers = vi.hoisted(() => vi.fn());
-// What each month of the latest draw returned: its buttons can be pressed.
-const drawn = vi.hoisted(() => ({ months: [] as ReactElement[] }));
+// What each month of the latest draw returned: its buttons can be pressed. And
+// what the book returned, if it was open.
+const drawn = vi.hoisted(() => ({
+  months: [] as ReactElement[],
+  book: null as ReactElement | null,
+}));
 const idle = { isPending: false, mutate: () => {} };
 
 vi.mock("@/lib/data/photos", () => ({
@@ -46,6 +46,17 @@ vi.mock("./MonthBlock", async (importOriginal) => {
       const block = actual.MonthBlock(props);
       drawn.months.push(block);
       return block;
+    },
+  };
+});
+
+vi.mock("./PhotoBook", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./PhotoBook")>();
+  return {
+    ...actual,
+    PhotoBook: (props: ComponentProps<typeof PhotoBook>) => {
+      drawn.book = actual.PhotoBook(props);
+      return drawn.book;
     },
   };
 });
@@ -79,12 +90,12 @@ const loaded = (data: PhotoRow[]) => ({
 const screen = (of: Baby = baby) => {
   keptState.rewind();
   drawn.months = [];
+  drawn.book = null;
   // React writes "<!-- -->" between the pieces of a text; it is dropped.
   return renderToStaticMarkup(
     <PhotosScreen baby={of} userId="u1" isOwner={false} />,
   ).replaceAll("<!-- -->", "");
 };
-const html = (node: ReactNode) => renderToStaticMarkup(node);
 
 // The memory book of a baby born on 2026-08-15: `count` photos from that day on
 // back, one a day. "2026-12-31" is in the fourth month, "2026-12-10" in the third.
@@ -112,6 +123,10 @@ const press = (label: string) => {
     .find((one) => one.props["aria-label"] === label);
   (button?.props.onClick as () => void)();
 };
+// What the open book hands to its page.
+const bookProps = () =>
+  findElements(drawn.book, (el) => "onZoom" in el.props)[0]
+    .props as unknown as ComponentProps<typeof PhotoBookView>;
 
 beforeEach(() => {
   state.photos = LOADING;
@@ -127,7 +142,7 @@ beforeEach(() => {
 });
 
 // Spec 2026-12-24 R62, R65, R68.
-describe("PhotosScreen", () => {
+describe("C/G2: PhotosScreen", () => {
   it("B/G1: is titled Sổ kỷ niệm, goes back to Lớn lên, and has the Thêm pill in its header", () => {
     const page = screen();
     expect(page).toContain(">Sổ kỷ niệm</h1>");
@@ -173,7 +188,7 @@ describe("PhotosScreen", () => {
 });
 
 // Spec 2026-12-31 R30–R32, R39, R40.
-describe("the room the photos take, and a page with nothing to show yet", () => {
+describe("C/G2: the room the photos take, and a page with nothing to show yet", () => {
   const three = [photo("p1"), photo("p2"), photo("p3")];
   const LAST = /<p class="([^"]*)">([^<]*)<\/p><\/main>$/;
   const FAILED = {
@@ -264,7 +279,7 @@ describe("the room the photos take, and a page with nothing to show yet", () => 
 });
 
 // Spec 2026-12-31 R8, R17, R33, R36, R38.
-describe("the months of the memory book", () => {
+describe("C/G2: the months of the memory book", () => {
   // Months 4, 4, 3, 3 and 0. Only the second photo has a name.
   const five = [
     photo("p1", { taken_on: "2026-12-30" }),
@@ -328,163 +343,47 @@ describe("the months of the memory book", () => {
     );
   });
 
-  it("B/C15: a photo of the grid opens in the viewer, drawn from its file", () => {
-    const rows = [photo("p1"), photo("p2", { taken_on: "2026-10-31" })];
+  // Spec 2026-12-31 R41, R42, R77, T16.
+  it("C/C21: a photo of the grid opens the book at it; its full-screen view lies beside the book; closing leaves the list", () => {
+    const rows = [
+      photo("p1"),
+      photo("p2", { taken_on: "2026-10-31" }),
+      photo("p3", { taken_on: "2026-10-30" }),
+    ];
     state.photos = loaded(rows);
     state.links = linksOf(rows);
     expect(screen(BORN)).not.toContain("<dialog");
-    press("Ảnh ngày 2026-10-31");
+
+    press("Ảnh ngày 2026-10-30");
+    const book = screen(BORN);
+    expect(book.match(/<dialog/g)).toHaveLength(1);
+    expect(book).toContain(">3 / 3</span>");
+    expect(bookProps().photos[bookProps().index].id).toBe("p3");
+
+    bookProps().onZoom();
+    const zoomed = screen(BORN);
+    const after = zoomed.slice(zoomed.indexOf("</dialog>") + 9);
+    // The book is closed off first: the two are beside each other.
+    expect(after).toMatch(/^<dialog[^>]*aria-label="Ảnh toàn màn hình"/);
+    expect(after).toContain('src="https://x.test/f1/b1/p3.jpg"');
+    expect(zoomed).toContain(">3 / 3</span>");
+
+    bookProps().onClose();
+    const list = screen(BORN);
+    expect(list).not.toContain("<dialog");
+    expect(drawn.months.flatMap(buttonsOf)).toHaveLength(3);
+  });
+
+  it("C/C22: the last photo goes away while the book is open: the empty page, no book", () => {
+    const rows = [photo("p1")];
+    state.photos = loaded(rows);
+    state.links = linksOf(rows);
+    screen(BORN);
+    press("2 tháng tuổi, 1 ảnh, ảnh bìa: Ảnh ngày 2026-11-01");
+    expect(screen(BORN)).toContain(">1 / 1</span>");
+    state.photos = loaded([]);
     const page = screen(BORN);
-    const dialog = page.slice(page.indexOf("<dialog"));
-    expect(dialog).toContain(">31/10/2026</h2>");
-    expect(dialog).toContain('src="https://x.test/f1/b1/p2.jpg"');
-    expect(dialog).not.toContain(".thumb.jpg");
-  });
-});
-
-// Spec 2026-12-24 R66, R113.
-describe("B/G1: PhotoViewer", () => {
-  const viewer = (row: PhotoRow, canDelete: boolean) =>
-    html(
-      <PhotoViewer
-        photo={row}
-        url="https://example.test/p1.jpg"
-        baby={baby}
-        canDelete={canDelete}
-        onClose={() => {}}
-      />,
-    );
-
-  it("is titled with the name; under the photo, the day and age, then the note", () => {
-    const out = viewer(
-      photo("p1", { title: "Biết lẫy", caption: "Ở nhà bà" }),
-      true,
-    );
-    expect(out).toContain("<dialog");
-    expect(out).toContain(">Biết lẫy</h2>");
-    expect(out).not.toContain(">01/11/2026</h2>");
-    const order = [
-      'src="https://example.test/p1.jpg"',
-      ">01/11/2026 · 1 tháng 22 ngày</p>",
-      ">Ở nhà bà</p>",
-    ].map((t) => out.indexOf(t));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-  });
-
-  it("without a name it is titled with the day, as before", () => {
-    const out = viewer(photo("p1"), true);
-    expect(out).toContain(">01/11/2026</h2>");
-    expect(out).toContain(">01/11/2026 · 1 tháng 22 ngày</p>");
-  });
-
-  it("with the right to change it: Sửa tên và ghi chú above a red Xóa ảnh", () => {
-    const out = viewer(photo("p1"), true);
-    const edit = out.indexOf(">Sửa tên và ghi chú</button>");
-    const remove = out.indexOf(">Xóa ảnh</button>");
-    expect(edit).toBeGreaterThan(-1);
-    expect(remove).toBeGreaterThan(edit);
-    expect(out).toContain("text-danger!");
-    expect(out).not.toContain(">Đóng</button>");
-    // It opens as a view: no form yet.
-    expect(out).not.toContain("<form");
-  });
-
-  // Spec 2026-12-24 Non-Goals: "Khi bé ốm" is unchanged. VisitsCard shows a
-  // prescription with this viewer.
-  it("a photo of a doctor's visit is shown as before: the day as title, no day-and-age line", () => {
-    const out = viewer(
-      photo("p1", { visit_id: "v1", caption: "Đơn thuốc" }),
-      false,
-    );
-    expect(out).toContain(">01/11/2026</h2>");
-    expect(out).not.toContain("tabular-nums");
-    expect(out).not.toContain("1 tháng 22 ngày");
-    expect(out).toContain(">Đơn thuốc</p>");
-    expect(out).not.toContain("Sửa tên và ghi chú");
-  });
-
-  it("a row that has no visit field at all is a memory: it keeps the line", () => {
-    const { visit_id: _, ...old } = photo("p1");
-    expect(viewer(old as PhotoRow, false)).toContain(
-      ">01/11/2026 · 1 tháng 22 ngày</p>",
-    );
-  });
-
-  it("without that right: neither button", () => {
-    const out = viewer(photo("p1", { title: "Biết lẫy" }), false);
-    expect(out).not.toContain("Sửa tên và ghi chú");
-    expect(out).not.toContain("Xóa ảnh");
-    expect(out).toContain(">Biết lẫy</h2>");
-  });
-});
-
-// Spec 2026-12-24 R67, R111.
-describe("B/G1: PhotoEditForm", () => {
-  const edit = (row: PhotoRow) =>
-    html(
-      <PhotoEditForm
-        photo={row}
-        baby={baby}
-        onDone={() => {}}
-        onCancel={() => {}}
-      />,
-    );
-
-  it("has the name and the note filled in, then Lưu and Hủy", () => {
-    const out = edit(photo("p1", { title: "Biết lẫy", caption: "Ở nhà bà" }));
-    expect(out).toMatch(
-      /Tên \(không bắt buộc\)<\/span><input class="[^"]*" maxLength="60" value="Biết lẫy"\/>/,
-    );
-    expect(out).toMatch(
-      /Ghi chú \(không bắt buộc\)<\/span><input class="[^"]*" maxLength="200" value="Ở nhà bà"\/>/,
-    );
-    expect(out.match(/<input /g)).toHaveLength(2);
-    expect(out).not.toContain('type="date"');
-    const save = out.indexOf(">Lưu</button>");
-    const cancel = out.indexOf(">Hủy</button>");
-    expect(save).toBeGreaterThan(-1);
-    expect(cancel).toBeGreaterThan(save);
-    expect(out).toMatch(/<button type="submit"[^>]*>Lưu<\/button>/);
-    expect(out).toMatch(/<button type="button"[^>]*>Hủy<\/button>/);
-  });
-
-  it("a photo with neither starts with two empty fields", () => {
-    const out = edit(photo("p1"));
-    expect(out.match(/value=""/g)).toHaveLength(2);
-  });
-
-  it("offline: the fields and Lưu are off under the needs-network note; Hủy still works", () => {
-    state.online = false;
-    const out = edit(photo("p1"));
-    expect(out).toMatch(
-      /^<div class="flex flex-col gap-3"><fieldset disabled=""/,
-    );
-    expect(out).toContain("Cần kết nối mạng để thay đổi các mục dưới đây.");
-    // Lưu is inside the disabled block, Hủy after it.
-    expect(out).toMatch(
-      />Lưu<\/button><\/form><\/fieldset><button type="button"[^>]*>Hủy<\/button><\/div>$/,
-    );
-    state.online = true;
-    const online = edit(photo("p1"));
-    expect(online).not.toMatch(/<fieldset disabled/);
-    expect(online).not.toContain("Cần kết nối mạng");
-  });
-});
-
-// Spec 2026-12-24 R66.
-describe("B/G1: viewedPhoto", () => {
-  const rows = [photo("p1"), photo("p2", { title: "Hai" })];
-
-  it("is the row the list has now for that id", () => {
-    expect(viewedPhoto(rows, "p2")).toBe(rows[1]);
-    const renamed = [rows[0], { ...rows[1], title: "Hai, tên mới" }];
-    expect(viewedPhoto(renamed, "p2")?.title).toBe("Hai, tên mới");
-  });
-
-  it("is nothing when no photo is open, or when the photo left the list", () => {
-    expect(viewedPhoto(rows, null)).toBeUndefined();
-    expect(viewedPhoto(rows, "p9")).toBeUndefined();
-    expect(viewedPhoto([], "p1")).toBeUndefined();
+    expect(page).not.toContain("<dialog");
+    expect(page).toContain(">Chưa có kỷ niệm nào.</p>");
   });
 });

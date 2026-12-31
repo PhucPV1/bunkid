@@ -97,10 +97,14 @@ export function storageLine(
     : `${photos} · đã dùng ${room(totalBytes)}`;
 }
 
+// The baby's age on a day. The day becomes a moment the way GrowthScreen does it.
+const ageOn = (dob: string, day: string) =>
+  formatAgeVi(dob, new Date(`${day}T05:00:00Z`));
+
 // Spec 2026-12-24 R65: the line under a memory's name, its day and the baby's
-// age on that day. The day becomes a moment the way GrowthScreen does it.
+// age on that day.
 export function memoryLine(dob: string, takenOn: string): string {
-  return `${formatDayFull(takenOn)} · ${formatAgeVi(dob, new Date(`${takenOn}T05:00:00Z`))}`;
+  return `${formatDayFull(takenOn)} · ${ageOn(dob, takenOn)}`;
 }
 
 // Spec 2026-12-24 R65: what a screen reader calls a memory.
@@ -215,6 +219,41 @@ export function foldRest<T>(
     shown: rest.slice(0, FOLDED_SQUARES),
     more: rest.length - (FOLDED_SQUARES - 1),
   };
+}
+
+// Spec 2026-12-31 R52, R53: where the book stands in the list as it is now: at
+// its photo, else at the one that took its place, else at the new last one.
+// null: no photo is left. `last`: where it stood before.
+export function bookIndex(
+  ids: readonly string[],
+  id: string,
+  last: number,
+): number | null {
+  if (ids.length === 0) return null;
+  const at = ids.indexOf(id);
+  return at >= 0 ? at : Math.min(last, ids.length - 1);
+}
+
+// Spec 2026-12-31 R44: the page in the middle of the strip. iOS lets it scroll
+// past both ends. `step`: from one page to the next, 0 before the first layout.
+export function pageAt(
+  scrollLeft: number,
+  step: number,
+  count: number,
+): number {
+  if (step <= 0) return 0;
+  return Math.max(0, Math.min(count - 1, Math.round(scrollLeft / step)));
+}
+
+// Spec 2026-12-31 R46, R47: the words under a photo. Without a name its age
+// stands large, and the line below has only the day.
+export function bookText(
+  dob: string,
+  photo: { title: string | null; taken_on: string },
+): { big: string; small: string } {
+  return photo.title
+    ? { big: photo.title, small: memoryLine(dob, photo.taken_on) }
+    : { big: ageOn(dob, photo.taken_on), small: formatDayFull(photo.taken_on) };
 }
 
 // Default "Ngày chụp": the EXIF capture day if the photo has one, otherwise the

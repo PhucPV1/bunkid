@@ -3,12 +3,15 @@ import type { PhotoCover } from "@/lib/supabase/rows";
 import { addDays, addMonths } from "./days";
 import {
   ageMonthsOn,
+  bookIndex,
+  bookText,
   defaultTakenOn,
   fitWithin,
   foldRest,
   memoryLabel,
   memoryLine,
   monthLabel,
+  pageAt,
   parsePhotoForm,
   parsePhotoText,
   PHOTO_BATCH,
@@ -249,6 +252,36 @@ describe("the months of the memory book", () => {
     expect(folded.map(({ shown }) => shown)).toEqual([0, 1, 8, 8, 8].map(rest));
     expect(folded.map(({ more }) => more)).toEqual([0, 0, 0, 2, 32]);
     expect(foldRest(rest(39), true)).toEqual({ shown: rest(39), more: 0 });
+  });
+});
+
+// Spec 2026-12-31 R44, R46, R47, R52, R53, T16, T17.
+describe("the pages of the memory book", () => {
+  it("C/C14: the book stays at its photo; when that is gone, at the one that took its place", () => {
+    const list = ["a", "b", "c", "d"];
+    expect(bookIndex(list, "c", 2)).toBe(2);
+    expect(bookIndex(["x", ...list], "c", 2)).toBe(3);
+    expect(bookIndex(["a", "c", "d"], "b", 1)).toBe(1);
+    expect(bookIndex(["a", "b", "c"], "d", 3)).toBe(2);
+    expect(bookIndex([], "a", 0)).toBeNull();
+  });
+
+  it("C/C15: the page in the middle of the strip, also past its two ends", () => {
+    const at = [-40, 164, 166, 660, 9999].map((left) => pageAt(left, 330, 5));
+    expect(at).toEqual([0, 0, 1, 2, 4]);
+    expect(pageAt(660, 0, 5)).toBe(0);
+  });
+
+  it("C/C16: the name over the day and the age; without a name the age, then the day alone", () => {
+    const photo = { title: "Ngồi vững", taken_on: "2026-12-20" };
+    expect(bookText("2026-08-15", photo)).toEqual({
+      big: "Ngồi vững",
+      small: "20/12/2026 · 4 tháng 5 ngày",
+    });
+    expect(bookText("2026-08-15", { ...photo, title: null })).toEqual({
+      big: "4 tháng 5 ngày",
+      small: "20/12/2026",
+    });
   });
 });
 

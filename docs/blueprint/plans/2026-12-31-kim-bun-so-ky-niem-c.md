@@ -226,12 +226,12 @@ export function PhotoBookView(props: {
 | C21 | trang có ba ảnh | bấm ảnh thứ hai trong lưới, vẽ lại; gọi `onZoom`, vẽ lại; bấm nút "Sổ kỷ niệm", vẽ lại | `PhotoBook` mở ở ảnh đó; `PhotoZoom` với tệp gốc của ảnh đó, nằm **ngoài** `<dialog>` của trang sổ; rồi không còn trang sổ, danh sách vẫn đủ | R41, R42, R77; T16 |
 | C22 | đang mở trang sổ | danh sách thành rỗng, vẽ lại | không còn trang sổ, có "Chưa có kỷ niệm nào." | R53 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photos.test.ts components/photos`
 Expected (not run here): G2 xanh, C14–C22 đỏ
 
-- [ ] **Step 2: Viết trang sổ, thay `PhotoViewer` ở `PhotosScreen`**
+- [x] **Step 2: Viết trang sổ, thay `PhotoViewer` ở `PhotosScreen`**
 
 Notes:
 
@@ -245,7 +245,7 @@ Notes:
 - Mỗi trang bọc bằng `memo`: vuốt qua một ảnh vẽ lại cả danh sách, có thể tới vài trăm trang.
 - Xóa `PhotoViewer`, `PhotoEditForm`, `viewedPhoto` và ba nhóm test của chúng (`photos.test.tsx`, "B/G1: PhotoViewer", "B/G1: PhotoEditForm", "B/G1: viewedPhoto"); B/C15 đổi thành C21.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules/photos.test.ts components/photos components/illness lib/themeGuard.test.ts & bun run typecheck; wait; git grep -nE "PhotoViewer|PhotoEditForm|viewedPhoto" -- components lib`
 Expected: mọi test xanh; `tsc` thoát 0; `git grep` không ra dòng nào
