@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { toVietnameseError } from "@/lib/data/errors";
 import {
   holdOrder,
   moveDay,
@@ -6,6 +7,7 @@ import {
   PICK_MAX,
   pickGroups,
   roomFor,
+  sentText,
 } from "./photoPick";
 
 const photo = (id: string, takenOn: string) => ({ id, takenOn });
@@ -84,4 +86,35 @@ describe("roomFor", () => {
     });
     expect(roomFor(30, files.slice(0, 2))).toEqual({ taken: [], skipped: 2 });
   });
+});
+
+// Spec 2026-12-31 R101, T25.
+describe("sentText", () => {
+  it("D/C24: how many were saved and how many were not, and what to do about it", () => {
+    const offline = "Mất kết nối mạng, thử lại sau.";
+    expect(sentText({ saved: 4, failed: 1 }, offline)).toBe(
+      "Đã lưu 4 ảnh. 1 ảnh chưa lưu được, kiểm tra mạng rồi thử lại.",
+    );
+    expect(sentText({ saved: 0, failed: 2 }, offline)).toBe(
+      "2 ảnh chưa lưu được, kiểm tra mạng rồi thử lại.",
+    );
+    expect(
+      sentText(
+        { saved: 1, failed: 2 },
+        "Bạn không có quyền thực hiện thao tác này",
+      ),
+    ).toBe(
+      "Đã lưu 1 ảnh. 2 ảnh chưa lưu được. Bạn không có quyền thực hiện thao tác này",
+    );
+  });
+
+  it.each(["Failed to fetch", "Load failed"])(
+    "D/C24: a dropped connection as a browser words it: %s",
+    (message) => {
+      const reason = toVietnameseError(new TypeError(message));
+      expect(sentText({ saved: 0, failed: 1 }, reason)).toBe(
+        "1 ảnh chưa lưu được, kiểm tra mạng rồi thử lại.",
+      );
+    },
+  );
 });

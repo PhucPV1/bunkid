@@ -6,6 +6,7 @@ import { FIELD_INPUT, FIELD_LABEL } from "@/components/quick/styles";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
+import { toVietnameseError } from "@/lib/data/errors";
 import { type NewPhoto, usePhotoActions } from "@/lib/data/photos";
 import { useOnline } from "@/lib/hooks/useOnline";
 import { type Picked, readPick } from "@/lib/photoPick";
@@ -17,6 +18,7 @@ import {
   type PickGroup,
   pickGroups,
   roomFor,
+  sentText,
 } from "@/lib/rules/photoPick";
 import { memoryLine, parsePhotoText } from "@/lib/rules/photos";
 import { vnDateString } from "@/lib/rules/time";
@@ -40,6 +42,8 @@ type AddPhotosViewProps = {
   notes: readonly string[];
   // Why the photos could not be saved.
   problem: string | null;
+  // What is here is what the last save could not send (R101).
+  retry: boolean;
   // Changing it clears the file input.
   inputKey: number;
   onPick: (files: File[]) => void;
@@ -66,6 +70,7 @@ export function AddPhotosView({
   online,
   notes,
   problem,
+  retry,
   inputKey,
   onPick,
   onChoose,
@@ -87,7 +92,7 @@ export function AddPhotosView({
     <Sheet
       open
       onClose={onClose}
-      title={count > 0 ? `Thêm ${count} ảnh` : "Thêm ảnh"}
+      title={count > 0 ? `${retry ? "Còn" : "Thêm"} ${count} ảnh` : "Thêm ảnh"}
       dirty={order.length > 0}
       footer={
         <div className="flex flex-col gap-2">
@@ -101,13 +106,15 @@ export function AddPhotosView({
               {`Đang đọc ảnh ${reading.k}/${reading.n}…`}
             </p>
           )}
-          <PickButton
-            key={inputKey}
-            label={started ? "Chọn thêm ảnh" : "Chọn ảnh"}
-            main={!started}
-            disabled={!online || busy || reading !== null}
-            onPick={onPick}
-          />
+          {!retry && (
+            <PickButton
+              key={inputKey}
+              label={started ? "Chọn thêm ảnh" : "Chọn ảnh"}
+              main={!started}
+              disabled={!online || busy || reading !== null}
+              onPick={onPick}
+            />
+          )}
           {started && (
             <Button
               block
@@ -117,7 +124,9 @@ export function AddPhotosView({
             >
               {saving
                 ? `Đang lưu ${saving.k}/${saving.n}…`
-                : `Lưu ${count} ảnh vào sổ`}
+                : retry
+                  ? "Thử lại"
+                  : `Lưu ${count} ảnh vào sổ`}
             </Button>
           )}
         </div>
@@ -127,6 +136,7 @@ export function AddPhotosView({
         <div className="flex flex-col gap-1.5">
           {problem && (
             <p
+              ref={showAlert}
               role="alert"
               className="rounded-[16px] bg-danger-soft px-3.5 py-3 text-[15px] leading-[21px] text-danger-ink"
             >
@@ -187,6 +197,11 @@ export function AddPhotosView({
       </OnlineOnly>
     </Sheet>
   );
+}
+
+// The alert is above the photos, and the list may be scrolled down to its end.
+function showAlert(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
 }
 
 // Spec 2026-12-31 R94, R95: a square chooses its photo; the X on its corner, a
@@ -365,6 +380,7 @@ export function AddPhotosSheet({
   const [held, setHeld] = useState<readonly string[] | null>(null);
   const [notes, setNotes] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [retry, setRetry] = useState(false);
   // What must stop or be let go when the sheet goes away.
   const gone = useRef(false);
   const sending = useRef<AbortController | null>(null);
@@ -432,6 +448,10 @@ export function AddPhotosSheet({
         : chosen.id,
     );
     drop(photo);
+    if (order.length > 1) return;
+    // R95: without photos it is the sheet as it opened.
+    setProblem(null);
+    setRetry(false);
   }
 
   function write(words: Partial<Pick<Picked, "title" | "caption">>) {
@@ -445,6 +465,7 @@ export function AddPhotosSheet({
   function save() {
     if (order.length === 0 || !online || reading || saving) return;
     setProblem(null);
+    setNotes([]);
     const sends: NewPhoto[] = [];
     for (const { id, file, thumb, takenOn, title, caption } of order) {
       const text = parsePhotoText({ title, caption });
@@ -473,7 +494,12 @@ export function AddPhotosSheet({
       {
         onSuccess: (sent) => {
           setSaving(null);
-          if (sent.failed === 0) onClose();
+          if (sent.failed === 0) {
+            onClose();
+            return;
+          }
+          setRetry(true);
+          setProblem(sentText(sent, toVietnameseError(sent.error)));
         },
       },
     );
@@ -490,6 +516,7 @@ export function AddPhotosSheet({
       online={online}
       notes={notes}
       problem={problem}
+      retry={retry}
       inputKey={inputKey}
       onPick={(files) => void pick(files)}
       onChoose={setChosenId}

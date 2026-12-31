@@ -1,3 +1,5 @@
+import { CONNECTION_LOST } from "@/lib/data/errors";
+
 // Spec 2026-12-31 §7.8: the photos of the "Thêm ảnh" sheet, before they are sent.
 
 // `key` is the id of the group's first photo: it stays when the group takes
@@ -62,4 +64,17 @@ export function roomFor<T>(
 ): { taken: T[]; skipped: number } {
   const taken = files.slice(0, Math.max(0, PICK_MAX - have));
   return { taken, skipped: files.length - taken.length };
+}
+
+// Spec 2026-12-31 R101: what a save did when some photos did not go up. `reason`:
+// what toVietnameseError says of the last one.
+export function sentText(
+  { saved, failed }: { saved: number; failed: number },
+  reason: string,
+): string {
+  const done = saved > 0 ? `Đã lưu ${saved} ảnh. ` : "";
+  const left = `${failed} ảnh chưa lưu được`;
+  return reason === CONNECTION_LOST
+    ? `${done}${left}, kiểm tra mạng rồi thử lại.`
+    : `${done}${left}. ${reason}`;
 }

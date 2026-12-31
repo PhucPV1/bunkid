@@ -6,6 +6,9 @@ export class PermissionDeniedError extends Error {
 }
 
 const PERMISSION = "Bạn không có quyền thực hiện thao tác này";
+// What toVietnameseError says of a dropped connection, for a caller that has its
+// own words for one.
+export const CONNECTION_LOST = "Mất kết nối mạng, thử lại sau.";
 
 export function toVietnameseError(e: unknown): string {
   if (e instanceof PermissionDeniedError) return PERMISSION;
@@ -15,7 +18,7 @@ export function toVietnameseError(e: unknown): string {
       : "";
   // supabase-js reports fetch failures as an error object, not a thrown TypeError.
   if (/failed to fetch|network|load failed/i.test(message))
-    return "Mất kết nối mạng, thử lại sau.";
+    return CONNECTION_LOST;
   if (/last_owner/.test(message))
     return "Gia đình phải còn ít nhất một chủ gia đình.";
   if (typeof e === "object" && e !== null && "code" in e) {

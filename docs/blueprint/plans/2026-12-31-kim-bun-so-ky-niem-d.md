@@ -277,18 +277,18 @@ Expected: mọi test xanh; `tsc` thoát 0
 | C25 | ba ảnh, ảnh hai có tên "A"; lượt lưu xong với ảnh hai lỗi vì rớt mạng | vẽ lại | phiếu "Còn 1 ảnh"; câu của C24 trong khối `role="alert"` `bg-danger-soft text-danger-ink`; ảnh hai đang được chọn, còn tên "A"; nút chính "Thử lại"; không có "Chọn thêm ảnh" | R101; T25 |
 | C26 | như C25 | sửa tên thành "B", "Thử lại", lần này xong | `uploadMany` nhận đúng một ảnh, cùng `id` với lần trước, tên "B"; câu báo mất trong lúc lưu; rồi `onClose` | R101, R19 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photoPick.test.ts components/photos/addphotos.test.tsx`
 Expected (not run here): C24–C26 đỏ
 
-- [ ] **Step 2: Hiện kết quả của lượt lưu**
+- [x] **Step 2: Hiện kết quả của lượt lưu**
 
 Notes:
 
 - Nhận ra mất mạng bằng câu mà `toVietnameseError` trả, xuất thành một hằng trong `lib/data/errors.ts`; đừng dò lại chữ của lỗi lần thứ hai. Safari ghi "Load failed", Chrome ghi "Failed to fetch": hàm đó đã biết cả hai.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules lib/data components/photos & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -408,3 +408,4 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 - **2026-12-31, đẩy riêng Task 1:** người dùng chọn đẩy riêng. Trước khi đẩy đã thử trên trang thật với Supabase cục bộ, bằng phiếu cũ: `cut("answer", 1)` cho `{"rows":1,"files":2,"rowsWithoutFile":0,"filesWithoutRow":0}`, sửa tên rồi gửi lại thì vẫn một dòng, mang tên mới. `main` ở `5780752`, Vercel `success`.
 - **2026-12-31, Task 2:** đúng plan; C4–C14 đỏ trước, G2 xanh. Quyết định vì plan không nói: "Chọn ảnh" và "Chọn thêm ảnh" cùng nằm ở chân phiếu, trên nút lưu, như bản vẽ; dòng "Đang đọc ảnh…" cũng ở đó nên cuộn tới đâu cũng thấy. Trong lúc đọc, nút lưu ghi số ảnh đã đọc xong và không chọn thêm được. Trong lúc lưu, tiêu đề giữ số ảnh lúc bấm, như chữ `n` của nút.
 - **2026-12-31, Task 3:** C15–C23 đỏ trước, rồi xanh. Thêm ngoài plan, để đúng R93: đổi ngày của một nhóm sang trước ngày của nhóm khác thì React dời cả khối trên trang, ô ngày mất tiêu điểm và lịch đóng, dù `key` không đổi. Nay lúc lịch đang mở các nhóm đứng yên (`holdOrder`), đóng lịch mới xếp lại; hai test `D/R93`. Quyết định khác: chữ dài quá mức (ô nhập đã chặn sẵn) thì không gửi gì và báo câu của `parsePhotoText`, test `D/R94`; hai câu báo của R97, R98 nằm ở chân phiếu. Để ý: hai nhóm đã nhập làm một thì không tách lại được bằng "Đổi ngày", đúng như R93 viết.
+- **2026-12-31, Task 4:** đúng plan; C24–C26 đỏ trước. Quyết định vì plan không nói: trong lúc "Thử lại" đang gửi, tiêu đề vẫn là "Còn {b} ảnh"; bỏ hết ảnh lỗi bằng X thì phiếu về như lúc mới mở; câu báo lỗi nằm trên cùng như bản vẽ nên khi hiện ra nó tự cuộn vào tầm mắt; bấm lưu thì hai câu báo của R97, R98 mất.

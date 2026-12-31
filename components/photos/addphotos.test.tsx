@@ -62,6 +62,7 @@ const viewProps = (over: Partial<ViewProps> = {}): ViewProps => ({
   online: state.online,
   notes: [],
   problem: null,
+  retry: false,
   inputKey: 0,
   onPick: vi.fn(),
   onChoose: vi.fn(),
@@ -487,6 +488,79 @@ describe("AddPhotosSheet", () => {
     await add.pick(photo("n29", "2026-12-14"));
     expect(notes()).toEqual([]);
     expect(titleOf(add.draw())).toBe("Thêm 30 ảnh");
+
+    // Saving makes them go too: they are not about what is saved.
+    await add.pick(photo("n30", "2026-12-14"));
+    expect(notes()).toHaveLength(1);
+    add.props().onSave();
+    expect(notes()).toEqual([]);
+  });
+});
+
+// Spec 2026-12-31 R101, T25.
+describe("AddPhotosSheet: photos that were not saved", () => {
+  // Three photos, the second one named "A"; it is the only one that fails.
+  const failOne = async () => {
+    const add = sheet();
+    await add.pick(...three);
+    add.press("Ảnh 2");
+    add.type("text", 0, "A");
+    add.props().onSave();
+    const job = lastJob();
+    expect(job.photos.map(({ id }) => id)).toEqual(["q", "p", "r"]);
+    job.onSaved("q");
+    job.onSaved("r");
+    finish({
+      saved: 2,
+      failed: 1,
+      error: { message: "TypeError: Failed to fetch", code: "" },
+    });
+    return { add, first: job.photos[1] };
+  };
+  const alertOf = (page: string) =>
+    /<p role="alert" class="([^"]*)">([^<]*)<\/p>/.exec(page);
+
+  it("D/C25: stay in the sheet with their words, and the sheet says what happened", async () => {
+    const { add } = await failOne();
+    const page = add.draw();
+    expect(add.onClose).not.toHaveBeenCalled();
+    expect(titleOf(page)).toBe("Còn 1 ảnh");
+    const [, classes, words] = alertOf(page) ?? [];
+    expect(words).toBe(
+      "Đã lưu 2 ảnh. 1 ảnh chưa lưu được, kiểm tra mạng rồi thử lại.",
+    );
+    expect(classes.split(" ")).toEqual(
+      expect.arrayContaining(["bg-danger-soft", "text-danger-ink"]),
+    );
+    expect(tilesOf(page)).toHaveLength(1);
+    expect(add.chosen()).toBe("p");
+    expect(add.field("text", 0)?.value).toBe("A");
+    expect(buttonOf(page, "Thử lại")).not.toContain("disabled=");
+    expect(page).not.toContain("Chọn thêm ảnh");
+    expect(page).not.toContain('type="file"');
+    expect(page).not.toContain("vào sổ");
+  });
+
+  it("D/C26: Thử lại sends only those, under the same id, with the words as they are now", async () => {
+    const { add, first } = await failOne();
+    add.type("text", 0, "B");
+    add.props().onSave();
+    expect(uploadMany).toHaveBeenCalledTimes(2);
+    expect(lastJob().photos).toEqual([{ ...first, title: "B" }]);
+    const sending = add.draw();
+    expect(alertOf(sending)).toBeNull();
+    expect(titleOf(sending)).toBe("Còn 1 ảnh");
+    expect(buttonOf(sending, "Đang lưu 1/1…")).toContain('disabled=""');
+    expect(sending).not.toContain("Chọn thêm ảnh");
+    lastJob().onSaved("p");
+    finish({ saved: 1, failed: 0, error: undefined });
+    expect(add.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("D/C25: taken out instead, the sheet starts over", async () => {
+    const { add } = await failOne();
+    add.press("Bỏ ảnh 1 ra");
+    expect(add.draw()).toBe(sheetAtFirst());
   });
 });
 
