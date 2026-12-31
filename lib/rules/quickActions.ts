@@ -20,6 +20,15 @@ export type QuickAction =
       group: QuickActionGroup;
       category: LogType;
       instant: InstantType;
+    }
+  // Spec 2026-12-30 R61: the sheet "Phản ứng sau ăn", which is no quick entry:
+  // it needs the foods of the last meals.
+  | {
+      key: string;
+      label: string;
+      kind: "reaction";
+      group: QuickActionGroup;
+      category: LogType;
     };
 
 // Spec 2026-11-19 §5.4: the "+" sheet draws one titled block per group, in this
@@ -180,21 +189,35 @@ export const QUICK_ACTIONS: QuickAction[] = [
   },
 ];
 
+// Spec 2026-12-30 R61.
+const REACTION: QuickAction = {
+  key: "reaction",
+  label: "Phản ứng",
+  kind: "reaction",
+  group: "other",
+  category: "reaction",
+};
+
 // Spec 2026-12-30 R31: where the phase of Ăn dặm is open a meal is logged every
 // day, so in the "+" sheet Ăn dặm sits in "Ghi nhanh", right after Thay tã.
+// R61: there Phản ứng is a tile too, right after Triệu chứng.
 // QUICK_ACTIONS itself never changes: the home page's timer row reads it.
-function withSolidsInQuick(): QuickAction[] {
+function openActions(): QuickAction[] {
   const solids = QUICK_ACTIONS.find((action) => action.key === "solids");
   if (!solids) return QUICK_ACTIONS;
   const moved: QuickAction = { ...solids, group: "quick" };
   return QUICK_ACTIONS.filter((action) => action !== solids).flatMap(
-    (action) => (action.key === "diaper" ? [action, moved] : [action]),
+    (action) => {
+      if (action.key === "diaper") return [action, moved];
+      if (action.key === "symptom") return [action, REACTION];
+      return [action];
+    },
   );
 }
-const OPEN_QUICK_ACTIONS = withSolidsInQuick();
+const OPEN_QUICK_ACTIONS = openActions();
 
-// R31: the actions of the "+" sheet. open: Ăn dặm sits in "Ghi nhanh", right
-// after Thay tã. Not open: QUICK_ACTIONS itself.
+// R31, R61: the actions of the "+" sheet. open: Ăn dặm sits in "Ghi nhanh",
+// right after Thay tã, and Phản ứng in "Khác". Not open: QUICK_ACTIONS itself.
 export function quickActionsFor(open: boolean): QuickAction[] {
   return open ? OPEN_QUICK_ACTIONS : QUICK_ACTIONS;
 }

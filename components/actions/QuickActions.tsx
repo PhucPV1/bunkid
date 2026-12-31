@@ -17,6 +17,7 @@ import { StopAtSheet } from "@/components/home/StopAtSheet";
 import { SymptomDaySheet } from "@/components/quick/SymptomDaySheet";
 import { useToast } from "@/components/ui/Toast";
 import { MealSheet } from "@/components/weaning/MealSheet";
+import { ReactionSheet } from "@/components/weaning/ReactionSheet";
 import { toVietnameseError } from "@/lib/data/errors";
 import { cacheHasLog } from "@/lib/data/logCache";
 import {
@@ -43,6 +44,11 @@ import {
   type QuickActionGroup,
 } from "@/lib/rules/quickActions";
 import type { InstantType, QuickValues } from "@/lib/rules/quickEntry";
+import {
+  foodsOfMeal,
+  recentFoods,
+  type ReactionChoice,
+} from "@/lib/rules/reaction";
 import { ageDays } from "@/lib/rules/time";
 import {
   nextBreastSide,
@@ -123,6 +129,10 @@ export function InstantSheet({
   );
 }
 
+// Spec 2026-12-30 R57: where the sheet "Phản ứng sau ăn" is asked for: about a
+// meal, by the id of its log, or about one food.
+export type ReactionFrom = { meal: string } | { food: ReactionChoice };
+
 export type QuickActionsValue = {
   running: RunningLog[];
   // The running timers as full rows, for the tab bar's timer tile
@@ -135,6 +145,11 @@ export type QuickActionsValue = {
   pressTimer: (button: TimerButton) => void;
   stopTimer: (log: LogRow) => void;
   openInstant: (type: InstantType, initial?: QuickValues) => void;
+  // Spec 2026-12-30 R57: opens "Phản ứng sau ăn". About a meal: its foods, the
+  // new ones chosen; about a food: that food, chosen; left out: the foods of
+  // the last 48 hours, none chosen. From onClick call `() => openReaction()`,
+  // or the event is taken for where it comes from.
+  openReaction: (from?: ReactionFrom) => void;
   // The "+" action sheet (spec §6.3), open from any page inside the provider.
   actionSheetOpen: boolean;
   // Spec 2026-11-19 §5.4: the groups it shows; all three when left out. From
@@ -195,6 +210,11 @@ export function QuickActionsProvider({
   const [heldToast, setHeldToast] = useState<UndoToast | null>(null);
   const [late, setLate] = useState(false);
   const [stopAt, setStopAt] = useState<LogRow | null>(null);
+  // Spec 2026-12-30 R57: what the open sheet "Phản ứng sau ăn" offers.
+  const [reaction, setReaction] = useState<{
+    foods: ReactionChoice[];
+    chosen: string[];
+  } | null>(null);
   // Only the phase: the two queries of Ăn dặm belong to the sheets that open
   // (spec 2026-12-30 R18).
   const weaningOpen = useWeaningPhase(baby.dob, member.role) === "open";
@@ -272,6 +292,18 @@ export function QuickActionsProvider({
     else toast(item.message);
   }
 
+  // R57, R117: worked out once, when the sheet opens, from the 72 hours of logs
+  // at hand: a log that comes in meanwhile must not move the chips. A meal
+  // that was just deleted has no food to offer any more.
+  function reactionStart(from?: ReactionFrom) {
+    if (from === undefined)
+      return { foods: recentFoods(rows, new Date()), chosen: [] };
+    if ("food" in from) return { foods: [from.food], chosen: [from.food.key] };
+    const meal = rows.find((row) => row.id === from.meal);
+    const { foods, fresh } = foodsOfMeal(meal?.details);
+    return { foods, chosen: fresh };
+  }
+
   const value: QuickActionsValue = {
     running,
     runningRows: rows.filter((row) => row.ended_at === null),
@@ -298,6 +330,7 @@ export function QuickActionsProvider({
         { onSuccess: () => afterStop(log, new Date()) },
       ),
     openInstant: (type, initial) => setSheet({ type, initial }),
+    openReaction: (from) => setReaction(reactionStart(from)),
     actionSheetOpen: actionSheet.open,
     actionSheetGroups: actionSheet.groups,
     openActionSheet: (groups) => dispatchActionSheet({ type: "open", groups }),
@@ -322,6 +355,16 @@ export function QuickActionsProvider({
           rows={rows}
           onSaved={(saved) => showUndo(instantToast(saved))}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {reaction && (
+        <ReactionSheet
+          babyId={baby.id}
+          userId={userId}
+          foods={reaction.foods}
+          chosen={reaction.chosen}
+          onSaved={(saved) => showUndo(instantToast(saved))}
+          onClose={() => setReaction(null)}
         />
       )}
       {late && (

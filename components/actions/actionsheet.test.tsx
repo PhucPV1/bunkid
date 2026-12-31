@@ -247,7 +247,7 @@ describe("QuickActionGrid and the phase of Ăn dặm", () => {
     expect(tileLabels(quick)).toEqual(["Bú bình", "Thay tã", "Thuốc", "Tắm"]);
   });
 
-  it("B4a C7: with `weaningOpen`, Ghi nhanh has five tiles with Ăn dặm third and Khác has four without it", () => {
+  it("B4a C7: with `weaningOpen`, Ghi nhanh has five tiles with Ăn dặm third and Khác has five others", () => {
     const html = renderToStaticMarkup(
       <QuickActionGrid running={[]} onPick={() => {}} weaningOpen />,
     );
@@ -264,9 +264,10 @@ describe("QuickActionGrid and the phase of Ăn dặm", () => {
       "Tắm",
     ]);
     expect(other).toContain('<div class="grid grid-cols-4 gap-2">');
-    expect(other.match(/<button/g)).toHaveLength(4);
+    expect(other.match(/<button/g)).toHaveLength(5);
     expect(tileLabels(other)).toEqual([
       "Triệu chứng",
+      "Phản ứng",
       "Nhiệt độ",
       "Uống nước",
       "Ghi chú",
@@ -279,7 +280,7 @@ describe("QuickActionGrid and the phase of Ăn dặm", () => {
     expect(solids).toContain(artMark("solids"));
     // The timers and the count of tiles are as before.
     expect(timers.match(/<button/g)).toHaveLength(5);
-    expect(html.match(/<button/g)).toHaveLength(14);
+    expect(html.match(/<button/g)).toHaveLength(15);
     expect(html.match(/>Ăn dặm<\/span>/g)).toHaveLength(1);
   });
 
@@ -302,7 +303,7 @@ describe("QuickActionGrid and the phase of Ăn dặm", () => {
     );
   });
 
-  it("B4a C9: with `weaningOpen`, a sheet of Khác alone has four tiles and no Ăn dặm", () => {
+  it("B4a C9: with `weaningOpen`, a sheet of Khác alone has five tiles and no Ăn dặm", () => {
     const html = renderToStaticMarkup(
       <QuickActionGrid
         running={[]}
@@ -312,14 +313,34 @@ describe("QuickActionGrid and the phase of Ăn dặm", () => {
       />,
     );
     expect(titlesOf(html)).toEqual(["Khác"]);
-    expect(html.match(/<button/g)).toHaveLength(4);
+    expect(html.match(/<button/g)).toHaveLength(5);
     expect(tileLabels(html)).toEqual([
       "Triệu chứng",
+      "Phản ứng",
       "Nhiệt độ",
       "Uống nước",
       "Ghi chú",
     ]);
     expect(html).not.toContain("Ăn dặm");
+  });
+
+  // Spec 2026-12-30 R61, R107 (T9).
+  it("E1/C6: with `weaningOpen`, the second tile of Khác is Phản ứng in the orange of Ăn dặm and reports its own kind of action; without, it is not there", () => {
+    const onPick = vi.fn();
+    const grid = (weaningOpen?: true) =>
+      QuickActionGrid({ running: [], onPick, weaningOpen });
+    const [other] = sectionsOf(renderToStaticMarkup(grid(true)));
+    expect(tileLabels(other)).toHaveLength(5);
+    const tile = other.split("<button")[2];
+    expect(tile).toContain(">Phản ứng</span>");
+    expect(tile).toContain("rounded-full bg-cat-solids/15 text-cat-solids");
+    expect(tile).toContain(artMark("symptom"));
+    const [section] = hostElements(grid(true), "section");
+    (hostElements(section, "button")[1].props.onClick as () => void)();
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ key: "reaction", kind: "reaction" }),
+    );
+    expect(renderToStaticMarkup(grid())).not.toContain("Phản ứng");
   });
 });
 

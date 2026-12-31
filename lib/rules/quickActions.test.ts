@@ -134,8 +134,8 @@ describe("quickActionsFor", () => {
     const before = structuredClone(QUICK_ACTIONS);
     const open = quickActionsFor(true);
     expect(open).not.toBe(QUICK_ACTIONS);
-    expect(open).toHaveLength(14);
-    expect(new Set(open.map((a) => a.key)).size).toBe(14);
+    expect(open).toHaveLength(15);
+    expect(new Set(open.map((a) => a.key)).size).toBe(15);
     expect(labelsOf(open, "quick")).toEqual([
       "Bú bình",
       "Thay tã",
@@ -145,6 +145,7 @@ describe("quickActionsFor", () => {
     ]);
     expect(labelsOf(open, "other")).toEqual([
       "Triệu chứng",
+      "Phản ứng",
       "Nhiệt độ",
       "Uống nước",
       "Ghi chú",
@@ -153,8 +154,11 @@ describe("quickActionsFor", () => {
     expect(open.filter((a) => a.group === "timer")).toEqual(
       QUICK_ACTIONS.slice(0, 5),
     );
-    // Every other entry is the original too; Ăn dặm differs in its group alone.
-    for (const action of open.filter((a) => a.key !== "solids"))
+    // Every other entry is the original too; Ăn dặm differs in its group alone,
+    // and Phản ứng (R61) is there in the open phase only.
+    for (const action of open.filter(
+      (a) => a.key !== "solids" && a.key !== "reaction",
+    ))
       expect(QUICK_ACTIONS, action.key).toContain(action);
     expect(open.find((a) => a.key === "solids")).toEqual({
       ...byKey("solids"),
@@ -166,6 +170,27 @@ describe("quickActionsFor", () => {
       label: "Ăn dặm",
       group: "other",
     });
+  });
+
+  // Spec 2026-12-30 R61, R107 (T9).
+  it("E1/C5: Phản ứng is the second of Khác where the phase is open, and nowhere else", () => {
+    const other = quickActionsFor(true).filter((a) => a.group === "other");
+    expect(other.map((a) => a.label)).toEqual([
+      "Triệu chứng",
+      "Phản ứng",
+      "Nhiệt độ",
+      "Uống nước",
+      "Ghi chú",
+    ]);
+    expect(other[1]).toStrictEqual({
+      key: "reaction",
+      label: "Phản ứng",
+      kind: "reaction",
+      group: "other",
+      category: "reaction",
+    });
+    expect(quickActionsFor(false)).toBe(QUICK_ACTIONS);
+    expect(QUICK_ACTIONS.map((a) => a.key)).not.toContain("reaction");
   });
 });
 

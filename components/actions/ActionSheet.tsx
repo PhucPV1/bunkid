@@ -25,9 +25,9 @@ import { useQuickActions } from "./QuickActions";
 // 84 px tiles, four to a row. Every label stays on one line at 375 px.
 // Spec 2026-11-26 §3.3: tile labels are 11 px, so the longest one, "Triệu chứng",
 // keeps clear of the tile's edge at 375 px; the timer row keeps 12 px.
-// Spec 2026-12-30 R31: where the phase of Ăn dặm is open, Ăn dặm is a tile of
-// "Ghi nhanh"; its five tiles fall on two rows of the same grid. The phase
-// comes as a prop: this component has no hook.
+// Spec 2026-12-30 R31, R61: where the phase of Ăn dặm is open, Ăn dặm is a tile
+// of "Ghi nhanh" and Phản ứng one of "Khác"; the five tiles of each fall on two
+// rows of the same grid. The phase comes as a prop: this component has no hook.
 export function QuickActionGrid({
   running,
   onPick,
@@ -218,6 +218,8 @@ export function ActionSheet({
       onPick={(action) => {
         onClose();
         if (action.kind === "timer") actions.pressTimer(action.button);
+        // Spec 2026-12-30 R57: with the foods of the last 48 hours.
+        else if (action.kind === "reaction") actions.openReaction();
         else actions.openInstant(action.instant);
       }}
     />
