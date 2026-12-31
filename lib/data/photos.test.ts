@@ -232,7 +232,7 @@ describe("uploadPhoto with a small copy", () => {
   };
   const DENIED = { code: "42501", message: "denied" };
 
-  it("A/G2: a photo of a visit, without one, is the same two calls as before", async () => {
+  it("A/G2, D/G1: a photo of a visit, without one, is the same two calls as before", async () => {
     await uploadPhoto({ ...memory, visitId: "v1" });
     expect(names()).toEqual(["upload", "insert"]);
     const [upload, insert] = db.calls;
@@ -336,7 +336,7 @@ describe("uploadPhoto with an id", () => {
   };
   const again = { ...memory, id: U, thumb: THUMB };
 
-  it("A/G4: without an id nothing changes: a file that is there is an error, and any failed row takes its file away", async () => {
+  it("A/G4, D/G1: without an id nothing changes: a file that is there is an error, and any failed row takes its file away", async () => {
     const visit = { ...memory, visitId: "v1" };
     db.results = [failed(FILE_THERE)];
     await expect(uploadPhoto(visit)).rejects.toBe(FILE_THERE);

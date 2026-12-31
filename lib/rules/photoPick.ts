@@ -62,7 +62,7 @@ export function roomFor<T>(
   have: number,
   files: readonly T[],
 ): { taken: T[]; skipped: number } {
-  const taken = files.slice(0, Math.max(0, PICK_MAX - have));
+  const taken = files.slice(0, PICK_MAX - have);
   return { taken, skipped: files.length - taken.length };
 }
 

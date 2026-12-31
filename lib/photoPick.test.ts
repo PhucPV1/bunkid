@@ -63,7 +63,7 @@ afterEach(() => {
 
 // Spec 2026-12-31 R91, R98, T24.
 describe("readPick", () => {
-  it("D/C5: takes the day of the photo and its small copy, which is also its preview; a file that is no picture gives null", async () => {
+  it("D/C3, D/C5: takes the day of the photo and its small copy, which is also its preview; a file that is no picture gives null", async () => {
     const camera = await readPick(files.camera, DOB, NOW);
     const plain = await readPick(files.plain, DOB, NOW);
     expect(drawn.map(({ side }) => side)).toEqual([480, 480]);

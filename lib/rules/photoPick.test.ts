@@ -66,6 +66,7 @@ describe("holdOrder", () => {
 describe("nextPick", () => {
   it("D/C16: the photo after it, or the one before the last; none when it was the only one", () => {
     expect(nextPick(["a", "b", "c"], "a")).toBe("b");
+    expect(nextPick(["a", "b", "c"], "b")).toBe("c");
     expect(nextPick(["a", "b", "c"], "c")).toBe("b");
     expect(nextPick(["a"], "a")).toBeNull();
   });

@@ -212,6 +212,9 @@ describe("AddPhotosView", () => {
     const save = buttonsOf(first).filter(([name]) => name.startsWith("Lưu"));
     expect(save).toHaveLength(1);
     expect(save[0][1]).toContain('disabled=""');
+    expect(/<input type="file"[^>]*>/.exec(first)?.[0]).toContain(
+      'disabled=""',
+    );
 
     const more = view({ ...picked, reading: { k: 1, n: 2 } }).page;
     expect(more).toContain(">Đang đọc ảnh 1/2…</p>");
@@ -264,6 +267,11 @@ describe("AddPhotosView", () => {
       ">Cần kết nối mạng để thay đổi các mục dưới đây.</p>",
     );
     expect(tilesOf(off)).toHaveLength(3);
+    // OnlineOnly shows its disabled fields at half strength; the day field, which
+    // lies over "Đổi ngày", never shows.
+    const days = off.match(/<input type="date"[^>]*>/g) ?? [];
+    expect(days).toHaveLength(2);
+    for (const day of days) expect(day).toContain("opacity-0!");
     expect(buttonOf(page, "Lưu 3 ảnh vào sổ")).toContain('disabled=""');
     expect(/<input type="file"[^>]*>/.exec(page)?.[0]).toContain('disabled=""');
   });
@@ -335,6 +343,7 @@ describe("AddPhotosSheet", () => {
     job.onStart(1);
     const left = add.draw();
     expect(tilesOf(left)).toHaveLength(1);
+    expect(titleOf(left)).toBe("Thêm 2 ảnh");
     expect(left).toContain('src="blob:p"');
     expect(buttonOf(left, "Đang lưu 2/2…")).toBeDefined();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:q");
@@ -342,6 +351,25 @@ describe("AddPhotosSheet", () => {
     expect(add.onClose).not.toHaveBeenCalled();
     finish({ saved: 2, failed: 0, error: undefined });
     expect(add.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("D/C14: Lưu does nothing offline, while photos are read, or a second time", async () => {
+    const add = sheet();
+    const [p, q] = three;
+    await add.pick(p);
+    state.online = false;
+    add.props().onSave();
+    state.online = true;
+    let read = (_: Picked) => {};
+    readPick.mockReturnValueOnce(new Promise((done) => (read = done)));
+    add.props().onPick([q.file]);
+    add.props().onSave();
+    expect(uploadMany).not.toHaveBeenCalled();
+    read(q);
+    await vi.waitFor(() => expect(add.props().reading).toBeNull());
+    add.props().onSave();
+    add.props().onSave();
+    expect(uploadMany).toHaveBeenCalledOnce();
   });
 
   // Spec 2026-12-31 R94, T24.
@@ -460,6 +488,27 @@ describe("AddPhotosSheet", () => {
     expect(titleOf(add.draw())).toBe("Thêm 5 ảnh");
   });
 
+  it("D/C22: a newer photo does not take the place of the chosen one, though nobody pressed it", async () => {
+    const add = sheet();
+    await add.pick(three[0]);
+    await add.pick(photo("s", "2026-12-24"));
+    expect(add.chosen()).toBe("p");
+
+    // Also while the first pick is still being read and words are typed.
+    keptState.reset();
+    const other = sheet();
+    let read = (_: Picked) => {};
+    readPick.mockResolvedValueOnce(three[0]);
+    readPick.mockReturnValueOnce(new Promise((done) => (read = done)));
+    other.props().onPick([three[0].file, three[1].file]);
+    await vi.waitFor(() => expect(other.chosen()).toBe("p"));
+    other.type("text", 0, "A");
+    read(three[1]);
+    await vi.waitFor(() => expect(other.props().reading).toBeNull());
+    expect(other.chosen()).toBe("p");
+    expect(other.field("text", 0)?.value).toBe("A");
+  });
+
   // Spec 2026-12-31 R97, R98, T24.
   it("D/C23: 30 photos at most, and a file that is no picture is left out: the sheet says both, until the next pick", async () => {
     const add = sheet();
@@ -541,7 +590,7 @@ describe("AddPhotosSheet: photos that were not saved", () => {
     expect(page).not.toContain("vào sổ");
   });
 
-  it("D/C26: Thử lại sends only those, under the same id, with the words as they are now", async () => {
+  it("D/C3, D/C26: Thử lại sends only those, under the same id, with the words as they are now", async () => {
     const { add, first } = await failOne();
     add.type("text", 0, "B");
     add.props().onSave();

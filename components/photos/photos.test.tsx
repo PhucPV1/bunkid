@@ -143,7 +143,7 @@ beforeEach(() => {
 });
 
 // Spec 2026-12-24 R62, R65, R68.
-describe("C/G2: PhotosScreen", () => {
+describe("C/G2, D/G2: PhotosScreen", () => {
   it("B/G1: is titled Sổ kỷ niệm, goes back to Lớn lên, and has the Thêm pill in its header", () => {
     const page = screen();
     expect(page).toContain(">Sổ kỷ niệm</h1>");
@@ -189,7 +189,7 @@ describe("C/G2: PhotosScreen", () => {
 });
 
 // Spec 2026-12-31 R30–R32, R39, R40.
-describe("C/G2: the room the photos take, and a page with nothing to show yet", () => {
+describe("C/G2, D/G2: the room the photos take, and a page with nothing to show yet", () => {
   const three = [photo("p1"), photo("p2"), photo("p3")];
   const LAST = /<p class="([^"]*)">([^<]*)<\/p><\/main>$/;
   const FAILED = {
@@ -280,7 +280,7 @@ describe("C/G2: the room the photos take, and a page with nothing to show yet", 
 });
 
 // Spec 2026-12-31 R8, R17, R33, R36, R38.
-describe("C/G2: the months of the memory book", () => {
+describe("C/G2, D/G2: the months of the memory book", () => {
   // Months 4, 4, 3, 3 and 0. Only the second photo has a name.
   const five = [
     photo("p1", { taken_on: "2026-12-30" }),

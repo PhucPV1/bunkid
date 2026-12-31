@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 
 // Spec 2026-12-31 §7.5, T16.
-describe("PhotoBookView", () => {
+describe("D/G2: PhotoBookView", () => {
   it("C/C17: a full-screen dialog; one page a photo on a snapping strip; only the photo and its two neighbours load", () => {
     const page = view();
     const dialog = /<dialog[^>]*>/.exec(page)?.[0];
