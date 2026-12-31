@@ -9,7 +9,6 @@ export const JPEG_QUALITY = 0.8;
 export const THUMB_SIDE = 480;
 export const THUMB_QUALITY = 0.75;
 export const MAX_PHOTO_BYTES = 5_242_880; // the check on photos.size_bytes
-export const QUOTA_BYTES = 1024 ** 3;
 export const WARN_BYTES = 900 * 1024 ** 2;
 export const BLOCK_BYTES = 1000 * 1024 ** 2;
 
@@ -68,26 +67,34 @@ export function photoLink(
 export type Usage = {
   level: "ok" | "warn" | "full";
   text: string;
-  percent: number;
 };
 
-const mb = (bytes: number) =>
-  new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
-    bytes / 1024 ** 2,
-  );
+const whole = (value: number) =>
+  new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(value);
+const room = (bytes: number) => `${whole(bytes / 1024 ** 2)} MB / 1 GB`;
 
 export function usage(totalBytes: number): Usage {
-  const percent = Math.min(100, (totalBytes / QUOTA_BYTES) * 100);
-  const text = `Đã dùng ${mb(totalBytes)} MB / 1 GB`;
+  const text = `Đã dùng ${room(totalBytes)}`;
   if (totalBytes >= BLOCK_BYTES)
     return {
       level: "full",
-      percent,
       text: `${text}. Đã đầy, không tải thêm ảnh được; xóa bớt ảnh cũ.`,
     };
   if (totalBytes >= WARN_BYTES)
-    return { level: "warn", percent, text: `${text}. Sắp đầy dung lượng.` };
-  return { level: "ok", percent, text };
+    return { level: "warn", text: `${text}. Sắp đầy dung lượng.` };
+  return { level: "ok", text };
+}
+
+// Spec 2026-12-31 R32: the last line of the memory book. undefined: the room the
+// photos take is not known yet.
+export function storageLine(
+  count: number,
+  totalBytes: number | undefined,
+): string {
+  const photos = `${whole(count)} ảnh`;
+  return totalBytes === undefined
+    ? photos
+    : `${photos} · đã dùng ${room(totalBytes)}`;
 }
 
 // Spec 2026-12-24 R65: the line under a memory's name, its day and the baby's

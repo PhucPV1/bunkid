@@ -24,18 +24,12 @@ import {
   parsePhotoText,
   photoLink,
   photoMonths,
+  storageLine,
   usage,
 } from "@/lib/rules/photos";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { AddMemorySheet } from "./AddMemorySheet";
 import { MonthBlock } from "./MonthBlock";
-
-const BAR = {
-  // accent is dark brown at night (1.69:1 on the track); accent-text stays visible in every theme.
-  ok: "bg-accent-text",
-  warn: "bg-warn",
-  full: "bg-danger",
-} as const;
 
 // Spec 2026-12-31 §7.4: the Sổ kỷ niệm page, the photos by month of age.
 export function PhotosScreen({
@@ -77,28 +71,28 @@ export function PhotosScreen({
           )
         }
       />
-      <section className="flex flex-col gap-1.5 px-1">
-        <div className="h-2 overflow-hidden rounded-full bg-line">
-          <div
-            className={`h-full rounded-full ${BAR[used.level]}`}
-            style={{ width: `${used.percent}%` }}
-          />
-        </div>
-        <p
-          role={used.level === "ok" ? undefined : "status"}
-          className={`text-[13px] ${used.level === "ok" ? "text-muted" : "text-danger"}`}
-        >
+      {used.level !== "ok" && (
+        <p role="status" className="px-1 text-[13px] text-danger">
           {used.text}
         </p>
-      </section>
+      )}
       {photos.isPending && photos.fetchStatus === "paused" ? (
         <p className="px-1 text-[15px] text-muted">Cần mạng để tải ảnh.</p>
       ) : photos.isPending ? (
-        <div className="flex flex-col gap-4">
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="aspect-[5/4] rounded-[28px]" />
-          ))}
-        </div>
+        [0, 1].map((month) => (
+          <div key={month} className="flex flex-col gap-1.5">
+            <Skeleton className="aspect-square rounded-[26px]" />
+            <div className="grid grid-cols-4 gap-1.5">
+              {[0, 1, 2, 3].map((square) => (
+                // "!": the block's own 16 px would win over a smaller corner.
+                <Skeleton
+                  key={square}
+                  className="aspect-square rounded-[14px]!"
+                />
+              ))}
+            </div>
+          </div>
+        ))
       ) : photos.isError && !photos.data ? (
         <ErrorCard
           message={toVietnameseError(photos.error)}
@@ -117,6 +111,11 @@ export function PhotosScreen({
             onOpen={(photo) => setOpenId(photo.id)}
           />
         ))
+      )}
+      {rows.length > 0 && (
+        <p className="px-1 text-center text-[13px] text-muted">
+          {storageLine(rows.length, total.data)}
+        </p>
       )}
       {adding && (
         <AddMemorySheet baby={baby} onClose={() => setAdding(false)} />

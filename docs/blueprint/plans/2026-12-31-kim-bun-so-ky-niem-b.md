@@ -226,12 +226,12 @@ Expected: mọi test xanh; `tsc` thoát 0; `git grep -n MemoryCard -- components
 | C21 | danh sách rỗng, 900 MB | vẽ trang | có câu báo và "Chưa có kỷ niệm nào."; không có dòng "… ảnh" ở cuối | R31, R32; T12 |
 | C22 | đang tải, chưa có gì | vẽ trang | hai khối, mỗi khối một khung vuông `rounded-[26px]` rồi một hàng `grid-cols-4` có bốn khung vuông `rounded-[14px]`; không còn `aspect-[5/4]`; không có dòng cuối | R39; T14 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photos.test.ts components/photos/photos.test.tsx`
 Expected (not run here): G2, G3 xanh; C18–C22 đỏ
 
-- [ ] **Step 2: Bỏ thanh, thêm câu báo, dòng cuối và khung chờ**
+- [x] **Step 2: Bỏ thanh, thêm câu báo, dòng cuối và khung chờ**
 
 Notes:
 
@@ -239,7 +239,7 @@ Notes:
 - Bảng màu `BAR` và trường `percent` không còn ai dùng: xóa.
 - Ba test cũ của `photos.test.tsx` nói về thanh dung lượng, kho đầy có `bg-danger`, và khung chờ `aspect-[5/4]`: thay bằng C19, C20, C22.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules/photos.test.ts components/photos components/illness & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -330,3 +330,8 @@ Expected: chỉ có dòng thêm, không dòng nào bị xóa
 ---
 
 ## Execution Log
+
+- **2026-12-31, Task 1:** đúng plan. C1–C15 đỏ trước khi viết mã, C16, C17 và G1 xanh. Một thay đổi nhỏ ngoài danh sách tệp: `photoBatches` (`lib/rules/photos.ts`) nay nhận `readonly T[]`, vì `usePhotoLinks` nhận danh sách `readonly`. Thêm một test thứ hai mang tên B/C3 cho câu "cùng một tệp có hai đường dẫn thì lấy cái mới hơn" ở phần Notes. G1 và G2 mang tên bằng cách thêm số vào tên test hoặc nhóm test cũ, không đổi câu mong đợi nào ngoài hai chỗ `percent`.
+- **2026-12-31, Task 2, Step 1:** `Expected` ghi G2 xanh; thật ra nó đỏ cho tới khi trường `percent` bị xóa, vì `toEqual` so cả đối tượng. `Expected` ghi C21 đỏ; thật ra nó xanh trên mã cũ, vì trang cũ cũng hiện câu báo khi danh sách rỗng. Thêm vào C21 một câu "không còn thanh dung lượng" thì nó đỏ đúng lý do; phá thử điều kiện của dòng cuối trang thì C21 cũng đỏ.
+- **2026-12-31, Task 2, Step 2:** xóa thêm hằng `QUOTA_BYTES`: chỉ `percent` dùng nó. Bốn ô chờ nhỏ viết là `rounded-[14px]!`, vì lớp gốc `rounded-[16px]` của `Skeleton` đứng sau trong CSS và sẽ thắng.
+- **2026-12-31, ngoài plan:** phá thử 28 chỗ trong `MonthBlock.tsx`, `PhotosScreen.tsx`, `lib/data/photos.ts`, `lib/rules/photos.ts` và `app/globals.css`, test bắt đủ 28.

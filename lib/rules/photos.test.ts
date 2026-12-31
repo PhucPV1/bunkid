@@ -17,6 +17,7 @@ import {
   photoMonths,
   photoPath,
   photoPaths,
+  storageLine,
   thumbPath,
   usage,
 } from "./photos";
@@ -81,10 +82,9 @@ describe("the small copy of a photo", () => {
 });
 
 describe("usage (spec §6.14)", () => {
-  it("warns from 900 MB and blocks from 1000 MB", () => {
+  it("B/G2: warns from 900 MB and blocks from 1000 MB", () => {
     expect(usage(250 * MB)).toEqual({
       level: "ok",
-      percent: (250 / 1024) * 100,
       text: "Đã dùng 250 MB / 1 GB",
     });
     expect(usage(900 * MB).level).toBe("warn");
@@ -92,7 +92,15 @@ describe("usage (spec §6.14)", () => {
       "Đã dùng 900 MB / 1 GB. Sắp đầy dung lượng.",
     );
     expect(usage(1000 * MB).level).toBe("full");
-    expect(usage(2000 * MB).percent).toBe(100);
+  });
+
+  // Spec 2026-12-31 R32.
+  it("B/C18: storageLine counts the photos, and says what they take once that is known", () => {
+    expect(storageLine(16, 6 * MB)).toBe("16 ảnh · đã dùng 6 MB / 1 GB");
+    expect(storageLine(1, undefined)).toBe("1 ảnh");
+    expect(storageLine(1234, 900 * MB)).toBe(
+      "1.234 ảnh · đã dùng 900 MB / 1 GB",
+    );
   });
 });
 

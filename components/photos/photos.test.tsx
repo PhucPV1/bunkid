@@ -17,7 +17,7 @@ import {
 const state = vi.hoisted(() => ({
   photos: {} as Record<string, unknown>,
   covers: {} as Record<string, unknown>,
-  usage: 0,
+  usage: 0 as number | undefined,
   links: {} as Record<string, string>,
   online: true,
 }));
@@ -139,14 +139,6 @@ describe("PhotosScreen", () => {
     );
   });
 
-  it("keeps the usage bar and its line right under the header", () => {
-    const page = screen();
-    expect(page).toContain("h-2 overflow-hidden rounded-full bg-line");
-    expect(page).toContain("bg-accent-text");
-    expect(page.indexOf("</header>")).toBeLessThan(page.indexOf("bg-line"));
-    expect(page.indexOf("bg-line")).toBeLessThan(page.indexOf("aspect-[5/4]"));
-  });
-
   it("B/G1: has no form on the page any more: nothing is open until Thêm is pressed", () => {
     state.photos = loaded([photo("p1")]);
     const page = screen();
@@ -154,23 +146,6 @@ describe("PhotosScreen", () => {
     expect(page).not.toContain("Tải ảnh lên");
     expect(page).not.toContain("<dialog");
     expect(page).not.toContain("<form");
-  });
-
-  it("a full store has no Thêm pill, and says so in its line", () => {
-    state.usage = 1000 * MB;
-    const page = screen();
-    expect(page).not.toContain("Thêm kỷ niệm");
-    expect(page).not.toContain("bg-accent px-4");
-    expect(page).toContain('role="status"');
-    expect(page).toContain("bg-danger");
-  });
-
-  it("loading: two card-sized blocks, no grid of squares", () => {
-    const page = screen();
-    expect(page.match(/aspect-\[5\/4\] rounded-\[28px\]/g)).toHaveLength(2);
-    expect(page).not.toContain("aspect-square");
-    expect(page).not.toContain("grid-cols-3");
-    expect(usePhotoLinks.mock.calls).toEqual([[[]]]);
   });
 
   it("B/G1: offline at start and after an error: the words they had before", () => {
@@ -194,6 +169,97 @@ describe("PhotosScreen", () => {
     expect(page).toContain(">Chưa có kỷ niệm nào.</p>");
     expect(page).toContain(`d="${ICON_PATHS.image}"`);
     expect(page).not.toContain("Chưa có ảnh nào");
+  });
+});
+
+// Spec 2026-12-31 R30–R32, R39, R40.
+describe("the room the photos take, and a page with nothing to show yet", () => {
+  const three = [photo("p1"), photo("p2"), photo("p3")];
+  const LAST = /<p class="([^"]*)">([^<]*)<\/p><\/main>$/;
+  const FAILED = {
+    data: undefined,
+    isPending: false,
+    isError: true,
+    error: new Error("boom"),
+    fetchStatus: "idle",
+  };
+
+  it("B/G3: waiting for a network, failed, or empty: the words they had before", () => {
+    state.photos = { ...LOADING, fetchStatus: "paused" };
+    expect(screen()).toContain(">Cần mạng để tải ảnh.</p>");
+    state.photos = FAILED;
+    expect(screen()).toContain(">Thử lại</button>");
+    state.photos = loaded([]);
+    expect(screen()).toContain(">Chưa có kỷ niệm nào.</p>");
+  });
+
+  it("B/C19: no bar any more; the page ends with the count and the room it takes", () => {
+    state.photos = loaded(three);
+    state.usage = 6 * MB;
+    const page = screen();
+    expect(page).not.toContain("h-2 overflow-hidden");
+    expect(page).not.toContain('role="status"');
+    const [, classes, words] = LAST.exec(page) ?? [];
+    expect(words).toBe("3 ảnh · đã dùng 6 MB / 1 GB");
+    for (const name of ["text-[13px]", "text-muted", "text-center"])
+      expect(classes.split(" ")).toContain(name);
+  });
+
+  it("B/C20: unknown, nearly full and full: the line, the warning under the header, and Thêm", () => {
+    state.photos = loaded(three);
+    state.usage = undefined;
+    const unknown = screen();
+    expect(LAST.exec(unknown)?.[2]).toBe("3 ảnh");
+    expect(unknown).not.toContain('role="status"');
+    expect(unknown).toContain("Thêm kỷ niệm");
+
+    const warning = (page: string) => {
+      const found = /<p role="status" class="([^"]*)">([^<]*)<\/p>/.exec(page);
+      expect(found?.[1].split(" ")).toContain("text-danger");
+      expect(page.indexOf("</header>")).toBeLessThan(found?.index ?? -1);
+      expect(found?.index).toBeLessThan(page.indexOf("<section"));
+      return found?.[2];
+    };
+    state.usage = 900 * MB;
+    const nearly = screen();
+    expect(warning(nearly)).toBe("Đã dùng 900 MB / 1 GB. Sắp đầy dung lượng.");
+    expect(nearly).toContain("Thêm kỷ niệm");
+
+    state.usage = 1000 * MB;
+    const full = screen();
+    expect(warning(full)).toBe(
+      "Đã dùng 1.000 MB / 1 GB. Đã đầy, không tải thêm ảnh được; xóa bớt ảnh cũ.",
+    );
+    expect(full).not.toContain("Thêm kỷ niệm");
+  });
+
+  it("B/C21: a nearly full store warns on an empty list too, which has no last line", () => {
+    state.photos = loaded([]);
+    state.usage = 900 * MB;
+    const page = screen();
+    expect(page).toContain("Sắp đầy dung lượng.</p>");
+    expect(page).not.toContain("h-2 overflow-hidden");
+    expect(page).toContain(">Chưa có kỷ niệm nào.</p>");
+    expect(page).not.toMatch(/\d ảnh/);
+    expect(LAST.exec(page)).toBeNull();
+  });
+
+  it("B/C22: loading: two months of grey blocks, each a large square over a row of four", () => {
+    const page = screen();
+    const squares = [
+      ...page.matchAll(
+        /<div aria-hidden="true" class="([^"]*aspect-square[^"]*)"/g,
+      ),
+    ].map(([, classes]) => /rounded-\[(?:26|14)px\]/.exec(classes)?.[0]);
+    const month = [
+      "rounded-[26px]",
+      ...Array.from({ length: 4 }, () => "rounded-[14px]"),
+    ];
+    expect(squares).toEqual([...month, ...month]);
+    expect(page.match(/grid-cols-4/g)).toHaveLength(2);
+    expect(page).not.toContain("aspect-[5/4]");
+    expect(page).not.toContain(" ảnh");
+    expect(usePhotoLinks.mock.calls).toEqual([[[]]]);
   });
 });
 
