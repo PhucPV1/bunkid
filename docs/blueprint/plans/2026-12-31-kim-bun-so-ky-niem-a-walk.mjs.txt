@@ -1,0 +1,79 @@
+// Walk of plan A on the LOCAL Supabase only, run from the root of the repo.
+// Usage: bun walk.mjs setup | page-add | check | page-delete | page-clean | clean
+// setup and the three page- commands print a line to run in the page of localhost:3917.
+import { createRequire } from "node:module";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const require = createRequire(process.cwd() + "/package.json");
+const { createClient } = require("@supabase/supabase-js");
+const env = JSON.parse(execFileSync("bunx", ["supabase", "status", "-o", "json"], { stdio: ["ignore", "pipe", "ignore"] }).toString());
+if (!/^http:\/\/127\.0\.0\.1:/.test(env.API_URL)) throw new Error("not the local Supabase");
+const quiet = { auth: { persistSession: false } };
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, quiet);
+const FILE = new URL("./walk-state.json", import.meta.url).pathname;
+const must = ({ data, error }) => { if (error) throw error; return data; };
+// These three run in the page, not here.
+async function pageAdd() {
+  const wait = (f) => new Promise((ok, no) => { const t0 = Date.now(); const k = setInterval(() => { const v = f(); if (v) { clearInterval(k); ok(v); } else if (Date.now() - t0 > 15000) { clearInterval(k); no(new Error("timeout")); } }, 100); });
+  const btn = (t) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === t || b.getAttribute("aria-label") === t);
+  btn("Thêm kỷ niệm").click();
+  const input = await wait(() => document.querySelector("dialog[open] input[type=file]"));
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 1600;
+  const g = c.getContext("2d");
+  for (let i = 0; i < 400; i++) { g.fillStyle = `hsl(${i * 7} 70% 60%)`; g.fillRect((i % 20) * 60, Math.floor(i / 20) * 80, 60, 80); }
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.95));
+  const dt = new DataTransfer(); dt.items.add(new File([blob], "thu.jpg", { type: "image/jpeg" }));
+  input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  const name = await wait(() => document.querySelector('dialog[open] input[maxlength="60"]'));
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, "Ảnh thử");
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  btn("Tải ảnh lên").click();
+  await wait(() => document.querySelector("main button.glass img")?.naturalWidth);
+  return document.querySelectorAll("main button.glass").length;
+}
+async function pageDelete() {
+  window.confirm = () => true;
+  const wait = (f) => new Promise((ok, no) => { const t0 = Date.now(); const k = setInterval(() => { const v = f(); if (v) { clearInterval(k); ok(v); } else if (Date.now() - t0 > 15000) { clearInterval(k); no(new Error("timeout")); } }, 100); });
+  document.querySelector("main button.glass").click();
+  (await wait(() => [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent.trim() === "Xóa ảnh"))).click();
+  await wait(() => document.querySelectorAll("main button.glass").length === 0);
+  return document.querySelector("main").innerText.includes("Chưa có kỷ niệm nào.");
+}
+async function pageClean() {
+  if (location.host !== "localhost:3917") return "wrong page";
+  localStorage.clear();
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  for (const k of await caches.keys()) await caches.delete(k);
+  for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name);
+  return "clean page";
+}
+
+const [cmd] = process.argv.slice(2);
+if (cmd === "page-add") console.log(`await (${pageAdd})()`);
+else if (cmd === "page-delete") console.log(`await (${pageDelete})()`);
+else if (cmd === "page-clean") console.log(`await (${pageClean})()`);
+else if (cmd === "setup") {
+  const email = `walk-${Date.now()}@example.com`, password = crypto.randomUUID();
+  const { user } = must(await admin.auth.admin.createUser({ email, password, email_confirm: true }));
+  const s = { user: user.id, family: crypto.randomUUID(), baby: crypto.randomUUID() };
+  must(await admin.from("families").insert({ id: s.family, name: "Nhà thử" }));
+  must(await admin.from("family_members").insert({ family_id: s.family, email, user_id: s.user, role: "owner", display_name: "Thử" }));
+  must(await admin.from("babies").insert({ id: s.baby, family_id: s.family, name: "Bé thử", dob: "2026-08-15", sex: "female" }));
+  writeFileSync(FILE, JSON.stringify(s));
+  // Run in the page of localhost:3917: signs the made-up user in, on the local server.
+  console.log(`await fetch("${env.API_URL}/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: "${env.ANON_KEY}", "Content-Type": "application/json" }, body: JSON.stringify({ email: "${email}", password: "${password}" }) }).then((r) => r.json()).then((s) => { localStorage.setItem("sb-127-auth-token", JSON.stringify(s)); return Boolean(s.access_token); })`);
+} else {
+  const s = JSON.parse(readFileSync(FILE, "utf8")), dir = `${s.family}/${s.baby}`;
+  const files = must(await admin.storage.from("photos").list(dir)) ?? [];
+  if (cmd === "check") {
+    const rows = must(await admin.from("photos").select("id, storage_path, size_bytes, title").eq("baby_id", s.baby));
+    const bytes = files.reduce((sum, f) => sum + f.metadata.size, 0);
+    console.log(JSON.stringify({ rows: rows.length, files: files.map((f) => f.name.replace(/^[0-9a-f-]{36}/, "<id>")).sort(), sameSize: rows.reduce((sum, r) => sum + r.size_bytes, 0) === bytes, title: rows[0]?.title ?? null }));
+  } else if (cmd === "clean") {
+    if (files.length) must(await admin.storage.from("photos").remove(files.map((f) => `${dir}/${f.name}`)));
+    must(await admin.from("families").delete().eq("id", s.family));
+    must(await admin.auth.admin.deleteUser(s.user));
+    rmSync(FILE);
+    console.log("clean");
+  }
+}
