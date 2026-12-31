@@ -4,6 +4,8 @@ import { catalogueChoices } from "./meal";
 import {
   buildReaction,
   foodsOfMeal,
+  reactionAsk,
+  reactionAskText,
   recentFoods,
   type ReactionChoice,
 } from "./reaction";
@@ -152,5 +154,111 @@ describe("buildReaction", () => {
       expect(
         built.ok && detailsSchemas.reaction.safeParse(built.details).success,
       ).toBe(true);
+  });
+});
+
+// A meal of the foods named, those with a star new to the baby, under its own
+// id; and a reaction to one food.
+const mealWith = (id: string, startedAt: string, ...foods: string[]) => ({
+  ...logAt(startedAt, "solids", {
+    items: foods.map((food) =>
+      food.endsWith("*")
+        ? { id: food.slice(0, -1), fresh: true }
+        : { id: food },
+    ),
+    amount: "some",
+  }),
+  id,
+});
+const reactionTo = (food: string, startedAt: string) =>
+  logAt(startedAt, "reaction", { foods: [{ id: food }], signs: ["rash"] });
+
+// Spec 2026-12-30 R59, R60 (T19): the card on Hôm nay that asks after a meal
+// with a new food.
+describe("reactionAsk", () => {
+  const A = mealWith("a", ago(3), "trung*", "chao");
+  const MEALS = [
+    mealWith("b", ago(5), "bi_do*"),
+    A,
+    mealWith("c", ago(1), "chao"),
+  ];
+
+  it("E1/C15: asks about the latest meal of the day that had a new food, and names the new ones only", () => {
+    const ask = { mealId: "a", startedAt: ago(3), foods: "trứng" };
+    expect(reactionAsk(MEALS, NOW)).toStrictEqual(ask);
+    expect(reactionAsk([...MEALS].reverse(), NOW)).toStrictEqual(ask);
+    expect(reactionAsk([], NOW)).toBeNull();
+    expect(reactionAsk([MEALS[2]], NOW)).toBeNull();
+  });
+
+  it("E1/C16: a meal is asked about for 24 hours, the last minute included", () => {
+    expect(reactionAsk([mealWith("a", ago(24), "trung*")], NOW)).toMatchObject({
+      mealId: "a",
+    });
+    expect(reactionAsk([mealWith("a", ago(24, 1), "trung*")], NOW)).toBeNull();
+  });
+
+  it("E1/C17: a reaction to a new food of that meal, since the meal, answers it, and no older meal is asked about instead", () => {
+    expect(
+      reactionAsk([...MEALS, reactionTo("trung", ago(3))], NOW),
+    ).toBeNull();
+    expect(
+      reactionAsk([...MEALS, reactionTo("trung", ago(1))], NOW),
+    ).toBeNull();
+    // Another food of the meal, a reaction from before it, and a log this
+    // build cannot read answer nothing.
+    for (const log of [
+      reactionTo("chao", ago(1)),
+      reactionTo("trung", ago(4)),
+      logAt(ago(1), "reaction", { foods: [{ id: "trung" }], signs: [] }),
+    ])
+      expect(reactionAsk([...MEALS, log], NOW)).toMatchObject({ mealId: "a" });
+  });
+
+  it("E1/C18: a food of the family's own is asked about too, one the catalogue no longer has is not", () => {
+    const meal = (...items: object[]) => ({
+      ...logAt(ago(2), "solids", { items, amount: "some" }),
+      id: "a",
+    });
+    const gone = { id: "mon_da_bo", fresh: true };
+    const egg = { id: "trung", fresh: true };
+    expect(
+      reactionAsk([meal(egg, { ...PACK, fresh: true }, gone)], NOW)?.foods,
+    ).toBe("trứng, bột gói gạo sữa");
+    expect(reactionAsk([meal(gone)], NOW)).toBeNull();
+    // Any new food answers for the meal, the family's own too.
+    const answer = logAt(ago(1), "reaction", {
+      foods: [{ own: PACK.own, name: PACK.name }],
+      signs: ["vomit"],
+    });
+    expect(
+      reactionAsk([meal(egg, { ...PACK, fresh: true }), answer], NOW),
+    ).toBeNull();
+  });
+});
+
+describe("reactionAskText", () => {
+  it("E1/C19: the title names the baby and the foods, the line under it when the meal was", () => {
+    const ask = { mealId: "a", foods: "trứng" };
+    expect(
+      reactionAskText(
+        { ...ask, startedAt: "2026-12-30T02:10:00.000Z" },
+        "Bun",
+        NOW,
+      ),
+    ).toStrictEqual({
+      title: "Bun vừa thử trứng lần đầu",
+      sub: "Lúc 09:10. Từ đó đến giờ bé có nổi mẩn, nôn hay gì lạ không?",
+    });
+    expect(
+      reactionAskText(
+        { ...ask, startedAt: "2026-12-29T13:30:00.000Z" },
+        "Bun",
+        NOW,
+      ),
+    ).toStrictEqual({
+      title: "Bun vừa thử trứng lần đầu",
+      sub: "Lúc 20:30 hôm qua. Từ đó đến giờ bé có nổi mẩn, nôn hay gì lạ không?",
+    });
   });
 });

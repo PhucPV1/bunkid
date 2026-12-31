@@ -1,6 +1,6 @@
 import { foodById } from "@/lib/content/foods";
 import { WEANING } from "@/lib/content/weaning";
-import type { LogLike } from "./describeLog";
+import { lowerNames, type LogLike } from "./describeLog";
 import {
   detailsSchemas,
   foodKey,
@@ -8,6 +8,7 @@ import {
   type ReactionDetails,
   type ReactionFood,
 } from "./logDetails";
+import { formatVnTime, vnDateString } from "./time";
 import { HOUR_MS } from "./typedTime";
 
 // Spec 2026-12-30 R57: a food the sheet "Phản ứng sau ăn" offers: its key
@@ -89,4 +90,66 @@ export function buildReaction({
   return detailsSchemas.reaction.safeParse(details).success
     ? { ok: true, details }
     : { ok: false, message: "Chọn tối đa 10 món" };
+}
+
+// R59: the meal Hôm nay asks about. foods: the names of its new foods in
+// lower case, joined by ", ".
+export type ReactionAsk = { mealId: string; startedAt: string; foods: string };
+
+const ASK_MS = 24 * HOUR_MS;
+
+// R59: of the meals with a new food that started in the last 24 hours, the
+// latest; null when there is none, or when a reaction to one of its new foods
+// has started since. Only that one meal is looked at: once it is answered, no
+// older one is asked about in its place.
+export function reactionAsk(
+  logs: readonly (LogLike & { id: string })[],
+  now: Date,
+): ReactionAsk | null {
+  let since = now.getTime() - ASK_MS;
+  let meal: { id: string; startedAt: string; tried: ReactionChoice[] } | null =
+    null;
+  for (const log of logs) {
+    const at = Date.parse(log.started_at);
+    if (log.type !== "solids" || at < since) continue;
+    const { foods, fresh } = foodsOfMeal(log.details);
+    const tried = foods.filter((choice) => fresh.includes(choice.key));
+    if (tried.length === 0) continue;
+    since = at;
+    meal = { id: log.id, startedAt: log.started_at, tried };
+  }
+  if (!meal) return null;
+  const { id, startedAt, tried } = meal;
+  const answered = logs.some((log) => {
+    if (log.type !== "reaction" || Date.parse(log.started_at) < since)
+      return false;
+    const reaction = detailsSchemas.reaction.safeParse(log.details);
+    return (
+      reaction.success &&
+      reaction.data.foods.some((food) =>
+        tried.some((choice) => choice.key === foodKey(food)),
+      )
+    );
+  });
+  if (answered) return null;
+  return {
+    mealId: id,
+    startedAt,
+    foods: lowerNames(tried.map((choice) => choice.name)),
+  };
+}
+
+// R60: the two lines of that card. A meal it asks about started today or
+// yesterday.
+export function reactionAskText(
+  ask: ReactionAsk,
+  babyName: string,
+  now: Date,
+): { title: string; sub: string } {
+  const at = new Date(ask.startedAt);
+  const day = vnDateString(at) === vnDateString(now) ? "" : " hôm qua";
+  return {
+    title: `${babyName} vừa thử ${ask.foods} lần đầu`,
+    sub: `Lúc ${formatVnTime(at)}${day}. Từ đó đến giờ bé có nổi mẩn, nôn hay gì lạ không?`,
+  };
 }

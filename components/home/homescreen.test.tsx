@@ -28,12 +28,16 @@ const state = vi.hoisted(() => ({
   // The baby's illness episodes (useEpisodes) and the open one's logs.
   episodes: { data: undefined } as { data: EpisodeRow[] | undefined },
   rangeLogs: { data: undefined } as { data: LogRow[] | undefined },
-  // Times kept on the device, by key.
-  stored: {} as Record<string, number>,
+  // Times kept on the device, by key; undefined is one not read yet. And the
+  // keys that were asked for.
+  stored: {} as Record<string, number | undefined>,
+  storedAsked: [] as string[],
   // What HomeScreen handed to the banners and to the episode cards.
   banners: null as Record<string, unknown> | null,
   card: null as Record<string, unknown> | null,
   reminder: null as Record<string, unknown> | null,
+  // What it handed to the card that asks after a new food.
+  ask: null as Record<string, unknown> | null,
   // The "Quên dừng?" handlers it gave to the yellow banners and the timer rows.
   forgot: [] as [string, () => void][],
   // The text button it put beside the "Bấm giờ" title.
@@ -45,6 +49,7 @@ const state = vi.hoisted(() => ({
 }));
 const openActionSheet = vi.hoisted(() => vi.fn());
 const openInstant = vi.hoisted(() => vi.fn());
+const openReaction = vi.hoisted(() => vi.fn());
 const openLate = vi.hoisted(() => vi.fn());
 const openStopAt = vi.hoisted(() => vi.fn());
 const showUndo = vi.hoisted(() => vi.fn());
@@ -81,10 +86,13 @@ vi.mock("@/lib/data/illness", () => ({
 }));
 // The hook reads the device after the first render; here it has been read.
 vi.mock("@/lib/hooks/useStoredTime", () => ({
-  useStoredTime: (key: string | null) => ({
-    at: key === null ? null : (state.stored[key] ?? null),
-    mark: (now: Date) => markStored(key, now),
-  }),
+  useStoredTime: (key: string | null) => {
+    if (key !== null) state.storedAsked.push(key);
+    return {
+      at: key !== null && key in state.stored ? state.stored[key] : null,
+      mark: (now: Date) => markStored(key, now),
+    };
+  },
 }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => toast }));
 vi.mock("@/lib/data/realtime", () => ({ useLogsRealtime: () => {} }));
@@ -99,6 +107,7 @@ vi.mock("@/components/actions/QuickActions", () => ({
     pressTimer: () => {},
     stopTimer: () => {},
     openInstant,
+    openReaction,
     openActionSheet,
     openLate,
     openStopAt,
@@ -186,6 +195,16 @@ vi.mock("./EpisodeHomeCards", async (importOriginal) => {
     },
   };
 });
+vi.mock("./ReactionAskCard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./ReactionAskCard")>();
+  type Props = Parameters<typeof actual.ReactionAskCard>[0];
+  return {
+    ReactionAskCard: (props: Props) => {
+      state.ask = props;
+      return actual.ReactionAskCard(props);
+    },
+  };
+});
 vi.mock("@/components/sync/SyncBar", () => ({
   SyncPill: ({ userId }: { userId: string }) => <p>pill:{userId}</p>,
   SyncNotice: () => <p>notice</p>,
@@ -270,14 +289,17 @@ beforeEach(() => {
   state.episodes = { data: undefined };
   state.rangeLogs = { data: undefined };
   state.stored = {};
+  state.storedAsked = [];
   state.banners = null;
   state.card = null;
   state.reminder = null;
+  state.ask = null;
   state.forgot = [];
   state.link = null;
   for (const mock of [
     openActionSheet,
     openInstant,
+    openReaction,
     openLate,
     openStopAt,
     startEpisode,
@@ -669,10 +691,16 @@ describe("HomeScreen and the six tiles of Ghi nhanh", () => {
 // Spec 2026-12-30 R18, R43, R44, §5.1 (T19): "Bản ghi" and "Thêm bản ghi" get
 // the phase; the page itself never reads the whole-life list of Ăn dặm.
 describe("HomeScreen and the log sheets of Ăn dặm", () => {
-  it("B4b G4, C1/G4: with no sheet open, the whole-life list of Ăn dặm is not asked for, whatever the phase", () => {
+  it("B4b G4, C1/G4, E1/G1: with no sheet open, the whole-life list of Ăn dặm is not asked for, whatever the phase", () => {
+    // A meal with a new food too: the card that asks about it goes by the list
+    // of the page.
+    const fresh = row("w1", "solids", "03:00", "03:00", {
+      items: [{ id: "trung", fresh: true }],
+      amount: "some",
+    });
     for (const open of [undefined, false, true]) {
       state.weaningOpen = open;
-      loaded(DAY);
+      loaded([...DAY, fresh]);
       expect(sheets.props?.sheet).toBeNull();
     }
     expect(weaning.useWeaningLogs).not.toHaveBeenCalled();
@@ -778,6 +806,85 @@ describe("HomeScreen and the card Ăn dặm hôm nay", () => {
     expect(unknown).toContain(">Đã ăn 1 bữa<");
     for (const text of ["Đang tập ăn", "Còn thiếu", "Đủ 4 nhóm", "Bữa sau"])
       expect(unknown, text).not.toContain(text);
+  });
+});
+
+// Spec 2026-12-30 R57, R59, R60, R107, R122 (T19): the card that asks, in the
+// day after a meal with a new food, whether anything was odd.
+describe("HomeScreen and the card that asks after a new food", () => {
+  const ASKED = "kb.weaning.reactionAskedAt.w1";
+  const TITLE = "Bun vừa thử trứng lần đầu";
+  const FRESH = row("w1", "solids", "03:00", "03:00", {
+    items: [{ id: "trung", fresh: true }, { id: "chao" }],
+    amount: "some",
+  });
+  const press = (html: string, text: string) => {
+    // The card is drawn from the handlers HomeScreen gave it.
+    expect(html).toContain(`>${text}</button>`);
+    expect(state.ask).not.toBeNull();
+    const handler =
+      text === "Không có gì" ? state.ask?.onNothing : state.ask?.onReaction;
+    (handler as (event: unknown) => void)({ type: "click" });
+  };
+
+  beforeEach(() => {
+    state.weaningOpen = true;
+  });
+
+  it("E1/C22: it stands after the cards of the illness and before the status card, once", () => {
+    state.episodes = { data: [episode("ep1", "2026-11-12T02:00:00Z")] };
+    state.rangeLogs = { data: [] };
+    const html = loaded([FRESH, bottle("f1", "04:00")]);
+    expectInOrder(html, [
+      ">Đang ốm · ngày 3</span>",
+      "Đợt ốm bắt đầu 12/11 xong chưa?",
+      ">Chưa</button>",
+      `>${TITLE}</h2>`,
+      "Lúc 10:00. Từ đó đến giờ bé có nổi mẩn, nôn hay gì lạ không?",
+      ">Không có gì</button>",
+      ">Ghi phản ứng</button>",
+      // The status card.
+      "rounded-[32px]",
+      ">Cữ bú tiếp<",
+    ]);
+    expect(html.split(TITLE)).toHaveLength(2);
+  });
+
+  it("E1/C23: Không có gì is kept on this device for that meal; Ghi phản ứng opens the sheet about that meal", () => {
+    const html = loaded([FRESH]);
+    press(html, "Không có gì");
+    expect(markStored.mock.calls).toEqual([[ASKED, NOW]]);
+    expect(openReaction).not.toHaveBeenCalled();
+    press(html, "Ghi phản ứng");
+    expect(openReaction.mock.calls).toEqual([[{ meal: "w1" }]]);
+    expect(markStored).toHaveBeenCalledTimes(1);
+  });
+
+  it("E1/C24: no card once this device has the answer, nor before the device was read", () => {
+    expect(loaded([FRESH])).toContain(TITLE);
+    for (const at of [NOW.getTime() - 3_600_000, undefined]) {
+      state.stored = { [ASKED]: at };
+      expect(loaded([FRESH])).not.toContain(TITLE);
+    }
+  });
+
+  it("E1/C25: no card, and no key of Ăn dặm read, where the phase is not open or the list has not loaded", () => {
+    const weaningKeys = () =>
+      state.storedAsked.filter((key) => key.startsWith("kb.weaning"));
+    expect(loaded([FRESH])).toContain(TITLE);
+    expect(weaningKeys()).toEqual([ASKED]);
+    state.storedAsked = [];
+    for (const open of [undefined, false]) {
+      state.weaningOpen = open;
+      expect(loaded([FRESH])).not.toContain("lần đầu");
+    }
+    state.weaningOpen = true;
+    for (const logs of [
+      { isPending: true, isError: false, fetchStatus: "paused" },
+      { isPending: true, isError: false, fetchStatus: "fetching" },
+    ])
+      expect(render({ ...logs, data: undefined })).not.toContain("lần đầu");
+    expect(weaningKeys()).toEqual([]);
   });
 });
 

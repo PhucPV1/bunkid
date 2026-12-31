@@ -12,9 +12,11 @@ import { useMembers } from "@/lib/data/family";
 import { useFirstLogAt, useRecentLogs } from "@/lib/data/logs";
 import { useLogsRealtime } from "@/lib/data/realtime";
 import { entriesFor, pendingRowIds } from "@/lib/data/outboxCore";
+import { reactionAskedKey } from "@/lib/data/storedTime";
 import { useLearningFrom } from "@/lib/hooks/useLearningFrom";
 import { useNow } from "@/lib/hooks/useNow";
 import { useOutboxEntries } from "@/lib/hooks/useOutboxEntries";
+import { useStoredTime } from "@/lib/hooks/useStoredTime";
 import { HEALTH_WEANING } from "@/lib/nav";
 import { homeAlerts, vitaminDToday } from "@/lib/rules/alerts";
 import { dayPeriod, greeting, scenePose } from "@/lib/rules/art";
@@ -23,6 +25,7 @@ import { heroState } from "@/lib/rules/hero";
 import { historySheet, type HistorySheet } from "@/lib/rules/history";
 import { medicinePrefill } from "@/lib/rules/quickEntry";
 import { rateLast24h, WINDOW_MS, windowTotals } from "@/lib/rules/ratings";
+import { reactionAsk, reactionAskText } from "@/lib/rules/reaction";
 import { statusTiles } from "@/lib/rules/status";
 import { homeStatTiles, totalsLine } from "@/lib/rules/summaryText";
 import { ageDays, formatAgeVi } from "@/lib/rules/time";
@@ -38,6 +41,7 @@ import { HomeSkeleton } from "./HomeSkeleton";
 import { LongTimerBanner } from "./LongTimerBanner";
 import { MainActions } from "./MainActions";
 import { QuickLogGrid } from "./QuickLogGrid";
+import { ReactionAskCard } from "./ReactionAskCard";
 import { RecentCard } from "./RecentCard";
 import { StatsSection } from "./StatsSection";
 import { StatusCardView } from "./StatusCard";
@@ -89,6 +93,10 @@ export function HomeScreen({
   // Spec 2026-12-30 R28, R93: for the card "Ăn dặm hôm nay". The whole-life
   // list of Ăn dặm is never read here (R18).
   const learningFrom = useLearningFrom(baby.id, actions.weaningOpen, rows);
+  // R59, R107: the meal with a new food to ask about, in the open phase only,
+  // and whether this device has the answer. It goes by the list of the page.
+  const ask = actions.weaningOpen ? reactionAsk(rows, now) : null;
+  const asked = useStoredTime(ask && reactionAskedKey(ask.mealId));
   const hero = heroState({
     logs: rows,
     feedIntervalMin: baby.feed_interval_min,
@@ -144,6 +152,15 @@ export function HomeScreen({
               busy={illness.reminder.busy}
               onClose={illness.reminder.onClose}
               onSnooze={illness.reminder.onSnooze}
+            />
+          )}
+
+          {/* Spec 2026-12-30 R60. null: the device was read and has no answer. */}
+          {ask && asked.at === null && (
+            <ReactionAskCard
+              {...reactionAskText(ask, baby.name, now)}
+              onNothing={() => asked.mark(now)}
+              onReaction={() => actions.openReaction({ meal: ask.mealId })}
             />
           )}
 

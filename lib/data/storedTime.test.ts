@@ -3,6 +3,7 @@ import {
   closeSnoozeKey,
   deviceStore,
   inviteDismissKey,
+  reactionAskedKey,
   readStoredTime,
   type TimeStore,
   writeStoredTime,
@@ -30,6 +31,11 @@ describe("stored time", () => {
   it("keeps the invite's answer per baby and the reminder's per episode", () => {
     expect(inviteDismissKey("b1")).toBe("kb.illness.inviteDismissedAt.b1");
     expect(closeSnoozeKey("e1")).toBe("kb.illness.closeSnoozedAt.e1");
+  });
+
+  // Spec 2026-12-30 R59.
+  it("E1/C20: keeps the answer about a new food per meal", () => {
+    expect(reactionAskedKey("m1")).toBe("kb.weaning.reactionAskedAt.m1");
   });
 
   it("reads back the moment that was written", () => {

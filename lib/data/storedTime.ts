@@ -12,6 +12,12 @@ export function closeSnoozeKey(episodeId: string): string {
   return `kb.illness.closeSnoozedAt.${episodeId}`;
 }
 
+// Spec 2026-12-30 R59: "Không có gì" on the card that asks after a meal with a
+// new food: one answer per meal, by the id of its log.
+export function reactionAskedKey(logId: string): string {
+  return `kb.weaning.reactionAskedAt.${logId}`;
+}
+
 // The browser's storage; null where there is none or it may not be used
 // (private mode, blocked storage, a render outside the browser).
 export function deviceStore(): TimeStore | null {
