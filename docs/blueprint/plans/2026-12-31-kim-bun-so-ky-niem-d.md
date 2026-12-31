@@ -4,7 +4,7 @@ Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Spec:** `docs/blueprint/specs/2026-12-31-kim-bun-so-ky-niem-design.md` (approved 2026-12-31)
 
-**Status:** approved 2026-12-31
+**Status:** implemented 2026-12-31
 
 **Goal:** Bấm "Thêm" trong Sổ kỷ niệm thì chọn được cả chùm ảnh, tối đa 30. App tự xếp theo ngày chụp, cho đặt tên từng ảnh, lưu lần lượt; ảnh nào lỗi thì ở lại phiếu để thử lại. Rớt mạng giữa chừng không làm mất ảnh, không sinh ảnh trùng, không mất chữ đã gõ. Đây là mốc cuối của spec.
 
@@ -337,12 +337,12 @@ Expected: mọi test xanh; `tsc` thoát 0
 
 **Files:** `docs/device-checklist.md` (Bước 50), `docs/blueprint/specs/2026-12-31-kim-bun-so-ky-niem-design.md` (dòng Status).
 
-- [ ] **Step 1: Cả bộ test, kiểu và build**
+- [x] **Step 1: Cả bộ test, kiểu và build**
 
 Run, song song được: `bunx vitest run`; `bun run typecheck && bun run build`
 Expected (not run here): không test nào đỏ; `tsc` và build thoát 0. Nếu `next build` thoát ngay với một thông báo về bản vá bảo mật thì chạy lại một lần
 
-- [ ] **Step 2: Mở trang thật**
+- [x] **Step 2: Mở trang thật**
 
 `setup`, `page-files`, `page-cut`, `check`, `page-clean`, `clean` đã chạy thử ngày 2026-12-31 trên phiếu cũ, với một ảnh. Lần đó `page-cut` cho thấy lỗi mà Task 1 sửa: `{"rows":1,"files":0,"rowsWithoutFile":1,…}`. `W` là một thư mục tạm ngoài repo; mọi lệnh chạy từ gốc repo.
 
@@ -366,7 +366,7 @@ Mở `http://localhost:3917/offline` bằng Claude in Chrome (không nối đư�
 
 Expected: `true`; `localhost:3917,127.0.0.1:54321`; "pick is ready"; "cut is ready". Có địa chỉ Supabase nào ngoài `127.0.0.1` thì dừng ngay
 
-- [ ] **Step 3: Năm ảnh, hai ngày, một tệp hỏng, cắt mạng**
+- [x] **Step 3: Năm ảnh, hai ngày, một tệp hỏng, cắt mạng**
 
 Mở "Thêm", rồi trong trang:
 
@@ -379,14 +379,14 @@ Mở "Thêm", rồi trong trang:
 7. Mở lại "Thêm", chọn ba ảnh, "Lưu", bấm X ngay khi nút ghi "Đang lưu 1/3…", "Bỏ thay đổi". Kỳ vọng: phiếu đóng; danh sách tự có thêm một hoặc hai ảnh (những ảnh đã gửi xong trước lúc bỏ), không đủ ba; `rows` bằng số ảnh ghi ở cuối trang; hai số `…Without…` là 0.
 8. Đo ở 390 × 844 và 375 × 812 (hai khung như `page-book` của plan C, hoặc đổi cỡ khung Browser): phiếu đủ năm ảnh không cuộn ngang, không chữ nào bị cắt, nút lưu luôn thấy được khi cuộn.
 
-- [ ] **Step 4: Dọn, kể cả khi bước trên hỏng**
+- [x] **Step 4: Dọn, kể cả khi bước trên hỏng**
 
 Chạy trong trang đoạn mà `bun "$W/walk.mjs" page-clean` in ra (trả "clean page"), đóng tab. Sau đó:
 
 Run: `bun "$W/walk.mjs" clean; kill "$(cat "$W/next.pid")"; bunx supabase stop; git status --short`
 Expected: `clean`; các container `…_bun-kid` dừng; `git status` chỉ nêu tệp của plan này
 
-- [ ] **Step 5: Thêm mục vào Bước 50, đóng spec**
+- [x] **Step 5: Thêm mục vào Bước 50, đóng spec**
 
 Trong `docs/device-checklist.md`, ngay sau mục 8 của Bước 50, thêm bằng lệnh shell, đúng từng chữ:
 
@@ -410,3 +410,9 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 - **2026-12-31, Task 3:** C15–C23 đỏ trước, rồi xanh. Thêm ngoài plan, để đúng R93: đổi ngày của một nhóm sang trước ngày của nhóm khác thì React dời cả khối trên trang, ô ngày mất tiêu điểm và lịch đóng, dù `key` không đổi. Nay lúc lịch đang mở các nhóm đứng yên (`holdOrder`), đóng lịch mới xếp lại; hai test `D/R93`. Quyết định khác: chữ dài quá mức (ô nhập đã chặn sẵn) thì không gửi gì và báo câu của `parsePhotoText`, test `D/R94`; hai câu báo của R97, R98 nằm ở chân phiếu. Để ý: hai nhóm đã nhập làm một thì không tách lại được bằng "Đổi ngày", đúng như R93 viết.
 - **2026-12-31, Task 4:** đúng plan; C24–C26 đỏ trước. Quyết định vì plan không nói: trong lúc "Thử lại" đang gửi, tiêu đề vẫn là "Còn {b} ảnh"; bỏ hết ảnh lỗi bằng X thì phiếu về như lúc mới mở; câu báo lỗi nằm trên cùng như bản vẽ nên khi hiện ra nó tự cuộn vào tầm mắt; bấm lưu thì hai câu báo của R97, R98 mất.
 - **2026-12-31, Task 5:** đúng plan; C27, C28 đỏ trước. Thêm một chỗ mà cách dùng chung mã kéo theo: ảnh bị rớt câu trả lời nay có mặt cả trong danh sách đã lưu lẫn trong phiếu, cùng một mã. Phiếu bỏ nó khỏi danh sách chờ, nên nó hiện một lần, là ảnh đã lưu, và không bị đếm là lỗi (test thứ hai của `D/C28`; gỡ dòng lọc thì test đó đỏ).
+- **2026-12-31, Task 6, Step 1:** `Test Files  319 passed (319)`, `Tests  3677 passed (3677)`; `tsc` và build thoát 0, chạy lại sau lần sửa mã cuối cùng.
+- **2026-12-31, Task 6, Step 2:** `true`, "pick is ready", "cut is ready". Trong Chrome trang gọi thêm `fonts.googleapis.com` (không có trong mã của app), nên làm trong khung Browser của app như plan dặn; ở đó đúng hai máy chủ `localhost:3917` và `127.0.0.1:54321`.
+- **2026-12-31, Task 6, Step 3:** mục 1–8 đúng plan. Mục 1: "Thêm 5 ảnh", ba ô và hai ô, đúng câu báo tệp hỏng; so với khung "Thêm nhiều ảnh" thì khớp ở `lavender`, và ở `night` không chữ nào màu trắng. Mục 3 và 4: "Đã lưu 4 ảnh. 1 ảnh chưa lưu được, kiểm tra mạng rồi thử lại.", `rows` 5, `files` 10, hai số còn lại 0. Mục 5: vẫn 5 và 10, có "2026-12-23 Hai mới". Mục 6: nút đếm "Đang lưu 1/3…" tới "3/3…", rồi `rows` 8, `files` 16, 0, 0. Mục 7 (mỗi lời gọi được làm chậm 250 ms): danh sách tự lên từ 8 thành 10 ảnh, `rows` 10, `files` 20, 0, 0, không còn đường dẫn xem trước nào chưa thu hồi. Mục 8: cả bảy theme "ok" ở 390 × 844 và 375 × 812, mọi nút từ 44 px. Nút đếm của mục 3 không ghi lại được vì hộp hỏi "Bỏ thay đổi?" đang mở đè lên; mục 6 đã thấy nó đếm.
+- **2026-12-31, kiểm thêm:** bấm thật vào "Đổi ngày" rồi đổi sang ngày trước nhóm kia: khối không bị dời trong lúc lịch mở, đóng lịch thì xếp lại. Mất mạng: chỉ còn nút "Đóng" bấm được. Ảnh lần khám trên trang đợt ốm thật: ảnh thứ hai không tới máy chủ, rồi "Thử lại" bị rớt câu trả lời: hai dòng, đủ hai tệp, phiếu hiện mỗi ảnh một lần. Phá thử 27 chỗ trong mã mới, test bắt 18; thêm câu kiểm cho tám chỗ và bỏ một phép tính thừa, rồi bắt đủ 26.
+- **2026-12-31, để ý:** ở Ban đêm viền của ảnh đang chọn (`accent`) chỉ tương phản 1,78:1 với nền phiếu, khó thấy; `accent-text` được 9,13:1. Spec và C18 ghi `accent` nên chưa đổi, chờ người dùng. Safari trước 16.4 vẽ `outline` không bo góc, nên trên iPhone 11 viền đó có thể vuông góc: chưa xem trên máy thật.
+- **2026-12-31, đối chiếu Requirement Coverage:** mọi dòng dưới đây xanh. R19: D/C1–C3, C26 và Step 3 mục 3–6 (test đầu tiên của C3 mất cùng phiếu cũ ở Task 2; với phiếu mới, C3 nằm trong hai test của C5 và C26). R90: D/C9. R91: D/C5, C10. R92: D/C4, C11. R93: D/C15, C20, `D/R93` và bấm thật. R94: D/C18, C19, `D/R94`. R95: D/C16, C21. R96: D/C22. R97: D/C17, C23. R98: D/C5, C23. R99: D/C6, C11, C12, C14. R100: D/C6, C14. R101: D/C24–C26. R102: D/C8. R103: D/C7, C12 và Step 3 mục 7. R104: D/C13. T24: D/C4, C5, C15–C17, C19, C21–C23. T25: D/C9–C13, C18, C24, C25. T26: D/C6–C8, C14. T27: Step 1. Ngoài spec (Task 5): D/C27, C28. R13: D/G1 (A/G2 và A/G4, chỉ thêm số vào tên). R116: D/G2 (thêm số vào tên nhóm test cũ). A5: phần đo trên máy Mac lúc viết plan; bộ nhớ của iPhone 11 chờ M6. M6, M7: người dùng, Bước 50 mục 9 và 10.

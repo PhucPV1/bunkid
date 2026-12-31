@@ -946,6 +946,8 @@ Trong ngoặc là số của mục đó ở phần 9.2 của spec. Trước mụ
 6. (M4) iPhone 11: chạm ảnh ra toàn màn hình, chụm hai ngón phóng to, kéo, chạm một cái để đóng. Kỳ vọng: mượt, đóng xong vẫn ở ảnh đó. Làm lại với một ảnh đơn thuốc trong "Đợt ốm".
 7. (M5) iPhone 11, app cài ra màn hình chính: bấm "Gửi", gửi cho một người, rồi lưu một ảnh vào máy. Nếu có câu "Ảnh đã sẵn sàng, bấm Gửi lần nữa." thì bấm lần nữa.
 8. (M8, trang sổ) Bật "Ban đêm", xem một ảnh rồi ra toàn màn hình. Kỳ vọng: không có chữ hay icon trắng.
+9. (M6) iPhone 11: "Thêm", chọn khoảng 30 ảnh một lần, "Lưu". Kỳ vọng: app không tự tải lại trang lúc đọc ảnh, ảnh nằm đúng ngày chụp, lưu đủ.
+10. (M7) Chọn vài ảnh, bấm "Lưu", bật chế độ máy bay giữa chừng. Kỳ vọng: có câu báo đúng số ảnh đã lưu và chưa lưu. Tắt chế độ máy bay, "Thử lại". Kỳ vọng: đủ ảnh, không ảnh nào hai lần, không ảnh nào mất hình.
 
 Kết quả: Chờ người dùng.
 

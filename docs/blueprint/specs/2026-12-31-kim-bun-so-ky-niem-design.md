@@ -1,6 +1,6 @@
 # Kim Bun: Sổ kỷ niệm dễ xem ảnh — Design
 
-**Status:** approved 2026-12-31
+**Status:** implemented 2026-12-31
 **Date:** 2026-12-31
 **Source:** yêu cầu của người dùng ngày 2026-12-31: "giao diện sổ kỉ niệm và hình ảnh đang có layout UX đang không thân thiện và không đẹp, khó xem ảnh, review và đưa ra các phương án đề xuất". Người dùng chọn bộ 1C, 2B, 3A trên bản vẽ, trả lời bốn câu hỏi (§5), rồi duyệt thiết kế ("Duyệt, viết spec").
 **Bản vẽ:** https://claude.ai/artifact/3u8QtPhw4iHupPJ6PmSGqE, trang "Đã chốt": "Sổ kỷ niệm", "Xem từng trang", "Chạm vào ảnh: toàn màn hình", "Sửa một ảnh", "Thêm nhiều ảnh", "Khi có ảnh chưa lưu được". Chỗ nào spec này khác bản vẽ thì theo spec.
