@@ -1,0 +1,134 @@
+// Walk of plan D on the LOCAL Supabase only, run from the root of the repo.
+// Usage: bun walk.mjs setup | page-seed | page-files | page-cut | check | page-clean | clean
+// setup and the four page- commands print a line to run in the page of localhost:3917.
+import { createRequire } from "node:module";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const require = createRequire(process.cwd() + "/package.json");
+const { createClient } = require("@supabase/supabase-js");
+const env = JSON.parse(execFileSync("bunx", ["supabase", "status", "-o", "json"], { stdio: ["ignore", "pipe", "ignore"] }).toString());
+if (!/^http:\/\/127\.0\.0\.1:/.test(env.API_URL)) throw new Error("not the local Supabase");
+const quiet = { auth: { persistSession: false } };
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, quiet);
+const FILE = new URL("./walk-state.json", import.meta.url).pathname;
+const must = ({ data, error }) => { if (error) throw error; return data; };
+// These run in the page, not here.
+// 16 drawn photos of a baby born on 2026-08-15: 12 at 4 months (the family chose
+// number 5, which has no name), 3 at 3 months (the named one has 60 characters),
+// 1 under a month. Every second one has no small copy, like the photos from
+// before milestone A. Each has a face in its upper third and its number; numbers 1
+// to 4 are 3:4, 4:3, 1:1 and 9:16. Then an illness episode with one visit and one
+// drawn prescription; its page is /dot-om/chi-tiet?id=<what this returns>.
+async function pageSeed(api, key, family, baby) {
+  const token = JSON.parse(localStorage.getItem("sb-127-auth-token")).access_token;
+  const send = async (path, body, type, more = {}) => {
+    const r = await fetch(api + path, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": type, ...more }, body });
+    if (!r.ok) throw new Error(`${path.slice(0, 24)} ${r.status} ${await r.text()}`);
+  };
+  const days = [30, 29, 28, 27, 26, 25, 24, 22, 20, 18, 16, 15].map((d) => `2026-12-${d}`).concat("2026-12-10", "2026-11-28", "2026-11-16", "2026-08-20");
+  const names = { 2: "Ngồi vững", 8: "Cười thành tiếng", 14: "Lần đầu đi công viên cùng ông bà nội và cả nhà mình ở Đà Lạt" };
+  const sizes = [[1200, 1600], [1600, 1200], [1200, 1200], [900, 1600]];
+  const draw = (w, h, n, side, q) => {
+    const k = Math.min(1, side / Math.max(w, h)), c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext("2d"); g.scale(k, k);
+    g.fillStyle = n % 3 ? `hsl(${n * 47} 60% 82%)` : "#fff"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#e8b48f"; g.beginPath(); g.arc(w / 2, h / 3, Math.min(w, h) / 5, 0, 7); g.fill();
+    g.fillStyle = "#333"; g.font = `bold ${Math.min(w, h) / 6}px sans-serif`; g.textAlign = "center"; g.fillText(n, w / 2, h / 3 + Math.min(w, h) / 17);
+    return new Promise((ok) => c.toBlob(ok, "image/jpeg", q));
+  };
+  const rows = [];
+  for (const [i, day] of days.entries()) {
+    const n = i + 1, id = crypto.randomUUID(), path = `${family}/${baby}/${id}.jpg`, [w, h] = sizes[i % 4];
+    const file = await draw(w, h, n, 1600, 0.8), small = n % 2 ? await draw(w, h, n, 480, 0.75) : null;
+    await send(`/storage/v1/object/photos/${path}`, file, "image/jpeg");
+    if (small) await send(`/storage/v1/object/photos/${path.replace(".jpg", ".thumb.jpg")}`, small, "image/jpeg");
+    rows.push({ id, baby_id: baby, storage_path: path, taken_on: day, size_bytes: file.size + (small?.size ?? 0), title: names[n] ?? null });
+  }
+  await send("/rest/v1/photos", JSON.stringify(rows), "application/json");
+  await send("/rest/v1/photo_covers", JSON.stringify({ photo_id: rows[4].id, baby_id: baby }), "application/json");
+  const episode = crypto.randomUUID(), visit = crypto.randomUUID(), sheet = crypto.randomUUID(), path = `${family}/${baby}/${sheet}.jpg`;
+  await send("/rest/v1/illness_episodes", JSON.stringify({ id: episode, baby_id: baby, started_at: "2026-12-20T01:00:00Z", ended_at: "2026-12-23T01:00:00Z" }), "application/json");
+  await send("/rest/v1/illness_visits", JSON.stringify({ id: visit, episode_id: episode, baby_id: baby, visited_at: "2026-12-21T03:00:00Z", conclusion: "Viêm họng" }), "application/json");
+  const page = await draw(1200, 1600, 99, 1600, 0.8);
+  await send(`/storage/v1/object/photos/${path}`, page, "image/jpeg");
+  await send("/rest/v1/photos", JSON.stringify({ id: sheet, baby_id: baby, storage_path: path, taken_on: "2026-12-21", size_bytes: page.size, visit_id: visit }), "application/json");
+  return `${rows.length} ${episode}`;
+}
+// Gives the open sheet made-up photos, one for each day of `days`, as if they were
+// picked together; "bad" is a file that is no picture. A photo without EXIF takes the
+// day of its file. window.pick(["2026-12-20", "bad"]) after this has run once.
+function pageFiles() {
+  window.pick = async (days) => {
+    const dt = new DataTransfer();
+    for (const [i, day] of days.entries()) {
+      if (day === "bad") { dt.items.add(new File(["not a picture"], "x.jpg", { type: "image/jpeg" })); continue; }
+      const c = document.createElement("canvas"); c.width = 1200; c.height = i % 2 ? 900 : 1600;
+      const g = c.getContext("2d"); g.fillStyle = `hsl(${i * 40} 60% 80%)`; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#333"; g.font = "bold 300px sans-serif"; g.textAlign = "center"; g.fillText(i + 1, 600, c.height / 2);
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+      dt.items.add(new File([blob], `${i + 1}.jpg`, { type: "image/jpeg", lastModified: Date.parse(`${day}T05:00:00Z`) }));
+    }
+    const input = [...document.querySelectorAll("dialog[open] input[type=file]")].at(-1);
+    input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+    return dt.files.length;
+  };
+  return "pick is ready";
+}
+// window.cut("answer", 2): the 2nd photo row sent from now on is saved, and its answer
+// is lost. window.cut("request", 2): it never arrives. window.cut(): mended.
+function pageCut() {
+  const real = window.fetch;
+  window.cut = (how, nth) => {
+    let seen = 0;
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : (input.url ?? String(input)), method = (init?.method ?? input.method ?? "GET").toUpperCase();
+      if (!how || method !== "POST" || !/\/rest\/v1\/photos(\?|$)/.test(url) || ++seen !== nth) return real(input, init);
+      if (how === "answer") await real(input, init);
+      throw new TypeError("Failed to fetch");
+    };
+    return how ?? "mended";
+  };
+  return "cut is ready";
+}
+async function pageClean() {
+  if (location.host !== "localhost:3917") return "wrong page";
+  localStorage.clear();
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  for (const k of await caches.keys()) await caches.delete(k);
+  for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name);
+  return "clean page";
+}
+
+const [cmd] = process.argv.slice(2);
+const saved = () => JSON.parse(readFileSync(FILE, "utf8"));
+if (cmd === "page-seed") console.log(`await (${pageSeed})(${JSON.stringify([env.API_URL, env.ANON_KEY, saved().family, saved().baby]).slice(1, -1)})`);
+else if (cmd === "page-files") console.log(`(${pageFiles})()`);
+else if (cmd === "page-cut") console.log(`(${pageCut})()`);
+else if (cmd === "check") {
+  const s = saved(), dir = `${s.family}/${s.baby}`;
+  const names = new Set((must(await admin.storage.from("photos").list(dir, { limit: 1000 })) ?? []).map((f) => f.name));
+  const rows = must(await admin.from("photos").select("id, title, taken_on").eq("baby_id", s.baby).is("visit_id", null).order("taken_on").order("created_at"));
+  const bare = rows.filter((r) => !names.has(`${r.id}.jpg`)).length, loose = [...names].filter((n) => !rows.some((r) => n.startsWith(r.id))).length;
+  console.log(JSON.stringify({ rows: rows.length, files: names.size, rowsWithoutFile: bare, filesWithoutRow: loose, last: rows.slice(-6).map((r) => `${r.taken_on} ${r.title ?? "-"}`) }));
+}
+else if (cmd === "page-clean") console.log(`await (${pageClean})()`);
+else if (cmd === "setup") {
+  const email = `walk-${Date.now()}@example.com`, password = crypto.randomUUID();
+  const { user } = must(await admin.auth.admin.createUser({ email, password, email_confirm: true }));
+  const s = { user: user.id, family: crypto.randomUUID(), baby: crypto.randomUUID() };
+  must(await admin.from("families").insert({ id: s.family, name: "Nhà thử" }));
+  must(await admin.from("family_members").insert({ family_id: s.family, email, user_id: s.user, role: "owner", display_name: "Thử" }));
+  must(await admin.from("babies").insert({ id: s.baby, family_id: s.family, name: "Bé thử", dob: "2026-08-15", sex: "female" }));
+  writeFileSync(FILE, JSON.stringify(s));
+  // Run in the page of localhost:3917: signs the made-up user in, on the local server.
+  console.log(`await fetch("${env.API_URL}/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: "${env.ANON_KEY}", "Content-Type": "application/json" }, body: JSON.stringify({ email: "${email}", password: "${password}" }) }).then((r) => r.json()).then((s) => { localStorage.setItem("sb-127-auth-token", JSON.stringify(s)); return Boolean(s.access_token); })`);
+} else if (cmd === "clean") {
+  const s = saved(), dir = `${s.family}/${s.baby}`;
+  const files = must(await admin.storage.from("photos").list(dir, { limit: 1000 })) ?? [];
+  if (files.length) must(await admin.storage.from("photos").remove(files.map((f) => `${dir}/${f.name}`)));
+  must(await admin.from("families").delete().eq("id", s.family));
+  must(await admin.auth.admin.deleteUser(s.user));
+  rmSync(FILE);
+  console.log("clean");
+}
