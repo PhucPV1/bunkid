@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { pickGroups } from "./photoPick";
+import {
+  holdOrder,
+  moveDay,
+  nextPick,
+  PICK_MAX,
+  pickGroups,
+  roomFor,
+} from "./photoPick";
 
 const photo = (id: string, takenOn: string) => ({ id, takenOn });
 // Picked in this order.
@@ -15,5 +22,66 @@ describe("pickGroups", () => {
       { key: "p", day: "2026-12-14", photos: [p, r] },
     ]);
     expect(pickGroups([])).toEqual([]);
+  });
+});
+
+// Spec 2026-12-31 R93, T24.
+describe("moveDay", () => {
+  it("D/C15: the whole group takes the new day and keeps its key; the day of another group makes them one", () => {
+    const moved = moveDay([p, q, r], "2026-12-14", "2026-12-10");
+    expect(pickGroups(moved)).toEqual([
+      { key: "q", day: "2026-12-23", photos: [q] },
+      {
+        key: "p",
+        day: "2026-12-10",
+        photos: [
+          { ...p, takenOn: "2026-12-10" },
+          { ...r, takenOn: "2026-12-10" },
+        ],
+      },
+    ]);
+    const joined = pickGroups(moveDay([p, q, r], "2026-12-14", "2026-12-23"));
+    expect(joined).toHaveLength(1);
+    expect(joined[0].day).toBe("2026-12-23");
+    expect(joined[0].photos.map(({ id }) => id)).toEqual(["p", "q", "r"]);
+  });
+});
+
+// Spec 2026-12-31 R93: a calendar closes when its field is moved on the page.
+describe("holdOrder", () => {
+  it("D/R93: the groups stay in the places they had when the calendar opened", () => {
+    const later = pickGroups(moveDay([p, q, r], "2026-12-23", "2026-12-01"));
+    const keys = (held: string[] | null) =>
+      holdOrder(later, held).map(({ key }) => key);
+    expect(keys(null)).toEqual(["p", "q"]);
+    expect(keys(["q", "p"])).toEqual(["q", "p"]);
+    // A group that is gone since, and one that is new.
+    expect(keys(["x", "q"])).toEqual(["q", "p"]);
+  });
+});
+
+// Spec 2026-12-31 R95, T24.
+describe("nextPick", () => {
+  it("D/C16: the photo after it, or the one before the last; none when it was the only one", () => {
+    expect(nextPick(["a", "b", "c"], "a")).toBe("b");
+    expect(nextPick(["a", "b", "c"], "c")).toBe("b");
+    expect(nextPick(["a"], "a")).toBeNull();
+  });
+});
+
+// Spec 2026-12-31 R97, T24.
+describe("roomFor", () => {
+  it("D/C17: takes the first ones up to 30 in all, and counts the rest", () => {
+    const files = Array.from({ length: 31 }, (_, i) => i);
+    expect(PICK_MAX).toBe(30);
+    expect(roomFor(0, files)).toEqual({
+      taken: files.slice(0, 30),
+      skipped: 1,
+    });
+    expect(roomFor(28, files.slice(0, 5))).toEqual({
+      taken: [0, 1],
+      skipped: 3,
+    });
+    expect(roomFor(30, files.slice(0, 2))).toEqual({ taken: [], skipped: 2 });
   });
 });

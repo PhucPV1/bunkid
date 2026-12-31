@@ -237,12 +237,12 @@ export function nextPick(order: readonly string[], id: string): string | null;
 | C22 | ba ảnh, ảnh đầu có tên "A" và ngày đã đổi | "Chọn thêm ảnh", chọn hai ảnh | năm ảnh; tên và ngày đã sửa còn nguyên; ảnh đang chọn không đổi | R96; T24 |
 | C23 | đã có 28 ảnh | chọn 5 tệp, trong hai tệp được lấy có một tệp hỏng | hai dòng `role="status"`: "Mỗi lần thêm tối đa 30 ảnh, đã bỏ qua 3 ảnh." và "1 ảnh không đọc được, đã bỏ qua."; phiếu có 29 ảnh. Lần chọn sau thì hai câu đó mất | R97, R98; T24 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/photoPick.test.ts components/photos/addphotos.test.tsx`
 Expected (not run here): C15–C23 đỏ; phần đầu của C19 có thể đã xanh
 
-- [ ] **Step 2: Thêm các chỗ sửa**
+- [x] **Step 2: Thêm các chỗ sửa**
 
 Notes:
 
@@ -250,7 +250,7 @@ Notes:
 - Ô chọn ảnh và nút X là anh em trong một khối `relative`, không lồng nhau. X: vùng chạm `size-11` ở góc trên phải, vòng tròn 24 px `photo-dim photo-ink` bên trong.
 - Ô ngày trong suốt chép cách của `DayLine`; iPhone gửi `change` mỗi lần chạm một ngày trong lịch.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules components/photos lib/themeGuard.test.ts & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -407,3 +407,4 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 - **2026-12-31, Task 1:** đúng plan. C1–C3 đỏ trước khi viết mã, G1 xanh. A/C18 và A/C22 có thêm lời gọi `update` như plan dặn. Cả bộ sau task: `Test Files  317 passed (317)`, `Tests  3653 passed (3653)`; `tsc` và build thoát 0.
 - **2026-12-31, đẩy riêng Task 1:** người dùng chọn đẩy riêng. Trước khi đẩy đã thử trên trang thật với Supabase cục bộ, bằng phiếu cũ: `cut("answer", 1)` cho `{"rows":1,"files":2,"rowsWithoutFile":0,"filesWithoutRow":0}`, sửa tên rồi gửi lại thì vẫn một dòng, mang tên mới. `main` ở `5780752`, Vercel `success`.
 - **2026-12-31, Task 2:** đúng plan; C4–C14 đỏ trước, G2 xanh. Quyết định vì plan không nói: "Chọn ảnh" và "Chọn thêm ảnh" cùng nằm ở chân phiếu, trên nút lưu, như bản vẽ; dòng "Đang đọc ảnh…" cũng ở đó nên cuộn tới đâu cũng thấy. Trong lúc đọc, nút lưu ghi số ảnh đã đọc xong và không chọn thêm được. Trong lúc lưu, tiêu đề giữ số ảnh lúc bấm, như chữ `n` của nút.
+- **2026-12-31, Task 3:** C15–C23 đỏ trước, rồi xanh. Thêm ngoài plan, để đúng R93: đổi ngày của một nhóm sang trước ngày của nhóm khác thì React dời cả khối trên trang, ô ngày mất tiêu điểm và lịch đóng, dù `key` không đổi. Nay lúc lịch đang mở các nhóm đứng yên (`holdOrder`), đóng lịch mới xếp lại; hai test `D/R93`. Quyết định khác: chữ dài quá mức (ô nhập đã chặn sẵn) thì không gửi gì và báo câu của `parsePhotoText`, test `D/R94`; hai câu báo của R97, R98 nằm ở chân phiếu. Để ý: hai nhóm đã nhập làm một thì không tách lại được bằng "Đổi ngày", đúng như R93 viết.

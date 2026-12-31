@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sheet } from "@/components/ui/Sheet";
 import { keptState } from "@/components/ui/testState";
-import { findElements } from "@/components/ui/testTree";
+import { findElements, type TreeProps } from "@/components/ui/testTree";
 import type { NewPhoto, Sent } from "@/lib/data/photos";
 import type { Picked } from "@/lib/photoPick";
+import { pickGroups } from "@/lib/rules/photoPick";
+import { vnDateString } from "@/lib/rules/time";
 import type { Baby } from "@/lib/supabase/rows";
 import { AddPhotosSheet, AddPhotosView } from "./AddPhotosSheet";
 
@@ -51,13 +53,23 @@ const three = [
 const html = (node: ReactNode) =>
   renderToStaticMarkup(node).replaceAll("<!-- -->", "");
 const viewProps = (over: Partial<ViewProps> = {}): ViewProps => ({
-  photos: [],
+  groups: [],
+  chosen: undefined,
   dob: baby.dob,
+  today: "2026-12-31",
   reading: null,
   saving: null,
   online: state.online,
+  notes: [],
+  problem: null,
   inputKey: 0,
   onPick: vi.fn(),
+  onChoose: vi.fn(),
+  onTitle: vi.fn(),
+  onCaption: vi.fn(),
+  onDay: vi.fn(),
+  onHold: vi.fn(),
+  onRemove: vi.fn(),
   onSave: vi.fn(),
   onClose: vi.fn(),
   ...over,
@@ -69,6 +81,8 @@ const view = (over: Partial<ViewProps> = {}) => {
     dirty: findElements(tree, (el) => el.type === Sheet)[0].props.dirty,
   };
 };
+// The three photos as the sheet hands them to its view.
+const picked = { groups: pickGroups(three), chosen: three[1] };
 const titleOf = (page: string) => /<h2[^>]*>([^<]*)<\/h2>/.exec(page)?.[1];
 // Every button with a word or a name, as [what it is called, its tag].
 const buttonsOf = (page: string) =>
@@ -85,6 +99,21 @@ const tilesOf = (page: string) =>
   buttonsOf(page)
     .map(([name]) => name)
     .filter((name) => /^Ảnh \d+$/.test(name));
+
+// The elements of a tag, also those inside the small parts of the sheet, which
+// have no hooks and can be called.
+const PARTS = ["PickButton", "PickTile", "DayPick", "Words"];
+const elementsOf = (node: ReactNode, tag: string): ReactElement<TreeProps>[] =>
+  findElements(
+    node,
+    (el) =>
+      el.type === tag ||
+      (typeof el.type === "function" && PARTS.includes(el.type.name)),
+  ).flatMap((el) =>
+    typeof el.type === "function"
+      ? elementsOf((el.type as (props: unknown) => ReactNode)(el.props), tag)
+      : [el],
+  );
 
 // The sheet with its state: drawn again before anything is read or pressed.
 const sheet = () => {
@@ -111,7 +140,33 @@ const sheet = () => {
     props().onPick(files);
     await vi.waitFor(() => expect(props().reading).toBeNull());
   };
-  return { onClose, draw, props, pick };
+  // What is on the screen now, by its handlers.
+  const elements = (tag: string) => {
+    keptState.rewind();
+    html(<Add />);
+    return elementsOf(AddPhotosView(tree?.props as unknown as ViewProps), tag);
+  };
+  const press = (name: string) => {
+    const button = elements("button").find(
+      (el) => el.props["aria-label"] === name,
+    );
+    (button?.props.onClick as () => void)();
+  };
+  // The inputs of a type: the days one a group, the words two.
+  const field = (type: string, at: number) =>
+    elements("input").filter((el) => (el.props.type ?? "text") === type)[at]
+      ?.props;
+  const type = (kind: string, at: number, value: string) =>
+    (field(kind, at)?.onChange as (event: unknown) => void)({
+      target: { value },
+    });
+  // The square that is chosen, by the photo it shows.
+  const chosen = () =>
+    draw()
+      .split("<section")
+      .join("")
+      .match(/aria-pressed="true"[^>]*><img src="blob:([^"]*)"/)?.[1];
+  return { onClose, draw, props, pick, press, field, type, chosen };
 };
 type Job = {
   photos: NewPhoto[];
@@ -157,14 +212,14 @@ describe("AddPhotosView", () => {
     expect(save).toHaveLength(1);
     expect(save[0][1]).toContain('disabled=""');
 
-    const more = view({ photos: three, reading: { k: 1, n: 2 } }).page;
+    const more = view({ ...picked, reading: { k: 1, n: 2 } }).page;
     expect(more).toContain(">Đang đọc ảnh 1/2…</p>");
     expect(tilesOf(more)).toHaveLength(3);
     expect(buttonOf(more, "Lưu 3 ảnh vào sổ")).toContain('disabled=""');
   });
 
   it("D/C11: the photos that were read, by day, the newest first, three squares a row", () => {
-    const { page, dirty } = view({ photos: three });
+    const { page, dirty } = view({ ...picked });
     expect(titleOf(page)).toBe("Thêm 3 ảnh");
     expect(dirty).toBe(true);
     const groups = page.split("<section").slice(1);
@@ -187,7 +242,7 @@ describe("AddPhotosView", () => {
   });
 
   it("D/C12: while it saves: which one of how many, and everything else is off", () => {
-    const { page, dirty } = view({ photos: three, saving: { k: 2, n: 3 } });
+    const { page, dirty } = view({ ...picked, saving: { k: 2, n: 3 } });
     expect(buttonOf(page, "Đang lưu 2/3…")).toContain('disabled=""');
     const on = buttonsOf(page).filter(
       ([, tag]) => !tag.includes('disabled=""'),
@@ -202,7 +257,7 @@ describe("AddPhotosView", () => {
 
   it("D/C13: offline: the line that says so, and the buttons below the photos are off too", () => {
     state.online = false;
-    const { page } = view({ photos: three });
+    const { page } = view({ ...picked });
     const off = /<fieldset disabled="".*?<\/fieldset>/.exec(page)?.[0] ?? "";
     expect(off).toContain(
       ">Cần kết nối mạng để thay đổi các mục dưới đây.</p>",
@@ -210,6 +265,38 @@ describe("AddPhotosView", () => {
     expect(tilesOf(off)).toHaveLength(3);
     expect(buttonOf(page, "Lưu 3 ảnh vào sổ")).toContain('disabled=""');
     expect(/<input type="file"[^>]*>/.exec(page)?.[0]).toContain('disabled=""');
+  });
+});
+
+// Spec 2026-12-31 R94, T25.
+describe("AddPhotosView: the chosen photo", () => {
+  it("D/C18: is marked, and the fields for its words lie under the squares it is among", () => {
+    const { page } = view({ ...picked, chosen: three[2] });
+    const tile = (name: string) => buttonOf(page, name) ?? "";
+    expect(tile("Ảnh 3")).toContain('aria-pressed="true"');
+    expect(tile("Ảnh 3")).toContain("outline-accent");
+    for (const name of ["Ảnh 1", "Ảnh 2"]) {
+      expect(tile(name)).toContain('aria-pressed="false"');
+      expect(tile(name)).not.toContain("outline-accent");
+    }
+    const [other, own] = page.split("<section").slice(1);
+    const words = (group: string) =>
+      [
+        ...group.matchAll(
+          /<span class="[^"]*">([^<]*)<\/span>(<input [^>]*>)/g,
+        ),
+      ].map(([, label, input]) => [
+        label,
+        /maxLength="(\d+)"/.exec(input)?.[1],
+      ]);
+    expect(words(other)).toEqual([]);
+    expect(words(own)).toEqual([
+      ["Tên của ảnh đang chọn (không bắt buộc)", "60"],
+      ["Ghi chú (không bắt buộc)", "200"],
+    ]);
+    expect(own.indexOf("Tên của ảnh")).toBeGreaterThan(
+      own.lastIndexOf("<img "),
+    );
   });
 });
 
@@ -255,4 +342,157 @@ describe("AddPhotosSheet", () => {
     finish({ saved: 2, failed: 0, error: undefined });
     expect(add.onClose).toHaveBeenCalledOnce();
   });
+
+  // Spec 2026-12-31 R94, T24.
+  it("D/C19: the first photo of the screen is chosen; what was typed stays with its photo", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    expect(add.chosen()).toBe("q");
+    expect(add.field("text", 0)?.value).toBe("");
+    add.type("text", 0, "A");
+    add.type("text", 1, "Ở nhà bà");
+    add.press("Ảnh 3");
+    expect(add.chosen()).toBe("r");
+    expect(add.field("text", 0)?.value).toBe("");
+    add.type("text", 0, "B");
+    expect(add.field("text", 0)?.value).toBe("B");
+    add.press("Ảnh 1");
+    expect(add.field("text", 0)?.value).toBe("A");
+    expect(add.field("text", 1)?.value).toBe("Ở nhà bà");
+
+    add.props().onSave();
+    expect(
+      lastJob().photos.map(({ id, title, caption }) => [id, title, caption]),
+    ).toEqual([
+      ["q", "A", "Ở nhà bà"],
+      ["p", null, null],
+      ["r", "B", null],
+    ]);
+  });
+
+  it("D/R94: words longer than the field takes are not sent, and the sheet says why", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    add.press("Ảnh 2");
+    add.type("text", 0, "x".repeat(61));
+    add.press("Ảnh 1");
+    add.props().onSave();
+    expect(uploadMany).not.toHaveBeenCalled();
+    expect(add.draw()).toMatch(/role="alert"[^>]*>Tên tối đa 60 ký tự\.<\/p>/);
+    expect(add.chosen()).toBe("p");
+  });
+
+  // Spec 2026-12-31 R93.
+  it("D/C20: Đổi ngày moves the whole group; an empty day or one before the birth changes nothing", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    const label = [
+      ...add.draw().matchAll(/<label[^>]*>Đổi ngày(<input [^>]*>)<\/label>/g),
+    ][1][1];
+    for (const part of [
+      'type="date"',
+      'min="2026-08-15"',
+      `max="${vnDateString(new Date())}"`,
+      'value="2026-12-14"',
+    ])
+      expect(label).toContain(part);
+    const days = () => add.props().groups.map(({ day }) => day);
+    add.type("date", 1, "2026-12-10");
+    expect(days()).toEqual(["2026-12-23", "2026-12-10"]);
+    expect(add.props().groups[1].photos).toHaveLength(2);
+    add.type("date", 1, "");
+    add.type("date", 1, "2026-08-14");
+    add.type("date", 1, "2999-01-01");
+    expect(days()).toEqual(["2026-12-23", "2026-12-10"]);
+    expect(add.chosen()).toBe("q");
+  });
+
+  it("D/R93: a group stays in its place while its calendar is open, and the chosen photo stays chosen", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    const days = () => add.props().groups.map(({ day }) => day);
+    const at = (name: "onFocus" | "onBlur") =>
+      (add.field("date", 0)?.[name] as () => void)();
+    at("onFocus");
+    add.type("date", 0, "2026-12-01");
+    expect(days()).toEqual(["2026-12-01", "2026-12-14"]);
+    at("onBlur");
+    expect(days()).toEqual(["2026-12-14", "2026-12-01"]);
+    expect(add.chosen()).toBe("q");
+  });
+
+  // Spec 2026-12-31 R95, T24.
+  it("D/C21: X takes a photo out and chooses the next one; without photos the sheet starts over", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    add.press("Ảnh 2");
+    add.type("text", 0, "A");
+    add.press("Bỏ ảnh 2 ra");
+    expect(add.chosen()).toBe("r");
+    expect(titleOf(add.draw())).toBe("Thêm 2 ảnh");
+    expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([["blob:p"]]);
+    // Another one than the chosen: that stays.
+    add.press("Bỏ ảnh 1 ra");
+    expect(add.chosen()).toBe("r");
+    add.press("Bỏ ảnh 1 ra");
+    expect(add.draw()).toBe(sheetAtFirst());
+  });
+
+  // Spec 2026-12-31 R96, T24.
+  it("D/C22: Chọn thêm ảnh adds to what is there: words, days and the chosen photo stay", async () => {
+    const add = sheet();
+    await add.pick(...three);
+    add.type("text", 0, "A");
+    add.type("date", 0, "2026-12-20");
+    // Newer than the others, so it comes first on the screen.
+    await add.pick(photo("s", "2026-12-24"), photo("t", "2026-12-14"));
+    const { groups } = add.props();
+    expect(
+      groups.map(({ day, photos }) => [day, photos.map(({ id }) => id)]),
+    ).toEqual([
+      ["2026-12-24", ["s"]],
+      ["2026-12-20", ["q"]],
+      ["2026-12-14", ["p", "r", "t"]],
+    ]);
+    expect(add.chosen()).toBe("q");
+    expect(add.field("text", 0)?.value).toBe("A");
+    expect(titleOf(add.draw())).toBe("Thêm 5 ảnh");
+  });
+
+  // Spec 2026-12-31 R97, R98, T24.
+  it("D/C23: 30 photos at most, and a file that is no picture is left out: the sheet says both, until the next pick", async () => {
+    const add = sheet();
+    const many = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        photo(`n${from + i}`, "2026-12-14"),
+      );
+    await add.pick(...many(0, 28));
+    const notes = () =>
+      [...add.draw().matchAll(/<p role="status"[^>]*>([^<]*)<\/p>/g)].map(
+        ([, words]) => words,
+      );
+    expect(notes()).toEqual([]);
+    readPick.mockClear();
+    readPick.mockResolvedValueOnce(photo("n28", "2026-12-14"));
+    readPick.mockResolvedValueOnce(null);
+    add.props().onPick(many(28, 5).map(({ file }) => file));
+    await vi.waitFor(() => expect(add.props().reading).toBeNull());
+    expect(readPick).toHaveBeenCalledTimes(2);
+    expect(notes()).toEqual([
+      "Mỗi lần thêm tối đa 30 ảnh, đã bỏ qua 3 ảnh.",
+      "1 ảnh không đọc được, đã bỏ qua.",
+    ]);
+    expect(titleOf(add.draw())).toBe("Thêm 29 ảnh");
+
+    await add.pick(photo("n29", "2026-12-14"));
+    expect(notes()).toEqual([]);
+    expect(titleOf(add.draw())).toBe("Thêm 30 ảnh");
+  });
 });
+
+// The sheet as it opens. Picking gives the file input a new key, which the
+// markup does not show.
+function sheetAtFirst() {
+  keptState.reset();
+  return sheet().draw();
+}
