@@ -978,6 +978,14 @@ describe("HealthScreen and Ăn dặm", () => {
     expect(card).toContain(`>${STAGE}<`);
   });
 
+  // The week above has three days of each: here the two numbers differ.
+  it("C2/C2: each of the two numbers of the week is its own", () => {
+    expect(cells(openCard({ logs: LACKING })).slice(0, 2)).toEqual([
+      ["Đủ 4 nhóm", "3/5 ngày"],
+      ["Thịt, cá, trứng", "2/5 ngày"],
+    ]);
+  });
+
   it("C2/C3: it stands between the growth card and the tiles, on the tint of Ăn dặm, with nothing written in that colour", () => {
     const page = openPage();
     const [, block] = page.split('<div class="flex flex-col gap-2.5">');
