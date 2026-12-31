@@ -1,0 +1,129 @@
+"use client";
+
+// Temporary page for the final check of milestone C (plan C2): copied to app/fixture-c/page.tsx, which is never committed.
+// A real screen for a made-up baby:
+// ?v=home (default) | weaning | health | height
+// ?age=<days>: the baby's age (default 212: open by age; 132: the phase is closed)
+// ?first=<days>: how many days ago the first meal was (default 30: outside the learning days; 10: inside them)
+// ?meals=none: no meal was ever logged
+// ?meat=none: none of the last three days with meals had meat, fish or egg
+// ?frames=1: the same address in two frames, 390×844 and 375×812
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
+import { ActionChrome } from "@/components/actions/ActionChrome";
+import { ChromeVisibilityProvider } from "@/components/actions/ChromeVisibility";
+import { QuickActionsProvider } from "@/components/actions/QuickActions";
+import { HealthScreen } from "@/components/health/HealthScreen";
+import { HeightScreen } from "@/components/height/HeightScreen";
+import { HomeScreen } from "@/components/home/HomeScreen";
+import { SyncBarProvider } from "@/components/sync/SyncSlot";
+import { WeaningPage } from "@/components/weaning/WeaningPage";
+import { loadWhoTable } from "@/lib/content/who";
+import { localDb } from "@/lib/data/localDb";
+import { logsKey } from "@/lib/data/logs";
+import { growthKey } from "@/lib/data/outbox";
+import { ownFoodsKey } from "@/lib/data/ownFoods";
+import { firstSolidsKey, weaningLogsKey } from "@/lib/data/weaning";
+import { statsFetchSince } from "@/lib/rules/dailyStats";
+import { addDays, vnDayRange, vnDayStartMs } from "@/lib/rules/days";
+import { vnDateString } from "@/lib/rules/time";
+import type { Baby, FamilyMember, GrowthRow, LogRow } from "@/lib/supabase/rows";
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const TYPED = { food: "Cháo bí đỏ", amount: "little", isNew: false };
+const bowl = (...foods: string[]) => ({ items: foods.map((id) => ({ id })), amount: "some" });
+// The meals of the seven days before today, by how many days ago: nothing three days ago, only a typed meal four days ago.
+const WEEK: [daysAgo: number, hour: number, details: object][] = [
+  [7, 9, bowl("chao", "thit_lon", "bi_do", "dau_an")],
+  [6, 9, bowl("chao", "bi_do")],
+  [6, 17, bowl("thit_bo", "dau_an")],
+  [5, 9, bowl("chao", "dau_phu", "bi_do", "dau_an")],
+  [4, 9, TYPED],
+  [2, 9, bowl("chao", "sua_chua")],
+  [1, 9, bowl("trung")],
+];
+
+// Nothing reaches a server: the page's own QueryClient holds made-up rows and never fetches (`enabled: false`,
+// and what a hook enables itself stays fresh), and the build points at an address nothing listens on. A log
+// written here goes to this origin's own IndexedDB outbox and stays there: nobody is signed in.
+async function make(q: URLSearchParams) {
+  const userId = "fixture-user-c";
+  const now = new Date();
+  const today = vnDateString(now);
+  const start = vnDayStartMs(today);
+  const baby = { id: "fixture-baby-c", family_id: "fixture-family-c", name: "Bun", sex: "male", dob: addDays(today, -Number(q.get("age") ?? "212")), feed_interval_min: 180, vaccine_choices: {}, father_height_cm: null, mother_height_cm: null, target_height_cm: null } as unknown as Baby;
+  const member = { user_id: userId, family_id: baby.family_id, role: "owner", display_name: "Mẹ" } as unknown as FamilyMember;
+  const row = (id: string, type: string, at: number, details: object) => {
+    const iso = new Date(at).toISOString();
+    return { id, baby_id: baby.id, type, started_at: iso, ended_at: iso, details, note: null, created_by: userId, created_at: iso, updated_at: iso } as unknown as LogRow;
+  };
+  // Today's two meals are in the past and still today when the page is opened after 02:00 in Vietnam.
+  const ago = (minutes: number) => now.getTime() - minutes * 60_000;
+  const none = q.get("meals") === "none";
+  const meals = none
+    ? []
+    : [
+        row("c-today-bowl", "solids", ago(20), { items: [{ id: "chao" }, { id: "thit_lon" }, { id: "bi_do", fresh: true }], amount: "some" }),
+        row("c-today-typed", "solids", ago(90), TYPED),
+        ...WEEK.map(([daysAgo, hour, details], i) =>
+          row(`c-week-${i}`, "solids", start - daysAgo * DAY + hour * HOUR, daysAgo === 1 && q.get("meat") === "none" ? bowl("chao", "dau_phu") : details),
+        ),
+      ];
+  const logs = [row("c-diaper", "diaper", ago(40), { wet: true, dirty: false }), ...meals];
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, staleTime: Infinity } } });
+  client.setQueryData(logsKey(baby.id), logs.filter((log) => Date.parse(log.started_at) >= now.getTime() - 3 * DAY));
+  client.setQueryData([...logsKey(baby.id), "stats", statsFetchSince(vnDayRange(now, 14))], logs);
+  client.setQueryData(weaningLogsKey(baby.id), meals);
+  client.setQueryData(firstSolidsKey(baby.id), none ? null : new Date(start - Number(q.get("first") ?? "30") * DAY + 9 * HOUR).toISOString());
+  client.setQueryData(ownFoodsKey(baby.id), []);
+  client.setQueryData(["members", baby.family_id], [member]);
+  const measured = new Date(start - 10 * DAY).toISOString();
+  client.setQueryData(growthKey(baby.id), [{ id: "c-growth", baby_id: baby.id, measured_on: addDays(today, -10), weight_g: 7900, length_cm: 67.5, head_cm: 43.2, created_by: userId, created_at: measured, updated_at: measured } as GrowthRow]);
+  for (const indicator of ["wfa", "lhfa", "hcfa"] as const) client.setQueryData(["who", indicator, "boys"], await loadWhoTable(indicator, "boys"));
+  // For the scripts: this origin's local database, whose entries are this page's.
+  (window as unknown as { kb: unknown }).kb = { db: localDb(), userId };
+  return { baby, member, userId, client };
+}
+
+const VIEWS: Record<string, (made: Awaited<ReturnType<typeof make>>) => ReactNode> = {
+  home: ({ baby, member, userId }) => <HomeScreen baby={baby} member={member} userId={userId} />,
+  weaning: ({ baby, member, userId }) => <WeaningPage baby={baby} member={member} userId={userId} />,
+  health: ({ baby }) => <HealthScreen baby={baby} />,
+  height: ({ baby, userId }) => <HeightScreen baby={baby} isOwner userId={userId} />,
+};
+
+export default function Page() {
+  // Made in the browser only: the page reads its address and the clock.
+  const [made, setMade] = useState<(Awaited<ReturnType<typeof make>> & { view: string }) | null>(null);
+  const [frames, setFrames] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("frames") === "1") {
+      q.delete("frames");
+      setFrames(`/fixture-c?${q}`);
+      return;
+    }
+    void make(q).then((ready) => setMade({ ...ready, view: q.get("v") ?? "home" }));
+  }, []);
+  if (frames)
+    return (
+      <div style={{ display: "flex", gap: 16 }}>
+        <iframe title="390" src={frames} width={390} height={844} style={{ border: 0 }} />
+        <iframe title="375" src={frames} width={375} height={812} style={{ border: 0 }} />
+      </div>
+    );
+  if (!made) return null;
+  return (
+    <QueryClientProvider client={made.client}>
+      <QuickActionsProvider baby={made.baby} member={made.member} userId={made.userId}>
+        <ChromeVisibilityProvider>
+          <SyncBarProvider userId={made.userId}>
+            <div className="pb-[120px]">{(VIEWS[made.view] ?? VIEWS.home)(made)}</div>
+          </SyncBarProvider>
+          <ActionChrome babyName={made.baby.name} />
+        </ChromeVisibilityProvider>
+      </QuickActionsProvider>
+    </QueryClientProvider>
+  );
+}
