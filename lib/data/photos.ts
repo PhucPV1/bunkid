@@ -239,8 +239,17 @@ export async function uploadPhoto(input: {
     });
   if (error) {
     if (input.id !== undefined) {
-      // The row is there from an earlier send: the photo is saved.
-      if (error.code === "23505") return;
+      // The row is there from an earlier send: the photo is saved. Its words may
+      // have changed since, and they are saved too before this send is done.
+      if (error.code === "23505") {
+        await updatePhoto({
+          id,
+          title: input.title ?? null,
+          caption: input.caption,
+          taken_on: input.takenOn,
+        });
+        return;
+      }
       // No code, no answer from the server: the row may be there, and a photo
       // that is saved must keep its files.
       if (!error.code) throw error;

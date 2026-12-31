@@ -115,12 +115,15 @@ export function MemoryFormView({
   );
 }
 
-// Spec 2026-12-24 R61, R64: what is sent for a checked form.
+// Spec 2026-12-24 R61, R64: what is sent for a checked form. `id` is the photo's
+// for every time it is sent (spec 2026-12-31 R19).
 export function memoryUpload(
+  id: string,
   file: File,
   value: { taken_on: string; title: string | null; caption: string | null },
 ) {
   return {
+    id,
     file,
     takenOn: value.taken_on,
     title: value.title,
@@ -138,7 +141,7 @@ export function AddMemorySheet({
   onClose: () => void;
 }) {
   const actions = usePhotoActions(baby.id, baby.family_id);
-  const [file, setFile] = useState<File | null>(null);
+  const [picked, setPicked] = useState<{ id: string; file: File } | null>(null);
   const [title, setTitle] = useState("");
   const [takenOn, setTakenOn] = useState("");
   const [caption, setCaption] = useState("");
@@ -146,7 +149,7 @@ export function AddMemorySheet({
   const today = vnDateString(new Date());
 
   async function pick(next: File | null) {
-    setFile(next);
+    setPicked(next && { id: crypto.randomUUID(), file: next });
     setMessage(null);
     if (!next) return;
     const day = exifDate(await readHead(next).catch(() => new Uint8Array()));
@@ -155,7 +158,7 @@ export function AddMemorySheet({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!file) {
+    if (!picked) {
       setMessage("Chọn một ảnh trước.");
       return;
     }
@@ -167,7 +170,7 @@ export function AddMemorySheet({
       setMessage(parsed.message);
       return;
     }
-    actions.upload.mutate(memoryUpload(file, parsed.value), {
+    actions.upload.mutate(memoryUpload(picked.id, picked.file, parsed.value), {
       onSuccess: onClose,
       onError: (e) =>
         setMessage(
@@ -177,10 +180,10 @@ export function AddMemorySheet({
   }
 
   return (
-    <Sheet open onClose={onClose} title="Thêm kỷ niệm" dirty={file !== null}>
+    <Sheet open onClose={onClose} title="Thêm kỷ niệm" dirty={picked !== null}>
       <OnlineOnly>
         <MemoryFormView
-          fileName={file?.name ?? null}
+          fileName={picked?.file.name ?? null}
           title={title}
           takenOn={takenOn}
           caption={caption}

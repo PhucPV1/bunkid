@@ -327,6 +327,9 @@ describe("uploadPhoto with an id", () => {
     code: "",
   };
   const DENIED = { code: "42501", message: "denied" };
+  // The words of a photo written to its row, and the answer of a server that did.
+  const WRITE = ["update", "eq", "select"];
+  const WRITTEN: Result = { data: [{ id: U }], error: null };
   const PATHS = [`f1/b1/${U}.jpg`, `f1/b1/${U}.thumb.jpg`];
   const memory = {
     babyId: "b1",
@@ -367,10 +370,46 @@ describe("uploadPhoto with an id", () => {
   });
 
   it("A/C18: a row that is there already is a photo that is saved", async () => {
-    db.results = [OK, OK, failed(ROW_THERE)];
+    db.results = [OK, OK, failed(ROW_THERE), WRITTEN];
     await expect(uploadPhoto(again)).resolves.toBeUndefined();
-    expect(names()).toEqual(["upload", "upload", "insert"]);
+    expect(names()).toEqual(["upload", "upload", "insert", ...WRITE]);
   });
+
+  it("D/C1: a row that is there already gets the words and the day of this send", async () => {
+    db.results = [OK, OK, failed(ROW_THERE), WRITTEN];
+    await expect(
+      uploadPhoto({ ...again, title: "B", takenOn: "2026-12-20" }),
+    ).resolves.toBeUndefined();
+    expect(names()).toEqual(["upload", "upload", "insert", ...WRITE]);
+    expect(db.calls.slice(3)).toEqual([
+      [
+        "photos",
+        "update",
+        { title: "B", caption: null, taken_on: "2026-12-20" },
+      ],
+      ["photos", "eq", "id", U],
+      ["photos", "select", "id"],
+    ]);
+  });
+
+  it.each([
+    ["the connection drops", failed(ROW_DROPPED), ROW_DROPPED],
+    [
+      "no row is written",
+      { data: [], error: null },
+      new PermissionDeniedError(),
+    ],
+  ])(
+    "D/C2: the row is there, but %s: it is not saved yet, and keeps its files",
+    async (_, answer, error) => {
+      db.results = [OK, OK, failed(ROW_THERE), answer];
+      await expect(uploadPhoto({ ...again, title: "B" })).rejects.toEqual(
+        error,
+      );
+      expect(called("update")).toHaveLength(1);
+      expect(called("remove")).toEqual([]);
+    },
+  );
 
   it("A/C19: a dropped connection takes no file away: the row may be there", async () => {
     db.results = [OK, OK, failed(ROW_DROPPED)];
@@ -414,11 +453,12 @@ describe("uploadPhoto with an id", () => {
       failed(FILE_THERE),
       failed(FILE_THERE),
       failed(ROW_THERE),
+      WRITTEN,
     ];
     await expect(upload.mutationFn(input)).rejects.toBe(ROW_DROPPED);
     await expect(upload.mutationFn(input)).resolves.toBeUndefined();
     const once = ["upload", "upload", "insert"];
-    expect(names()).toEqual([...once, ...once]);
+    expect(names()).toEqual([...once, ...once, ...WRITE]);
     expect(called("upload").map((call) => call[2])).toEqual([
       ...PATHS,
       ...PATHS,

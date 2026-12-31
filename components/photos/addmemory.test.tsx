@@ -1,14 +1,19 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { hostElements } from "@/components/ui/testTree";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keptState } from "@/components/ui/testState";
+import { findElements, hostElements } from "@/components/ui/testTree";
 import type { Baby } from "@/lib/supabase/rows";
 import { AddMemorySheet, MemoryFormView, memoryUpload } from "./AddMemorySheet";
 
-const idle = { isPending: false, mutate: () => {} };
+const upload = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/data/photos", () => ({
-  usePhotoActions: () => ({ upload: idle, edit: idle, remove: idle }),
+  usePhotoActions: () => ({ upload: { isPending: false, mutate: upload } }),
 }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
 vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => true }));
 
 const baby = {
@@ -18,6 +23,11 @@ const baby = {
   dob: "2026-09-10",
 } as Baby;
 const html = (node: ReactNode) => renderToStaticMarkup(node);
+
+beforeEach(() => {
+  upload.mockReset();
+  keptState.reset();
+});
 
 // Spec 2026-12-24 R64.
 describe("the Thêm kỷ niệm form", () => {
@@ -116,16 +126,58 @@ describe("the Thêm kỷ niệm form", () => {
   it("sends the file with the day, the name and the note of the checked form", () => {
     const file = { name: "lay.jpg" } as File;
     expect(
-      memoryUpload(file, {
+      memoryUpload("u1", file, {
         taken_on: "2026-11-01",
         title: "Biết lẫy",
         caption: null,
       }),
     ).toEqual({
+      id: "u1",
       file,
       takenOn: "2026-11-01",
       title: "Biết lẫy",
       caption: null,
     });
+  });
+
+  // Spec 2026-12-31 R19.
+  it("D/C3: a photo keeps its id however often it is sent, each time with the words as they are then; another photo has its own", async () => {
+    let tree: ReactElement | null = null;
+    const Add = () => {
+      tree = AddMemorySheet({ baby, onClose: () => {} });
+      return tree;
+    };
+    const form = () => {
+      keptState.rewind();
+      html(<Add />);
+      return findElements(tree, (el) => el.type === MemoryFormView)[0]
+        .props as unknown as ComponentProps<typeof MemoryFormView>;
+    };
+    const pick = async (day: string) => {
+      const lastModified = Date.parse(`${day}T05:00:00Z`);
+      form().onPick(new File(["x"], `${day}.jpg`, { lastModified }));
+      await vi.waitFor(() => expect(form().takenOn).toBe(day));
+    };
+    const send = () => {
+      form().onSubmit({ preventDefault: () => {} } as never);
+      return upload.mock.lastCall?.[0] as { id: string; title: string | null };
+    };
+
+    await pick("2026-11-01");
+    form().onTitle("A");
+    const first = send();
+    expect(first.title).toBe("A");
+    upload.mock.lastCall?.[1].onError(new TypeError("Failed to fetch"));
+    expect(form().message).toBe("Mất kết nối mạng, thử lại sau.");
+    form().onTitle("B");
+    const second = send();
+    expect(second).toEqual({ ...first, title: "B" });
+
+    await pick("2026-11-02");
+    const other = send();
+    expect(upload).toHaveBeenCalledTimes(3);
+    for (const { id } of [first, other])
+      expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(other.id).not.toBe(first.id);
   });
 });

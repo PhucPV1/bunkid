@@ -104,12 +104,12 @@ Chép nguyên văn mục 6 của spec:
 | C2 | như C1 nhưng `update` bị rớt mạng; rồi `update` không trả dòng nào | `uploadPhoto` | ném đúng lỗi rớt mạng; ném `PermissionDeniedError`; cả hai lần không có `remove` | R19 |
 | C3 | phiếu hiện tại, đã chọn một ảnh | "Tải ảnh lên" bị lỗi, sửa tên, bấm lại; rồi chọn ảnh khác, bấm | hai lần đầu gửi cùng một `id` với tên mới ở lần hai; ảnh khác có `id` khác; mỗi `id` là một UUID | R19 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/data/photos.test.ts components/photos/addmemory.test.tsx`
 Expected (not run here): G1 xanh, C1–C3 đỏ
 
-- [ ] **Step 2: Ghi chữ khi dòng đã có, cho phiếu hiện tại một `id`**
+- [x] **Step 2: Ghi chữ khi dòng đã có, cho phiếu hiện tại một `id`**
 
 Notes:
 
@@ -117,7 +117,7 @@ Notes:
 - `id` tạo cùng lúc với `setFile`, không tạo lúc gửi.
 - A/C18 và A/C22 đếm lời gọi sau `23505`: thêm lời gọi `update` vào câu mong đợi của chúng, không đổi gì khác.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/data components/photos components/illness & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
@@ -403,3 +403,5 @@ Expected: checklist có hai dòng thêm; spec đổi đúng một dòng
 ---
 
 ## Execution Log
+
+- **2026-12-31, Task 1:** đúng plan. C1–C3 đỏ trước khi viết mã, G1 xanh. A/C18 và A/C22 có thêm lời gọi `update` như plan dặn. Cả bộ sau task: `Test Files  317 passed (317)`, `Tests  3653 passed (3653)`; `tsc` và build thoát 0.
