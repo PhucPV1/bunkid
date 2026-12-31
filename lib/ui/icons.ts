@@ -61,6 +61,10 @@ export const ICON_PATHS = {
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   alert: "M12 3 2 20h20zM12 10v4M12 17h.01",
   pencil: "M4 20h4L20 8l-4-4L4 16z",
+  // Spec 2026-12-31 R54.
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  share:
+    "M12 16V4M7.5 8.5 12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

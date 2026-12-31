@@ -15,7 +15,10 @@ import {
 } from "react";
 import { Backdrop } from "@/components/ui/Backdrop";
 import { Icon } from "@/components/ui/Icon";
-import { markAutofocus } from "@/components/ui/Sheet";
+import { ConfirmPanel, markAutofocus } from "@/components/ui/Sheet";
+import { toVietnameseError } from "@/lib/data/errors";
+import { usePhotoActions } from "@/lib/data/photos";
+import { useOnline } from "@/lib/hooks/useOnline";
 import {
   bookIndex,
   bookText,
@@ -24,6 +27,9 @@ import {
   photoLink,
 } from "@/lib/rules/photos";
 import type { Baby, PhotoCover, PhotoRow } from "@/lib/supabase/rows";
+import { cx } from "@/lib/ui/cx";
+import type { IconName } from "@/lib/ui/icons";
+import { EditPhotoSheet } from "./EditPhotoSheet";
 import { PhotoZoom } from "./PhotoZoom";
 
 // Spec 2026-12-31 R43, R45–R49: one page of the book. Hundreds of them can be on
@@ -203,6 +209,133 @@ export function PhotoBookView({
   );
 }
 
+// What became of the last thing done to a photo, said under that photo only.
+export type BookNote = {
+  photoId: string;
+  kind: "info" | "error";
+  text: string;
+};
+
+// Spec 2026-12-31 R54–R58: the line and the buttons under the book, without
+// hooks. `chosen`: the family made this photo the cover of its month.
+export function BookBar({
+  photoId,
+  canEdit,
+  chosen,
+  online,
+  busy,
+  note,
+  onEdit,
+  onCover,
+  onShare,
+  onDelete,
+}: {
+  photoId: string;
+  canEdit: boolean;
+  chosen: boolean;
+  online: boolean;
+  busy: boolean;
+  note: BookNote | null;
+  onEdit: () => void;
+  onCover: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+}) {
+  const off = !online || busy;
+  // Offline comes first: it is why the buttons are off (R56).
+  const line = !online
+    ? {
+        kind: "info",
+        text: "Cần mạng để sửa, đặt bìa, gửi hoặc xóa ảnh.",
+      }
+    : note?.photoId === photoId
+      ? note
+      : null;
+  const failed = line?.kind === "error";
+  return (
+    <div className="mx-auto w-full max-w-md shrink-0 px-4 pb-[max(calc(env(safe-area-inset-bottom)+10px),26px)]">
+      {/* The room of one line is always there, so the photo does not move. */}
+      <div className="flex min-h-[26px] items-center justify-center">
+        {line && (
+          <p
+            role={failed ? "alert" : "status"}
+            className={cx(
+              "text-center text-[13px] leading-[18px]",
+              failed ? "text-danger" : "text-muted",
+            )}
+          >
+            {line.text}
+          </p>
+        )}
+      </div>
+      <div className="glass-strong flex h-[62px] items-center rounded-full px-2 shadow-[0_10px_30px_rgb(0_0_0/0.15)] in-data-[theme=dark]:shadow-[0_10px_30px_rgb(0_0_0/0.25)] in-data-[theme=night]:shadow-none">
+        {canEdit && (
+          <BarButton icon="pencil" label="Sửa" off={off} onClick={onEdit} />
+        )}
+        {chosen ? (
+          <BarButton
+            icon="star"
+            filled
+            label="Đang là bìa"
+            className="text-accent-text"
+            off={off}
+          />
+        ) : (
+          <BarButton
+            icon="star"
+            label="Đặt làm bìa"
+            off={off}
+            onClick={onCover}
+          />
+        )}
+        <BarButton icon="share" label="Gửi" off={off} onClick={onShare} />
+        {canEdit && (
+          <BarButton
+            icon="trash"
+            label="Xóa"
+            className="text-danger"
+            off={off}
+            onClick={onDelete}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Without `onClick` it only says how things are: off, but not faded.
+function BarButton({
+  icon,
+  filled = false,
+  label,
+  className = "text-ink",
+  off,
+  onClick,
+}: {
+  icon: IconName;
+  filled?: boolean;
+  label: string;
+  className?: string;
+  off: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={off || !onClick}
+      onClick={onClick}
+      className={cx(
+        "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[12px] leading-[15px] font-semibold whitespace-nowrap",
+        className,
+        off && "opacity-50",
+      )}
+    >
+      <Icon name={icon} size={21} filled={filled} />
+      {label}
+    </button>
+  );
+}
+
 // From one page of the strip to the next; 0 when there is only one.
 function pageStep(strip: HTMLElement): number {
   const [first, second] = strip.children as unknown as HTMLElement[];
@@ -217,6 +350,8 @@ export function PhotoBook({
   startId,
   links,
   baby,
+  userId,
+  isOwner,
   onClose,
 }: {
   photos: readonly PhotoRow[];
@@ -230,9 +365,16 @@ export function PhotoBook({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const online = useOnline();
+  const { remove } = usePhotoActions(baby.id, baby.family_id);
   const [id, setId] = useState(startId);
-  // The photo that fills the screen; another one never takes its place there.
-  const [zoomId, setZoomId] = useState<string | null>(null);
+  // What is open over the book, and for which photo: when another photo takes
+  // its place, a view, a form or a question about the first one goes away.
+  const [over, setOver] = useState<{
+    what: "zoom" | "edit" | "delete";
+    photoId: string;
+  } | null>(null);
+  const [note, setNote] = useState<BookNote | null>(null);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
 
   const ids = useMemo(() => photos.map((photo) => photo.id), [photos]);
@@ -270,7 +412,7 @@ export function PhotoBook({
     strip.current.scrollLeft = last.current * step;
   }, [order]);
 
-  const covered = zoomId !== null;
+  const covered = over !== null;
   useEffect(() => {
     // What lay over the book took the focus away with it, and the arrow keys
     // only reach the book from inside.
@@ -294,6 +436,37 @@ export function PhotoBook({
   );
 
   if (index === null || !photo) return null;
+
+  const open = over?.photoId === photo.id ? over.what : null;
+  const show = (what: "zoom" | "edit" | "delete") => {
+    setNote(null);
+    setOver({ what, photoId: photo.id });
+  };
+  const close = () => setOver(null);
+
+  function turned() {
+    if (!strip.current) return;
+    const { scrollLeft } = strip.current;
+    const now = ids[pageAt(scrollLeft, pageStep(strip.current), ids.length)];
+    if (now === id) return;
+    setId(now);
+    // R57: they were about the photo the user leaves.
+    setNote((said) => (said?.photoId === id ? null : said));
+    setOver(null);
+  }
+
+  function erase(row: PhotoRow) {
+    close();
+    remove.mutate(row, {
+      onError: (e) =>
+        setNote({
+          photoId: row.id,
+          kind: "error",
+          text: toVietnameseError(e),
+        }),
+    });
+  }
+
   return (
     <>
       <PhotoBookView
@@ -304,24 +477,54 @@ export function PhotoBook({
         links={links}
         dob={baby.dob}
         broken={broken}
-        onScroll={() => {
-          if (!strip.current) return;
-          const { scrollLeft } = strip.current;
-          const now = pageAt(scrollLeft, pageStep(strip.current), ids.length);
-          setId(ids[now]);
-        }}
+        onScroll={turned}
         onGo={onGo}
-        onZoom={() => setZoomId(photo.id)}
+        onZoom={() => show("zoom")}
         onBroken={onBroken}
         onClose={onClose}
-      />
+        onCancel={(event) => {
+          if (open !== "delete") return;
+          event.preventDefault();
+          close();
+        }}
+      >
+        <BookBar
+          photoId={photo.id}
+          canEdit={isOwner || photo.created_by === userId}
+          chosen={false}
+          online={online}
+          busy={remove.isPending}
+          note={note}
+          onEdit={() => show("edit")}
+          onCover={() => {}}
+          onShare={() => {}}
+          onDelete={() => show("delete")}
+        />
+        {/* R67: not a <dialog>, so outside the book it would lie under it. */}
+        {open === "delete" && (
+          // The arrow keys must not turn the page behind the question.
+          <div onKeyDown={(event) => event.stopPropagation()}>
+            <ConfirmPanel
+              title="Xóa ảnh này?"
+              body="Không khôi phục được."
+              confirm="Xóa ảnh"
+              keep="Giữ lại"
+              onConfirm={() => erase(photo)}
+              onKeep={close}
+            />
+          </div>
+        )}
+      </PhotoBookView>
       {/* Beside the book, not inside it: a tap here must not reach the book. */}
-      {zoomId === photo.id && (
+      {open === "zoom" && (
         <PhotoZoom
           src={photoLink(links, photo, "full")}
           alt={memoryLabel(photo)}
-          onClose={() => setZoomId(null)}
+          onClose={close}
         />
+      )}
+      {open === "edit" && (
+        <EditPhotoSheet photo={photo} baby={baby} onClose={close} />
       )}
     </>
   );

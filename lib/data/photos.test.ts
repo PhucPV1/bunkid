@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoRow } from "@/lib/supabase/rows";
+import { PermissionDeniedError } from "./errors";
 import {
   deletePhoto,
-  updatePhotoText,
+  updatePhoto,
   uploadPhoto,
   usePhotoActions,
   usePhotoCovers,
@@ -454,39 +455,50 @@ describe("deletePhoto", () => {
   });
 });
 
-// Spec 2026-12-24 R67, R111, R113 (test T28).
-describe("updatePhotoText", () => {
-  const input = { id: "p1", title: "Biết lẫy", caption: null };
+// Spec 2026-12-31 R65, T20.
+describe("updatePhoto", () => {
+  const input = {
+    id: "p1",
+    title: "Biết lẫy",
+    caption: null,
+    taken_on: "2026-11-20",
+  };
 
-  it("updates the name and the note of that row, and asks for the row back", async () => {
+  it("C/C26: updates the name, the note and the day of that row, and asks for the row back", async () => {
     db.results = [{ data: [{ id: "p1" }], error: null }];
-    await expect(updatePhotoText(input)).resolves.toBeUndefined();
+    await expect(updatePhoto(input)).resolves.toBeUndefined();
     expect(db.calls).toEqual([
-      ["photos", "update", { title: "Biết lẫy", caption: null }],
+      [
+        "photos",
+        "update",
+        { title: "Biết lẫy", caption: null, taken_on: "2026-11-20" },
+      ],
       ["photos", "eq", "id", "p1"],
       ["photos", "select", "id"],
     ]);
   });
 
-  it("no row updated means not allowed: the policy refuses without an error", async () => {
+  it("C/C26: no row updated means not allowed: the policy refuses without an error", async () => {
     db.results = [{ data: [], error: null }];
-    await expect(updatePhotoText(input)).rejects.toThrow("permission_denied");
+    await expect(updatePhoto(input)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
-  it("an error of the server is thrown as it is", async () => {
+  it("C/C26: an error of the server is thrown as it is", async () => {
     const error = { code: "23514", message: "check" };
     db.results = [{ data: null, error }];
-    await expect(updatePhotoText(input)).rejects.toBe(error);
+    await expect(updatePhoto(input)).rejects.toBe(error);
   });
 });
 
 describe("usePhotoActions", () => {
-  it("edit is updatePhotoText, and refreshes the list like the other two", () => {
+  it("C/C26: edit is updatePhoto, and refreshes the list like the other two", () => {
     const actions = usePhotoActions("b1", "f1") as unknown as Record<
       "upload" | "edit" | "remove",
       { mutationFn: unknown; onSettled: unknown }
     >;
-    expect(actions.edit.mutationFn).toBe(updatePhotoText);
+    expect(actions.edit.mutationFn).toBe(updatePhoto);
     expect(actions.edit.onSettled).toBe(actions.remove.onSettled);
     expect(actions.edit.onSettled).toBe(actions.upload.onSettled);
   });

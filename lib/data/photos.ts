@@ -180,8 +180,8 @@ export function usePhotoActions(babyId: string, familyId: string) {
       },
       onSettled,
     }),
-    // Spec 2026-12-24 R67: the list is fresh before the caller hears of it.
-    edit: useMutation({ mutationFn: updatePhotoText, onSettled }),
+    // Spec 2026-12-31 R65: the list is fresh before the caller hears of it.
+    edit: useMutation({ mutationFn: updatePhoto, onSettled }),
     remove: useMutation({ mutationFn: deletePhoto, onSettled }),
   };
 }
@@ -252,16 +252,21 @@ export async function uploadPhoto(input: {
   }
 }
 
-// Spec 2026-12-24 R67: the name and the note of a photo. A refusal by the
-// row-level policy raises no error: it updates no row.
-export async function updatePhotoText(input: {
+// Spec 2026-12-31 R65: the name, the note and the day of a photo. A refusal by
+// the row-level policy raises no error: it updates no row.
+export async function updatePhoto(input: {
   id: string;
   title: string | null;
   caption: string | null;
+  taken_on: string;
 }): Promise<void> {
   const { data, error } = await supabase()
     .from("photos")
-    .update({ title: input.title, caption: input.caption })
+    .update({
+      title: input.title,
+      caption: input.caption,
+      taken_on: input.taken_on,
+    })
     .eq("id", input.id)
     .select("id");
   if (error) throw error;

@@ -1,12 +1,31 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmPanel, type SheetAsk } from "@/components/ui/Sheet";
+import { keptState } from "@/components/ui/testState";
 import { findElements, hostElements } from "@/components/ui/testTree";
 import { photoPaths } from "@/lib/rules/photos";
-import type { PhotoRow } from "@/lib/supabase/rows";
-import { PhotoBookView } from "./PhotoBook";
+import type { Baby, PhotoRow } from "@/lib/supabase/rows";
+import { ICON_PATHS } from "@/lib/ui/icons";
+import { BookBar, PhotoBook, PhotoBookView } from "./PhotoBook";
 
 type ViewProps = ComponentProps<typeof PhotoBookView>;
+type BarProps = ComponentProps<typeof BookBar>;
+type BookProps = ComponentProps<typeof PhotoBook>;
+
+const state = vi.hoisted(() => ({ online: true, removing: false }));
+const remove = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/data/photos", () => ({
+  usePhotoActions: () => ({
+    edit: { isPending: false, mutate: () => {} },
+    remove: { isPending: state.removing, mutate: remove },
+  }),
+}));
+vi.mock("@/lib/hooks/useOnline", () => ({ useOnline: () => state.online }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
 
 const DOB = "2026-08-15";
 const photo = (id: string, extra: Partial<PhotoRow> = {}) =>
@@ -66,6 +85,13 @@ const pageTrees = (tree: ReactElement) =>
       el.props,
     ),
   );
+
+beforeEach(() => {
+  state.online = true;
+  state.removing = false;
+  remove.mockReset();
+  keptState.reset();
+});
 
 // Spec 2026-12-31 §7.5, T16.
 describe("PhotoBookView", () => {
@@ -194,5 +220,251 @@ describe("PhotoBookView", () => {
     const [image] = hostElements(pageTrees(PhotoBookView(props))[2], "img");
     (image.props.onError as () => void)();
     expect(props.onBroken).toHaveBeenCalledWith(url("p3"));
+  });
+});
+
+const barProps = (over: Partial<BarProps> = {}): BarProps => ({
+  photoId: "p1",
+  canEdit: true,
+  chosen: false,
+  online: true,
+  busy: false,
+  note: null,
+  onEdit: () => {},
+  onCover: () => {},
+  onShare: () => {},
+  onDelete: () => {},
+  ...over,
+});
+const bar = (over: Partial<BarProps> = {}) =>
+  html(<BookBar {...barProps(over)} />);
+const buttonsOf = (page: string) => page.match(/<button.*?<\/button>/g) ?? [];
+const wordsOf = (markup: string) => markup.replace(/<[^>]*>/g, "");
+const isOff = (button: string) => /^<button[^>]* disabled=""/.test(button);
+
+// Spec 2026-12-31 R54–R57, T18.
+describe("BookBar", () => {
+  it("C/C23: four buttons in a glass bar as high off the edge as the tab bar; two for a photo of someone else", () => {
+    const mine = bar();
+    const buttons = buttonsOf(mine);
+    expect(buttons.map(wordsOf)).toEqual(["Sửa", "Đặt làm bìa", "Gửi", "Xóa"]);
+    const icons = ["pencil", "star", "share", "trash"] as const;
+    buttons.forEach((button, at) => {
+      expect(button).toContain('<svg width="21" height="21"');
+      expect(button).toContain(`d="${ICON_PATHS[icons[at]]}"`);
+      expect(classesOf(button)).toContain("text-[12px]");
+      expect(classesOf(button).includes("text-danger")).toBe(at === 3);
+      expect(isOff(button)).toBe(false);
+    });
+    expect(mine).toMatch(
+      /class="[^"]*pb-\[max\(calc\(env\(safe-area-inset-bottom\)\+10px\),26px\)\]/,
+    );
+    const glass = /<div[^>]*glass-strong[^>]*>/.exec(mine)?.[0];
+    expect(classesOf(glass)).toEqual(
+      expect.arrayContaining(["h-[62px]", "rounded-full"]),
+    );
+
+    expect(buttonsOf(bar({ canEdit: false })).map(wordsOf)).toEqual([
+      "Đặt làm bìa",
+      "Gửi",
+    ]);
+  });
+
+  it("C/C24: one line over the buttons: no network, else what became of this photo, never of another", () => {
+    const failed = {
+      photoId: "p1",
+      kind: "error",
+      text: "Có lỗi xảy ra: boom",
+    } as const;
+    const lines = (markup: string) =>
+      [
+        ...markup.matchAll(/<p role="([a-z]+)" class="([^"]*)">([^<]*)<\/p>/g),
+      ].map(([, role, classes, text]) => ({
+        role,
+        red: classes.split(" ").includes("text-danger"),
+        small: classes.split(" ").includes("text-[13px]"),
+        text,
+      }));
+
+    const offline = bar({ online: false, note: failed });
+    expect(lines(offline)).toEqual([
+      {
+        role: "status",
+        red: false,
+        small: true,
+        text: "Cần mạng để sửa, đặt bìa, gửi hoặc xóa ảnh.",
+      },
+    ]);
+    expect(buttonsOf(offline).map(isOff)).toEqual([true, true, true, true]);
+
+    expect(lines(bar({ note: failed }))).toEqual([
+      { role: "alert", red: true, small: true, text: "Có lỗi xảy ra: boom" },
+    ]);
+    const other = bar({ note: { ...failed, photoId: "p2" } });
+    expect(other).not.toContain("<p ");
+    expect(other).not.toContain("boom");
+    expect(
+      lines(bar({ note: { ...failed, kind: "info", text: "Đã tải." } })),
+    ).toEqual([{ role: "status", red: false, small: true, text: "Đã tải." }]);
+  });
+});
+
+const baby = { id: "b1", family_id: "f1", name: "Bun", dob: DOB } as Baby;
+// Draws the open book again from its kept state; `tree` is what it returned.
+const book = (over: Partial<BookProps> = {}) => {
+  const props: BookProps = {
+    photos: five,
+    startId: "p3",
+    links: linksOf(over.photos ?? five),
+    covers: [],
+    baby,
+    userId: "u1",
+    isOwner: false,
+    onClose: vi.fn(),
+    ...over,
+  };
+  let tree: ReactElement | null = null;
+  const Book = () => {
+    tree = PhotoBook(props);
+    return tree;
+  };
+  const draw = () => {
+    keptState.rewind();
+    return html(<Book />);
+  };
+  const part = <P,>(type: unknown) =>
+    findElements(tree, (el) => el.type === type)[0]?.props as unknown as P;
+  return {
+    draw,
+    props,
+    view: () => part<ViewProps>(PhotoBookView),
+    bar: () => part<BarProps>(BookBar),
+    ask: () => part<SheetAsk | undefined>(ConfirmPanel),
+    // The key handler of what the question stands in.
+    keys: () =>
+      findElements(
+        tree,
+        (el) =>
+          el.type === "div" &&
+          findElements(el, (one) => one.type === ConfirmPanel).length > 0,
+      )[0]?.props.onKeyDown as ((event: unknown) => void) | undefined,
+  };
+};
+const barButtons = (page: string) =>
+  buttonsOf(page.slice(page.lastIndexOf("glass-strong"))).map(wordsOf);
+
+// Spec 2026-12-31 R53, R55, R67, R68, T18, T21.
+describe("PhotoBook", () => {
+  it("C/C25: only the one who added a photo, or the owner of the family, may change it", () => {
+    const two = ["Đặt làm bìa", "Gửi"];
+    const four = ["Sửa", "Đặt làm bìa", "Gửi", "Xóa"];
+    expect(barButtons(book({ userId: "u2" }).draw())).toEqual(two);
+    expect(barButtons(book({ userId: "u1" }).draw())).toEqual(four);
+    expect(barButtons(book({ userId: "u2", isOwner: true }).draw())).toEqual(
+      four,
+    );
+  });
+
+  it("C/C29: Xóa asks inside the book first; Esc answers no and leaves the book open", () => {
+    const open = book();
+    expect(open.draw()).not.toContain("Xóa ảnh này?");
+    open.bar().onDelete();
+    const page = open.draw();
+    const inside = page.slice(
+      page.indexOf("<dialog"),
+      page.indexOf("</dialog>"),
+    );
+    expect(inside).toContain('role="alertdialog"');
+    for (const words of [
+      ">Xóa ảnh này?</h3>",
+      ">Không khôi phục được.</p>",
+      ">Xóa ảnh</button>",
+      ">Giữ lại</button>",
+    ])
+      expect(inside).toContain(words);
+    expect(remove).not.toHaveBeenCalled();
+    // The arrow keys turn no page behind the question.
+    const stopPropagation = vi.fn();
+    open.keys()?.({ stopPropagation });
+    expect(stopPropagation).toHaveBeenCalledOnce();
+
+    const esc = () => {
+      const preventDefault = vi.fn();
+      open.view().onCancel?.({ preventDefault } as never);
+      return preventDefault;
+    };
+    expect(esc()).toHaveBeenCalledOnce();
+    const after = open.draw();
+    expect(after).not.toContain("Xóa ảnh này?");
+    expect(after).toContain(">3 / 5</span>");
+    expect(open.props.onClose).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    // With nothing asked, Esc is left to close the book.
+    expect(esc()).not.toHaveBeenCalled();
+
+    open.bar().onDelete();
+    open.draw();
+    open.ask()?.onKeep();
+    expect(open.draw()).not.toContain("Xóa ảnh này?");
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("C/C30: Xóa ảnh deletes that photo once; the buttons wait; a failure is said under the same photo", () => {
+    const open = book();
+    open.draw();
+    open.bar().onDelete();
+    open.draw();
+    open.ask()?.onConfirm();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(remove.mock.calls[0][0]).toBe(five[2]);
+
+    state.removing = true;
+    const waiting = open.draw();
+    expect(waiting).not.toContain("Xóa ảnh này?");
+    const buttons = buttonsOf(
+      waiting.slice(waiting.lastIndexOf("glass-strong")),
+    );
+    expect(buttons.map(isOff)).toEqual([true, true, true, true]);
+
+    state.removing = false;
+    remove.mock.calls[0][1].onError(new Error("boom"));
+    const failed = open.draw();
+    expect(failed).toMatch(
+      /<p role="alert" class="[^"]*">Có lỗi xảy ra: boom<\/p>/,
+    );
+    expect(failed).toContain(">3 / 5</span>");
+    expect(open.props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("C/C30: the photo a question was about is gone meanwhile: no question about the one in its place", () => {
+    const open = book();
+    open.draw();
+    open.bar().onDelete();
+    const left = book({ photos: five.filter((one) => one.id !== "p3") });
+    const page = left.draw();
+    expect(page).toContain(" / 4</span>");
+    expect(page).not.toContain("Xóa ảnh này?");
+  });
+
+  it("C/C31: the photo is gone from the list: the book shows the one that took its place", async () => {
+    const react = await vi.importActual<typeof import("react")>("react");
+    const three = five.slice(0, 3);
+    const two = [three[0], three[2]];
+    // Two draws of one mounted book: a state set while drawing draws it again
+    // with its hooks kept, refs too.
+    const Book = () => {
+      const [rows, setRows] = react.useState(three);
+      const tree = PhotoBook({ ...book().props, photos: rows, startId: "p2" });
+      if (rows === three) setRows(two);
+      return tree;
+    };
+    keptState.rewind();
+    const page = html(<Book />);
+    expect(page).toContain(">2 / 2</span>");
+    const shown = pagesOf(page).findIndex((one) =>
+      one.includes("Xem toàn màn hình"),
+    );
+    expect(shown).toBe(1);
+    expect(pagesOf(page)[1]).toContain(">Ngồi vững</h2>");
   });
 });

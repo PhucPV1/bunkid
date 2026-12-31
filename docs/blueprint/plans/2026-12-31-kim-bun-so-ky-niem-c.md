@@ -299,12 +299,12 @@ export function BookBar(props: {
 | C30 | hộp hỏi đang mở | bấm "Xóa ảnh"; trong lúc chờ; rồi chạy `onError` | một lần `remove.mutate` với đúng dòng ảnh, hộp hỏi đóng; bốn nút `disabled`; rồi dòng `role="alert"` có câu của `toVietnameseError`, vẫn ở ảnh đó | R67, R68; T18 |
 | C31 | ba ảnh, đang ở ảnh hai | danh sách mất ảnh hai, vẽ lại | trang sổ ở ảnh đứng thứ hai mới, "2 / 2" | R53, R68 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/data/photos.test.ts components/photos`
 Expected (not run here): C23–C30 đỏ; C31 có thể đã xanh nhờ Task 2
 
-- [ ] **Step 2: Viết thanh nút, phiếu sửa, hộp hỏi xóa**
+- [x] **Step 2: Viết thanh nút, phiếu sửa, hộp hỏi xóa**
 
 Notes:
 
@@ -314,7 +314,7 @@ Notes:
 - Test cũ của `updatePhotoText` trong `lib/data/photos.test.ts:458-492` đổi theo C26.
 - `BookBar` có nút "Đặt làm bìa" và "Gửi" từ task này; hai hàm của chúng để trống tới Task 4.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/data components/photos components/ui lib/ui & bun run typecheck; wait; git grep -n "window.confirm" -- components/photos`
 Expected: mọi test xanh; `tsc` thoát 0; `git grep` không ra dòng nào
