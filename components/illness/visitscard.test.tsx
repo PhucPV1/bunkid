@@ -1,12 +1,17 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keptState } from "@/components/ui/testState";
 import { findElements } from "@/components/ui/testTree";
 import type { Visit } from "@/lib/data/illness";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { VisitsCard, VisitsCardView } from "./VisitsCard";
 
 const state = vi.hoisted(() => ({ online: true }));
+vi.mock("react", async (importOriginal) => {
+  const { withKeptState } = await import("@/components/ui/testState");
+  return withKeptState(await importOriginal<typeof import("react")>());
+});
 vi.mock("@/lib/data/photos", () => ({
   usePhotoUrls: (paths: string[]) => ({
     data: Object.fromEntries(paths.map((path) => [path, `https://x/${path}`])),
@@ -70,10 +75,11 @@ const row = (over: Partial<ViewProps["rows"][number]> = {}) => ({
 
 beforeEach(() => {
   state.online = true;
+  keptState.reset();
 });
 
 // Spec 2026-11-26 §8.3.
-describe("VisitsCardView", () => {
+describe("C/G1: VisitsCardView", () => {
   it("the title with Thêm; no visit yet: one line", () => {
     const html = view();
     expect(html).toContain(">Lần khám</h2>");
@@ -150,7 +156,7 @@ describe("VisitsCardView", () => {
   });
 });
 
-describe("VisitsCard", () => {
+describe("C/G1: VisitsCard", () => {
   const baby = { id: "b1", family_id: "f1", name: "Bun" } as unknown as Baby;
   const card = (visits: Record<string, unknown>) =>
     renderToStaticMarkup(
@@ -186,6 +192,62 @@ describe("VisitsCard", () => {
       html.indexOf(">26/11 08:00 · Bệnh viện Nhi</span>"),
     );
     expect(html).toContain('src="https://x/f1/b1/p1.jpg"');
+  });
+
+  // Spec 2026-12-31 R80, T23.
+  it("C/C13: a photo of a visit opens in the full-screen view, with nothing to press but Đóng", () => {
+    const sheet = (id: string) => ({
+      ...photo(id, "v1"),
+      title: null,
+      caption: null,
+      taken_on: "2026-11-25",
+    });
+    let tree: ReactElement | undefined;
+    const Card = () => {
+      tree = VisitsCard({
+        baby,
+        userId: "u1",
+        isOwner: true,
+        episode: {
+          id: "e1",
+          started_at: iso("2026-11-24 23:30"),
+          ended_at: null,
+        },
+        visits: {
+          data: [
+            visit("v1", "e1", "2026-11-25 09:15", {
+              photos: [sheet("p1"), sheet("p2")],
+            }),
+          ],
+          isPending: false,
+          isError: false,
+          fetchStatus: "idle",
+        } as never,
+      });
+      return tree;
+    };
+    const draw = () => {
+      keptState.rewind();
+      return renderToStaticMarkup(<Card />);
+    };
+    expect(draw()).not.toContain("<dialog");
+    const [list] = findElements(tree, (el) => el.type === VisitsCardView);
+    const [second] = findElements(
+      VisitsCardView(list.props as unknown as ViewProps),
+      (el) => el.props["aria-label"] === "Ảnh 2",
+    );
+    (second.props.onClick as () => void)();
+
+    const page = draw();
+    const view = page.slice(page.indexOf("<dialog"));
+    expect(view).toContain('aria-label="Ảnh toàn màn hình"');
+    expect(view).toContain('src="https://x/f1/b1/p2.jpg"');
+    expect(view).not.toContain("p1.jpg");
+    const buttons = view.match(/<button[^>]*>/g);
+    expect(buttons).toHaveLength(1);
+    expect(buttons?.[0]).toContain('aria-label="Đóng"');
+    expect(view).not.toContain("25/11/2026");
+    expect(view).not.toMatch(/\d (?:tháng|ngày)/);
   });
 
   it("waits for the network when the visits never loaded", () => {

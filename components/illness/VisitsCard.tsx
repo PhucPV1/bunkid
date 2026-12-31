@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { OfflineNote } from "@/components/OnlineOnly";
-import { PhotoViewer } from "@/components/photos/PhotosScreen";
+import { PhotoZoom } from "@/components/photos/PhotoZoom";
 import { Button } from "@/components/ui/Button";
 import { ErrorCard } from "@/components/ui/ErrorCard";
 import { Glass } from "@/components/ui/Glass";
@@ -14,6 +14,7 @@ import type { useVisits, Visit } from "@/lib/data/illness";
 import { usePhotoUrls } from "@/lib/data/photos";
 import { useOnline } from "@/lib/hooks/useOnline";
 import type { EpisodeLike } from "@/lib/rules/illness";
+import { memoryLabel } from "@/lib/rules/photos";
 import { visitHeading, visitsOf } from "@/lib/rules/visits";
 import type { Baby, PhotoRow } from "@/lib/supabase/rows";
 import { VisitSheet } from "./VisitSheet";
@@ -132,7 +133,8 @@ export function VisitsCardView({
   );
 }
 
-// The card of the episode's page, with its sheet and the photo viewer.
+// The card of the episode's page, with its sheet and the full-screen view of a
+// photo (spec 2026-12-31 R80).
 export function VisitsCard({
   baby,
   userId,
@@ -202,11 +204,9 @@ export function VisitsCard({
       )}
       {/* Seeing only: a photo of a visit is deleted in its sheet (§8.4). */}
       {viewing && (
-        <PhotoViewer
-          photo={viewing}
-          url={urls.data?.[viewing.storage_path]}
-          baby={baby}
-          canDelete={false}
+        <PhotoZoom
+          src={urls.data?.[viewing.storage_path]}
+          alt={memoryLabel(viewing)}
           onClose={() => setViewing(null)}
         />
       )}

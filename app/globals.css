@@ -352,6 +352,10 @@
 @utility photo-dim {
   background-color: var(--photo-dim);
 }
+/* Spec 2026-12-31 R70: what lies around a photo in the full-screen view. */
+@utility photo-stage {
+  background-color: #000;
+}
 
 @utility glass-strong {
   background: var(--color-glass-strong);

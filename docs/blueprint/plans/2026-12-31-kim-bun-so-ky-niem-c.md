@@ -141,12 +141,12 @@ export function PhotoZoom(props: { src: string | undefined; alt: string; onClose
 | C12 | `src` là `undefined` | vẽ `PhotoZoom` | "Cần mạng để xem ảnh."; không có `<img>`; vẫn có nút "Đóng" | R76; T23 |
 | C13 | một lần khám có hai ảnh | bấm "Ảnh 2", vẽ lại | `PhotoZoom` với đường dẫn của ảnh 2; ngoài thẻ, không có nút nào khác "Đóng", không có dòng ngày hay tuổi | R80; T23 |
 
-- [ ] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
+- [x] **Step 1: Viết test cho từng dòng, xem chúng đỏ**
 
 Run: `bunx vitest run lib/rules/zoom.test.ts components/photos/photozoom.test.tsx components/illness`
 Expected (not run here): G1 xanh, C1–C13 đỏ
 
-- [ ] **Step 2: Viết luật cử chỉ và `PhotoZoom`, thay chỗ mở ảnh ở `VisitsCard`**
+- [x] **Step 2: Viết luật cử chỉ và `PhotoZoom`, thay chỗ mở ảnh ở `VisitsCard`**
 
 Trong `app/globals.css`, cạnh `@utility photo-dim`:
 
@@ -166,7 +166,7 @@ Notes:
 - Mở bằng `showModal()` như `components/ui/Popup.tsx:58-68`; `onClose` của `<dialog>` gọi `onClose` của props để Esc cũng đóng.
 - `PhotoViewer` còn được `PhotosScreen` dùng tới Task 2.
 
-- [ ] **Step 3: Chạy lại, xem chúng xanh**
+- [x] **Step 3: Chạy lại, xem chúng xanh**
 
 Run: `bunx vitest run lib/rules/zoom.test.ts components/photos components/illness lib/themeGuard.test.ts & bun run typecheck; wait`
 Expected: mọi test xanh; `tsc` thoát 0
