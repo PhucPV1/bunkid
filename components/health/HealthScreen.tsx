@@ -9,6 +9,7 @@ import { ListGroup, ListRow } from "@/components/ui/ListGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { WeaningCard } from "@/components/weaning/WeaningCard";
+import { WeaningPreviewCard } from "@/components/weaning/WeaningPreviewCard";
 import { MILESTONES } from "@/lib/content/milestones";
 import { VACCINES } from "@/lib/content/vaccines";
 import { type LmsRow, whoSex } from "@/lib/content/who";
@@ -47,6 +48,7 @@ import { ageInMonths, milestoneTile } from "@/lib/rules/milestones";
 import { ageDays, formatAgeVi, vnDateString } from "@/lib/rules/time";
 import { parseChoices, toDoseRecords } from "@/lib/rules/vaccineForm";
 import { buildSchedule, nextDose } from "@/lib/rules/vaccines";
+import { daysToOpen, weaningPhase } from "@/lib/rules/weaning";
 import { weaningToday, weaningWeek } from "@/lib/rules/weaningDays";
 import { triedCount } from "@/lib/rules/weaningHistory";
 import type { Baby } from "@/lib/supabase/rows";
@@ -200,6 +202,9 @@ export function HealthScreen({ baby }: { baby: Baby }) {
     [weaningOpen, meals],
   );
   const age = ageDays(baby.dob, now);
+  // Spec 2026-12-30 R85: the card that counts the days. The context is asked
+  // first: the owner's try-out opens the phase whatever the age says.
+  const countingDown = !weaningOpen && weaningPhase(age) === "preview";
   const week =
     weaningOpen && logs.data
       ? weaningWeek({ logs: logs.data, now, learningFrom })
@@ -324,6 +329,7 @@ export function HealthScreen({ baby }: { baby: Baby }) {
             ageDays={age}
           />
         )}
+        {countingDown && <WeaningPreviewCard daysLeft={daysToOpen(age)} />}
         <div className="grid grid-cols-2 gap-2.5">
           {HEALTH_TILES.map((item) => (
             <GrowTile key={item.key} item={item} content={tiles[item.key]} />

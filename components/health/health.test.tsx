@@ -1146,4 +1146,63 @@ describe("HealthScreen and Ăn dặm", () => {
     expect(render({ logs: LACKING }, "2026-05-01")).not.toContain(LACKS);
     expect(openPage()).not.toContain(LACKS);
   });
+
+  // Spec 2026-12-30 R85, R107 (T24): the thirty days before the phase opens by
+  // age.
+  it("D/G2: at 152 days there is no card yet: the tiles come right after the growth card", () => {
+    const page = render({}, "2026-06-21");
+    expect(page).not.toContain("/an-dam");
+    expect(page).toContain('</a><div class="grid grid-cols-2 gap-2.5">');
+  });
+
+  it("D/G3: with the owner's try-out on, a baby of 163 days has the card of the open phase, not the count of days", () => {
+    const page = openPage({ dob: "2026-06-10" });
+    const card = cardOf(page);
+    expect(card).toContain(">Đã thử<");
+    expect(card).toContain(">Đủ 4 nhóm<");
+    expect(page).not.toContain("Mở phần ghi bữa sau");
+  });
+
+  it("D/C35: from day 153 to day 182 a card counts the days and leads to the reading page, and no query of Ăn dặm is on", () => {
+    // What stands between the growth card and the tiles.
+    const between = (dob: string) => {
+      const page = render({}, dob);
+      const block = page.slice(page.indexOf(TRACK));
+      return block.slice(
+        block.indexOf("</a>") + "</a>".length,
+        block.indexOf('<div class="grid grid-cols-2 gap-2.5">'),
+      );
+    };
+    // The device kept both answers from the days of the try-out.
+    state.first = LONG_AGO;
+    state.weaning = loaded(WEEK);
+    for (const [dob, left] of [
+      ["2026-06-10", 20],
+      ["2026-06-20", 30],
+      ["2026-05-22", 1],
+    ] as const) {
+      const card = between(dob);
+      expect(card).toMatch(/^<a [^>]*href="\/an-dam">(?:(?!<\/a>).)*<\/a>$/s);
+      expect(card).toContain(">Ăn dặm<");
+      expect(card).toContain(`>Mở phần ghi bữa sau ${left} ngày nữa<`);
+    }
+    expect(state.firstAsked).toHaveLength(3);
+    expect(state.weaningAsked).toHaveLength(3);
+    for (const asked of [...state.firstAsked, ...state.weaningAsked])
+      expect(asked).toEqual(["b1", false]);
+
+    const card = between("2026-06-10");
+    expect(card).toContain("from-cat-solids/10 to-cat-solids/10");
+    expect(card).toContain(
+      '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" class="shrink-0">',
+    );
+    expect(card).toContain(artMark("solids"));
+    expect(card.split(`d="${ARROW}"`)).toHaveLength(2);
+    expect(card.split(`d="${ICON_PATHS.flag}"`)).toHaveLength(2);
+    expect(card.indexOf(ICON_PATHS.flag)).toBeLessThan(
+      card.indexOf(">Xem dấu hiệu sẵn sàng và lộ trình.<"),
+    );
+    for (const text of ["Đã thử", "Hôm nay", "text-cat-solids"])
+      expect(card, text).not.toContain(text);
+  });
 });
