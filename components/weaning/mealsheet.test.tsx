@@ -433,6 +433,10 @@ describe("MealSheet opened with a food", () => {
     toggle("id chao");
     expect(sorted(seen.chooser?.selected)).toEqual(["id chao", "id thit_bo"]);
     expect(seen.sheet?.dirty).toBe(true);
+    // One food again, but not the one it opened with.
+    toggle("id thit_bo");
+    expect(seen.chooser?.selected).toEqual(["id chao"]);
+    expect(seen.sheet?.dirty).toBe(true);
   });
 
   it("D/C29: Lưu alone writes a meal with that food, new to the baby", () => {

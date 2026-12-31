@@ -59,10 +59,8 @@ vi.mock("./RoadTimeline", async (importOriginal) => {
 
 const CHECK = `d="${ICON_PATHS.check}"`;
 const ALERT = `d="${ICON_PATHS.alert}"`;
-const CHEVRON = [
-  `d="${ICON_PATHS.chevronUp}"`,
-  `d="${ICON_PATHS.chevronDown}"`,
-];
+const UP = `d="${ICON_PATHS.chevronUp}"`;
+const DOWN = `d="${ICON_PATHS.chevronDown}"`;
 const [MILK, SIX, NINE, TWELVE] = WEANING.stages;
 
 const babyBorn = (dob: string) => ({ id: "b1", name: "Bun", dob }) as Baby;
@@ -168,10 +166,19 @@ describe("RoadTimeline", () => {
     expect(stages[1]).toMatch(/^<li[^>]*aria-current="step"/);
     // A stage with nothing to open is not a button and has no arrow.
     expect(stages[0]).not.toContain("<button");
-    for (const arrow of CHEVRON) expect(stages[0]).not.toContain(arrow);
+    for (const arrow of [UP, DOWN]) expect(stages[0]).not.toContain(arrow);
     expect(stages[1]).toMatch(/<button type="button"[^>]*aria-expanded="true"/);
-    for (const stage of stages.slice(2))
+    expect(stages[1]).toContain(UP);
+    expect(stages[1]).not.toContain(DOWN);
+    for (const stage of stages.slice(2)) {
       expect(stage).toMatch(/<button type="button"[^>]*aria-expanded="false"/);
+      expect(stage).toContain(DOWN);
+      expect(stage).not.toContain(UP);
+    }
+    // The button names the list it opens.
+    const listId = /aria-controls="([^"]+)"/.exec(stages[1])?.[1];
+    expect(listId).toBeTruthy();
+    expect(stages[1]).toContain(`id="${listId}"`);
     expect(SIX.items).toHaveLength(4);
     expectPoints(html, SIX.items, CHECK, "text-good");
     expect(stages[1]).toContain("<ul");
@@ -266,6 +273,7 @@ describe("RoadScreen and Tuần này nên thử", () => {
       ">Chưa nên cho ăn</h2>",
       ">Tuần này nên thử</h2>",
       ">Thịt gà</span>",
+      ">Thịt, cá, trứng · Bun chưa thử</span>",
       ">Nguồn:",
     ]);
     seen.tips?.onPick("mi_nui");

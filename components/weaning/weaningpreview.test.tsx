@@ -70,9 +70,19 @@ describe("WeaningPreview", () => {
     expect(back.href).toBe("/suc-khoe");
     expect(back.inner).toContain("Lớn lên");
     expect(milestones.href).toBe("/phat-trien");
-    expectOrder(milestones.inner, [">Mốc phát triển<", ">Các mốc 6 tháng<"]);
+    expectOrder(milestones.inner, [
+      "bg-cat-diaper",
+      ICON_PATHS.star,
+      ">Mốc phát triển<",
+      ">Các mốc 6 tháng<",
+    ]);
     expect(road.href).toBe("/an-dam/lo-trinh");
-    expectOrder(road.inner, [">Lộ trình<", ">Xem trước giai đoạn 6–8 tháng<"]);
+    expectOrder(road.inner, [
+      "bg-cat-tummy",
+      ICON_PATHS.flag,
+      ">Lộ trình<",
+      ">Xem trước giai đoạn 6–8 tháng<",
+    ]);
 
     // Nothing here writes a meal or speaks of one.
     expect(html).not.toContain("Ghi bữa");

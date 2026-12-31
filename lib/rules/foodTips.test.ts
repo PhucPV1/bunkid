@@ -62,6 +62,20 @@ describe("foodTips", () => {
     expect(reasons(logs)[2]).toBe("Rau quả");
   });
 
+  it("D/C16: and by the copy its latest meal kept, whatever the order of the list", () => {
+    // The family corrected the food between two meals.
+    const earlier = mealOn(DAY, { items: [PACK], amount: "some" });
+    const later = mealOn(LATER, {
+      items: [{ ...PACK, groups: ["veg"] }],
+      amount: "some",
+    });
+    for (const logs of [
+      [earlier, later],
+      [later, earlier],
+    ])
+      expect(ids(logs)).toEqual(["thit_lon", "mi_nui", "chao"]);
+  });
+
   // The user's own rule of 2026-12-31 (plan D, Spec Deviations).
   it("D/C17: no food of an allergen group the baby reacted to is offered, by any of the three steps", () => {
     const eaten = [

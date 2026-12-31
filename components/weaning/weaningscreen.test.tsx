@@ -19,6 +19,7 @@ import {
   weekOfMeals,
 } from "@/lib/rules/testMeals";
 import type { Baby, FamilyMember, LogRow } from "@/lib/supabase/rows";
+import { ICON_PATHS } from "@/lib/ui/icons";
 import { MealList } from "./MealList";
 import { WeaningScreen } from "./WeaningScreen";
 
@@ -432,7 +433,12 @@ describe("WeaningScreen and the row Lộ trình", () => {
       const tappable = [...html.matchAll(/<(a|button)\b.*?<\/\1>/gs)];
       const last = tappable.at(-1)?.[0] ?? "";
       expect(last).toContain(href);
-      expectOrder(last, [">Lộ trình<", `>${detail}<`]);
+      expectOrder(last, [
+        "bg-cat-tummy",
+        ICON_PATHS.flag,
+        ">Lộ trình<",
+        `>${detail}<`,
+      ]);
     };
     const missing = {
       data: undefined,
