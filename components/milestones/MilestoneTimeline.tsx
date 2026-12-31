@@ -24,7 +24,15 @@ const NODE: Record<StepKind, string> = {
 
 export const timelineListId = (months: number) => `ms-${months}`;
 
-function Node({ kind, months }: { kind: StepKind; months: number }) {
+// The round node of a timeline, which the road of Ăn dặm draws too (spec
+// 2026-12-30 R77). label: what a node with no icon reads.
+export function TimelineNode({
+  kind,
+  label,
+}: {
+  kind: StepKind;
+  label: string | number;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -38,7 +46,7 @@ function Node({ kind, months }: { kind: StepKind; months: number }) {
       ) : kind === "past-missing" ? (
         "!"
       ) : (
-        months
+        label
       )}
     </span>
   );
@@ -73,7 +81,7 @@ export function MilestoneTimeline({
         return (
           <li key={group.months} className="flex gap-3">
             <div className="flex w-7 shrink-0 flex-col items-center">
-              <Node kind={kind} months={group.months} />
+              <TimelineNode kind={kind} label={group.months} />
               <span aria-hidden="true" className="w-0.5 flex-1 bg-ink/15" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2 pb-3.5">

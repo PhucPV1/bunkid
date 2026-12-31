@@ -28,6 +28,7 @@ const BACK_FOR = [
   ["components/install/InstallGuide.tsx", "/cai-app"],
   // Spec 2026-12-30 R70.
   ["components/weaning/WeaningScreen.tsx", "/an-dam"],
+  ["components/weaning/RoadScreen.tsx", "/an-dam/lo-trinh"],
 ];
 
 // Comments may still tell the history; nothing that is drawn may. Only

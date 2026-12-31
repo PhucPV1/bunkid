@@ -53,6 +53,14 @@ export const HEALTH_WEANING: NavItem = {
   art: "solids",
 };
 
+// Spec 2026-12-30 R75: the way from the page Ăn dặm to its page Lộ trình.
+export const WEANING_ROAD: NavItem = {
+  label: "Lộ trình",
+  href: "/an-dam/lo-trinh",
+  icon: "flag",
+  color: "cat-tummy",
+};
+
 // Spec 2026-12-24 R44–R47: the four tiles under the growth card, in order.
 export type GrowTileKey = "vaccine" | "milestones" | "memories" | "stats";
 export type GrowTileItem = {
@@ -198,6 +206,7 @@ const BACK_GROW: Back = { href: "/suc-khoe", label: "Lớn lên" };
 const BACK_CARE: Back = { href: "/tien-ich", label: "Chăm sóc" };
 const BACK_EPISODES: Back = { href: "/dot-om", label: "Đợt ốm" };
 const BACK_GROWTH: Back = { href: "/tang-truong", label: "Tăng trưởng" };
+const BACK_WEANING: Back = { href: "/an-dam", label: "Ăn dặm" };
 
 // R38: where a page goes back to when the address does not say where the
 // user came from. The last three pages keep the button they had.
@@ -212,6 +221,7 @@ const BACK_DEFAULT = {
   "/bong-be": BACK_CARE,
   "/dot-om/chi-tiet": BACK_EPISODES,
   "/an-dam": BACK_GROW,
+  "/an-dam/lo-trinh": BACK_WEANING,
   "/thong-ke": BACK_GROW,
   "/tang-truong/chieu-cao": BACK_GROWTH,
   "/cai-app": { href: "/", label: "Quay lại" },

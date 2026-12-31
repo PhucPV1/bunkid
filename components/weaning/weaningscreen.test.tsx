@@ -124,19 +124,25 @@ const loaded = (rows: LogRow[]) => ({
   fetchStatus: "idle",
 });
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
-const draw = () => {
+const draw = (dob = baby.dob) => {
   keptState.rewind();
   Object.assign(seen, { list: null, pill: null, error: null, sheets: null });
   return renderToStaticMarkup(
-    <WeaningScreen baby={baby} member={member} userId="u1" />,
+    <WeaningScreen baby={{ ...baby, dob }} member={member} userId="u1" />,
   ).replaceAll("<!-- -->", "");
 };
-// Every list the page drew, each with its rows.
+// Every list the page drew, each with its rows. The last one is always the
+// ways in at the end of the page (R75).
 const lists = (html: string) =>
   [...html.matchAll(/<ul.*?<\/ul>/gs)].map((match) => ({
     html: match[0],
     rows: match[0].split("<li").slice(1),
   }));
+// The page drew no list but the ways in.
+const expectNoMealList = (html: string) => {
+  expect(lists(html)).toHaveLength(1);
+  expect(lists(html)[0].html).toContain('href="/an-dam/lo-trinh"');
+};
 // Each mark is found after the one before it.
 const expectOrder = (html: string, marks: string[]) => {
   let from = 0;
@@ -268,7 +274,7 @@ describe("WeaningScreen and the meals of today", () => {
   it("C1/C10: lists today's meals, newest first, each a button with its time, its foods and what the bowl had", () => {
     state.logs = loaded(TWO_MEALS);
     const html = draw();
-    expect(lists(html)).toHaveLength(1);
+    expect(lists(html)).toHaveLength(2);
     const { rows } = lists(html)[0];
     expect(rows).toHaveLength(2);
     for (const row of rows)
@@ -310,7 +316,7 @@ describe("WeaningScreen and the meals of today", () => {
     state.logs = loaded([mealOn(YESTERDAY, FULL_BOWL)]);
     const html = draw();
     expect(seen.list).toBeNull();
-    expect(html).not.toContain("<ul");
+    expectNoMealList(html);
   });
 
   it("C1/C13: a meal this build cannot read is a row that says so, can be opened and is not judged", () => {
@@ -355,12 +361,12 @@ describe("WeaningScreen and the card Ăn dặm hôm nay", () => {
       "09:30",
     ]);
     expect(lists(eaten)[0].rows).toHaveLength(3);
-    expect(eaten).not.toContain("/an-dam");
+    expect(eaten).not.toContain('href="/an-dam"');
     state.logs = loaded([]);
     const empty = draw();
     expectOrder(empty, ["Ăn dặm hôm nay", "Chưa ghi bữa nào · nên 1–2 bữa"]);
-    expect(empty).not.toContain("<ul");
-    expect(empty).not.toContain("/an-dam");
+    expectNoMealList(empty);
+    expect(empty).not.toContain('href="/an-dam"');
   });
 
   it("C1/C33: without the list there is no card, so an unread day is not said to be empty", () => {
@@ -414,6 +420,41 @@ describe("WeaningScreen and the card 7 ngày qua", () => {
     expectOrder(html, [">7 ngày qua</h2>", "Chưa đủ dữ liệu 7 ngày."]);
     expect(html).not.toContain('aria-label="có"');
     expect(html).not.toContain('aria-label="không có"');
+  });
+});
+
+// Spec 2026-12-30 R75, R118 (T21): the way in at the end of the page.
+describe("WeaningScreen and the row Lộ trình", () => {
+  it("D/C13: the row is the last thing to tap, whatever became of the list of meals, and names the baby's stage", () => {
+    const expectRow = (html: string, detail: string) => {
+      const href = 'href="/an-dam/lo-trinh"';
+      expect(html.split(href)).toHaveLength(2);
+      const tappable = [...html.matchAll(/<(a|button)\b.*?<\/\1>/gs)];
+      const last = tappable.at(-1)?.[0] ?? "";
+      expect(last).toContain(href);
+      expectOrder(last, [">Lộ trình<", `>${detail}<`]);
+    };
+    const missing = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      fetchStatus: "fetching",
+    };
+    for (const logs of [
+      loaded([]),
+      missing,
+      { ...missing, fetchStatus: "paused" },
+      { ...missing, isPending: false, isError: true, fetchStatus: "idle" },
+    ]) {
+      state.logs = logs;
+      expectRow(draw(), "Đang ở giai đoạn 6–8 tháng");
+    }
+    state.logs = loaded(weekOfMeals(TODAY));
+    const week = draw();
+    expectRow(week, "Đang ở giai đoạn 6–8 tháng");
+    expectOrder(week, [">7 ngày qua</h2>", 'href="/an-dam/lo-trinh"']);
+    // 820 days old: past the last stage.
+    expectRow(draw("2024-10-01"), "Xem các giai đoạn");
   });
 });
 

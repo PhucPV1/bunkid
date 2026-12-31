@@ -315,6 +315,14 @@ describe("backFor", () => {
     expect(backFor("/an-dam", q("tu=lon-len"))).toEqual(GROW);
   });
 
+  // Spec 2026-12-30 R70.
+  it("D/C11: the page Lộ trình lights up Lớn lên and goes back to Ăn dặm, whatever the address says", () => {
+    const WEANING: Back = { href: "/an-dam", label: "Ăn dặm" };
+    expect(activeTab("/an-dam/lo-trinh")).toBe("health");
+    expect(backFor("/an-dam/lo-trinh")).toEqual(WEANING);
+    expect(backFor("/an-dam/lo-trinh", q("tu=hom-nay"))).toEqual(WEANING);
+  });
+
   // R39.
   it("each of the ten links names the place it came from", () => {
     expect(ROWS).toHaveLength(10);
@@ -390,6 +398,7 @@ describe("backFor", () => {
       "/nhac": "tools",
       "/bong-be": "tools",
       "/an-dam": "health",
+      "/an-dam/lo-trinh": "health",
       "/thong-ke": "health",
       "/tang-truong/chieu-cao": "health",
       "/cai-app": null,
@@ -398,6 +407,6 @@ describe("backFor", () => {
       expect(activeTab(page), page).toBe(tab[page]);
       expect(backFor(page, q(query))).toEqual(back);
     }
-    expect(Object.keys(tab)).toHaveLength(13);
+    expect(Object.keys(tab)).toHaveLength(14);
   });
 });
