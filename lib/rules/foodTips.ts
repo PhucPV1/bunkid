@@ -1,4 +1,5 @@
 import { type Food, foodGroupName, FOODS } from "@/lib/content/foods";
+import { profileAllergens, profileNamesFood } from "./allergyProfile";
 import type { LogLike } from "./describeLog";
 import { foodKey, mealDetails } from "./logDetails";
 import { mealGroups } from "./meal";
@@ -44,7 +45,13 @@ function leastTriedGroup(logs: readonly LogLike[]): FoodGroup {
 // The user's rule of 2026-12-31, stricter than R78: a food that caused a
 // reaction is never offered, nor is any food of an allergen group that has a
 // reaction. A baby who reacted to sesame seeds must not be offered sesame oil.
-export function foodTips(logs: readonly LogLike[]): FoodTip[] {
+// The user's second rule of that day: nor is any food of an allergen group the
+// baby's allergy profile names, or a food the profile names itself. profile:
+// its text (babies.allergies); left out, null or blank it changes nothing.
+export function foodTips(
+  logs: readonly LogLike[],
+  profile: string | null = null,
+): FoodTip[] {
   const tried = foodHistory(logs);
   const reacted = latestReactions(logs);
   const groups = new Map(
@@ -52,9 +59,18 @@ export function foodTips(logs: readonly LogLike[]): FoodTip[] {
   );
   const stateOf = ({ allergen }: Food) =>
     allergen === undefined ? null : groups.get(allergen);
+  const named = profileAllergens(profile);
+  const inProfile = ({ allergen, name }: Food) =>
+    (allergen !== undefined && named.includes(allergen)) ||
+    profileNamesFood(profile, name);
   const left = FOODS.foods.filter((food) => {
     const key = foodKey({ id: food.id });
-    return !tried.has(key) && !reacted.has(key) && stateOf(food) !== "reacted";
+    return (
+      !tried.has(key) &&
+      !reacted.has(key) &&
+      stateOf(food) !== "reacted" &&
+      !inProfile(food)
+    );
   });
 
   const tips: FoodTip[] = [];

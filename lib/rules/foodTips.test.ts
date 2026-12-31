@@ -30,7 +30,8 @@ const FIRST_THREE: FoodTip[] = [
   { id: "mi_nui", name: "Mì, nui", why: "allergen", reason: "Nhóm dễ dị ứng" },
   { id: "chao", name: "Cháo", why: "group", reason: "Tinh bột" },
 ];
-const ids = (logs: LogRow[]) => foodTips(logs).map((tip) => tip.id);
+const ids = (logs: LogRow[], profile?: string | null) =>
+  foodTips(logs, profile).map((tip) => tip.id);
 const reasons = (logs: LogRow[]) => foodTips(logs).map((tip) => tip.reason);
 
 // Spec 2026-12-30 R78, R129 (T23): the foods to try this week.
@@ -99,6 +100,20 @@ describe("foodTips", () => {
     const reacted = [...eaten, reaction("vung")];
     expect(ids(reacted)).toEqual(["gan", "mi_nui", "dau_o_liu"]);
     expect(reasons(reacted)[2]).toBe("Chất béo");
+  });
+
+  // The user's own rule of 2026-12-31 (plan E1, Spec Deviations).
+  it("E1/C27: no food the allergy profile names is offered, nor any of an allergen group it names; without text the tips are what they were", () => {
+    for (const [profile, tips] of [
+      ["Dị ứng đạm sữa bò, lúa mì", ["thit_lon", "ca", "chao"]],
+      ["thịt lợn, cháo", ["thit_bo", "mi_nui", "bot_gao"]],
+      ["hải sản, trứng, sữa, lạc, mì, đậu nành, mè, hạt", ["thit_lon", "chao"]],
+      ["Không có", ["thit_lon", "mi_nui", "chao"]],
+      ["  ", ["thit_lon", "mi_nui", "chao"]],
+      [null, ["thit_lon", "mi_nui", "chao"]],
+    ] as const)
+      expect(ids([], profile), String(profile)).toEqual(tips);
+    expect(ids(WEEK, "sữa, mì, cá")).toEqual(["thit_ga", "tom", "bot_gao"]);
   });
 
   it("D/C18: after a reaction to bread the next allergen group is offered, and a group none of whose foods was tried goes first", () => {

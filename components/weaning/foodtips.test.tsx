@@ -30,9 +30,12 @@ const NO_ALLERGEN = foodTips([
 ]);
 
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
-const draw = (tips: Parameters<typeof FoodTips>[0]["tips"]) =>
+const draw = (
+  tips: Parameters<typeof FoodTips>[0]["tips"],
+  profile: string | null = null,
+) =>
   renderToStaticMarkup(
-    <FoodTips tips={tips} babyName="Bun" onPick={() => {}} />,
+    <FoodTips tips={tips} babyName="Bun" profile={profile} onPick={() => {}} />,
   ).replaceAll("<!-- -->", "");
 const buttons = (html: string) =>
   [...html.matchAll(/<button type="button".*?<\/button>/gs)].map(
@@ -69,10 +72,30 @@ describe("FoodTips", () => {
     expect(html).not.toContain(WEANING.allergenNote);
   });
 
+  // The user's own rule of 2026-12-31 (plan E1, Spec Deviations): a word the
+  // app does not know is still read by whoever looks at the suggestions.
+  it("E1/C28: the text of the allergy profile is the last line, word for word; without text there is no such line", () => {
+    const html = draw(FIRST_THREE, "Dị ứng đạm sữa bò");
+    const line = "Hồ sơ dị ứng: Dị ứng đạm sữa bò";
+    const notes = [...html.matchAll(/<p class="([^"]*)">([^<]*)<\/p>/g)].map(
+      (match) => ({ text: match[2], classes: match[1].split(" ") }),
+    );
+    expect(notes.map((note) => note.text)).toEqual([
+      NEW_FOOD_NOTE,
+      WEANING.allergenNote,
+      line,
+    ]);
+    for (const name of ["font-semibold", "text-warn"])
+      expect(notes[2].classes).toContain(name);
+    expect(html.endsWith(`${line}</p></section>`)).toBe(true);
+    for (const profile of [null, "", "  "])
+      expect(draw(FIRST_THREE, profile)).not.toContain("Hồ sơ dị ứng");
+  });
+
   it("D/C24: a tap on a food hands its id over", () => {
     const onPick = vi.fn();
     const rows = findElements(
-      FoodTips({ tips: FIRST_THREE, babyName: "Bun", onPick }),
+      FoodTips({ tips: FIRST_THREE, babyName: "Bun", profile: null, onPick }),
       (element) => element.type === ListRow,
     );
     expect(rows).toHaveLength(3);

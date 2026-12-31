@@ -7,13 +7,19 @@ const NOTE = "px-1 text-[13px] leading-[18px] text-muted";
 // Spec 2026-12-30 R78: "Tuần này nên thử": the foods to try, each with why,
 // then the note on new foods and, when one of them is of a common allergen,
 // the note about those. onPick gets the id of the food. No hook.
+// Last, by the user's own rule of 2026-12-31, the baby's allergy profile word
+// for word: the suggestions leave out what they recognise in it, and whoever
+// looks at them reads the rest.
 export function FoodTips({
   tips,
   babyName,
+  profile,
   onPick,
 }: {
   tips: FoodTip[];
   babyName: string;
+  // babies.allergies: free text; null or blank when the family wrote nothing.
+  profile: string | null;
   onPick: (id: string) => void;
 }) {
   return (
@@ -34,6 +40,11 @@ export function FoodTips({
       <p className={NOTE}>{WEANING.newFoodNote}</p>
       {tips.some((tip) => tip.why === "allergen") && (
         <p className={NOTE}>{WEANING.allergenNote}</p>
+      )}
+      {profile?.trim() && (
+        <p className="px-1 text-[13px] leading-[18px] font-semibold text-warn">
+          {`Hồ sơ dị ứng: ${profile.trim()}`}
+        </p>
       )}
     </section>
   );

@@ -63,15 +63,16 @@ const UP = `d="${ICON_PATHS.chevronUp}"`;
 const DOWN = `d="${ICON_PATHS.chevronDown}"`;
 const [MILK, SIX, NINE, TWELVE] = WEANING.stages;
 
-const babyBorn = (dob: string) => ({ id: "b1", name: "Bun", dob }) as Baby;
+const babyBorn = (dob: string, allergies: string | null = null) =>
+  ({ id: "b1", name: "Bun", dob, allergies }) as Baby;
 // React writes "<!-- -->" between the pieces of a text; it is dropped.
 const markup = (node: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(node).replaceAll("<!-- -->", "");
-const draw = (dob: string, open = false) => {
+const draw = (dob: string, open = false, allergies?: string) => {
   keptState.rewind();
   Object.assign(seen, { timeline: null, tips: null });
   state.asked = [];
-  return markup(<RoadScreen baby={babyBorn(dob)} open={open} />);
+  return markup(<RoadScreen baby={babyBorn(dob, allergies)} open={open} />);
 };
 // The timeline alone at that age, cut into its stages; the lines of an open
 // stage stay inside it.
@@ -280,6 +281,18 @@ describe("RoadScreen and Tuần này nên thử", () => {
     expect(openInstant.mock.calls).toEqual([
       ["solids", { chosen: "id mi_nui" }],
     ]);
+  });
+
+  // The user's own rule of 2026-12-31 (plan E1, Spec Deviations).
+  it("E1/C29: the suggestions read the baby's allergy profile, and it is printed under them", () => {
+    state.logs = { data: [] };
+    const names = () => seen.tips?.tips.map((tip) => tip.name);
+    const html = draw("2026-06-01", true, "lúa mì");
+    expect(names()).toEqual(["Thịt lợn", "Cá", "Cháo"]);
+    expect(html).toContain(">Hồ sơ dị ứng: lúa mì</p>");
+    const without = draw("2026-06-01", true);
+    expect(names()).toEqual(["Thịt lợn", "Mì, nui", "Cháo"]);
+    expect(without).not.toContain("Hồ sơ dị ứng");
   });
 
   it("D/C26: no suggestion while the list is not loaded, once every food was tried, or in the reading phase whatever the device kept", () => {

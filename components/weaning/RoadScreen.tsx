@@ -30,8 +30,8 @@ export function RoadScreen({ baby, open }: { baby: Baby; open: boolean }) {
   // copy the device kept. Worked out once for each list: it may hold a few
   // thousand logs.
   const tips = useMemo(
-    () => (open && meals ? foodTips(meals) : []),
-    [open, meals],
+    () => (open && meals ? foodTips(meals, baby.allergies) : []),
+    [open, meals, baby.allergies],
   );
   return (
     <main className="mx-auto flex max-w-md flex-col gap-[22px] px-4 pt-2">
@@ -55,6 +55,7 @@ export function RoadScreen({ baby, open }: { baby: Baby; open: boolean }) {
         <FoodTips
           tips={tips}
           babyName={baby.name}
+          profile={baby.allergies}
           onPick={(id) => openInstant("solids", { chosen: foodKey({ id }) })}
         />
       )}
