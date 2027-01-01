@@ -8,7 +8,7 @@ export function Call115Button({ label }: { label: string }) {
   return (
     <a
       href="tel:115"
-      className="flex min-h-16 items-center justify-center gap-2 rounded-full bg-danger-solid px-5 text-lg font-semibold text-on-danger transition-transform duration-[120ms] active:scale-[0.97]"
+      className="flex min-h-16 items-center justify-center gap-2 rounded-full bg-danger-solid px-5 text-lg font-semibold text-on-danger transition-transform duration-[120ms] active:transform-[scale(0.97)]"
     >
       <Icon name="phone" size={22} />
       <span>{label}</span>

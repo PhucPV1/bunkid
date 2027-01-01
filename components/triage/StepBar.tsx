@@ -6,7 +6,8 @@ import { cx } from "@/lib/ui/cx";
 const bar = (shape: string) =>
   `glass-strong fixed inset-x-4 bottom-[max(calc(env(safe-area-inset-bottom)+10px),26px)] z-10 mx-auto flex max-w-md items-center ${shape} shadow-[0_10px_30px_rgb(0_0_0/0.15)] in-data-[theme=dark]:shadow-[0_10px_30px_rgb(0_0_0/0.25)] in-data-[theme=night]:shadow-none print:hidden`;
 
-const PRESS = "transition-transform duration-[120ms] active:scale-[0.97]";
+const PRESS =
+  "transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 
 // Spec 2026-12-24 (lần 2) R56: the bar of a step, in the tab bar's place. The
 // round 115 button and the main button; under them, on every step but the

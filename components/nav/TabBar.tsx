@@ -134,7 +134,7 @@ export function TabBarView({
           aria-label={plusOpen ? "Đóng" : "Ghi lại"}
           aria-expanded={plusOpen}
           className={cx(
-            "flex size-[62px] shrink-0 items-center justify-center rounded-full shadow-[0_10px_26px_rgb(0_0_0/0.2)] transition-transform duration-[120ms] active:scale-[0.97] in-data-[theme=night]:shadow-none",
+            "flex size-[62px] shrink-0 items-center justify-center rounded-full shadow-[0_10px_26px_rgb(0_0_0/0.2)] transition-transform duration-[120ms] active:transform-[scale(0.97)] in-data-[theme=night]:shadow-none",
             plusOpen ? "bg-ink text-bg" : "bg-accent text-on-accent",
           )}
         >

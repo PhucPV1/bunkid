@@ -61,7 +61,7 @@ export function TriageResult({
             <button
               type="button"
               onClick={onAnswerRest}
-              className="min-h-11 rounded-full border border-current px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97]"
+              className="min-h-11 rounded-full border border-current px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:transform-[scale(0.97)]"
             >
               Trả lời nốt
             </button>

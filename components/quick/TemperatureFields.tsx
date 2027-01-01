@@ -10,7 +10,7 @@ import { cx } from "@/lib/ui/cx";
 import { NumberStepper } from "./NumberStepper";
 
 const PRESET =
-  "min-h-11 rounded-full text-[15px] font-semibold tabular-nums transition-transform duration-[120ms] active:scale-[0.97]";
+  "min-h-11 rounded-full text-[15px] font-semibold tabular-nums transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 
 export function TemperatureFields({
   values,

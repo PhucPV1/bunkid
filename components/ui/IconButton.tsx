@@ -36,7 +36,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-full transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center rounded-full transition-transform duration-[120ms] active:transform-[scale(0.97)] disabled:opacity-50",
         large ? "size-16" : small ? "size-9" : "size-11",
         VARIANT[variant],
         className,

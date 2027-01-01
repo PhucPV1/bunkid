@@ -1,7 +1,7 @@
 type Step = { text: string; label: string; onPress: () => void };
 
 const STEP_BUTTON =
-  "flex size-14 shrink-0 items-center justify-center rounded-full bg-muted/15 text-[17px] font-semibold text-ink tabular-nums transition-transform duration-[120ms] active:scale-[0.97]";
+  "flex size-14 shrink-0 items-center justify-center rounded-full bg-muted/15 text-[17px] font-semibold text-ink tabular-nums transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 
 // Spec §8.2: a 34/700 number field between a minus and a plus button.
 export function NumberStepper({

@@ -29,7 +29,7 @@ export function buttonClass({
   block?: boolean;
 } = {}): string {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-transform duration-[120ms] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-transform duration-[120ms] active:transform-[scale(0.97)] disabled:cursor-not-allowed disabled:opacity-50",
     VARIANT[variant],
     SIZE[size],
     block && "w-full",

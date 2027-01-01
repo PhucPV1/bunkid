@@ -13,7 +13,7 @@ const sameName = (a: string, b: string) =>
 // The picked chip drops `glass`: its background shorthand would fight bg-accent.
 // The transparent 1 px border keeps it the same size as the unpicked glass chips.
 const PICKED_CHIP =
-  "min-h-11 rounded-full border border-transparent bg-accent text-on-accent px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97]";
+  "min-h-11 rounded-full border border-transparent bg-accent text-on-accent px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 
 function ChipGroup({
   title,

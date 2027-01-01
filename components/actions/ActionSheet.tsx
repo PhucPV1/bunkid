@@ -63,7 +63,7 @@ export function QuickActionGrid({
           suggested ? `${label}, ${NEXT_SIDE_LABEL.toLowerCase()}` : label
         }
         onClick={() => onPick(action)}
-        className="flex flex-col items-center gap-1.5 transition-transform duration-[120ms] active:scale-[0.97]"
+        className="flex flex-col items-center gap-1.5 transition-transform duration-[120ms] active:transform-[scale(0.97)]"
       >
         <span
           className={cx(
@@ -99,7 +99,7 @@ export function QuickActionGrid({
         key={action.key}
         type="button"
         onClick={() => onPick(action)}
-        className="flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-[20px] border border-edge bg-glass-solid/75 px-1 text-ink transition-transform duration-[120ms] active:scale-[0.97]"
+        className="flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-[20px] border border-edge bg-glass-solid/75 px-1 text-ink transition-transform duration-[120ms] active:transform-[scale(0.97)]"
       >
         <span
           className={cx(

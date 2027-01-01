@@ -21,7 +21,7 @@ export function GoogleButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       style={VARS}
-      className="flex min-h-[50px] w-full items-center justify-center gap-3 rounded-full border border-(--gb-border) bg-(--gb-bg) px-5 text-base font-semibold text-(--gb-text) transition-transform duration-[120ms] active:scale-[0.97] in-data-[theme=dark]:border-(--gb-border-dark) in-data-[theme=dark]:bg-(--gb-bg-dark) in-data-[theme=dark]:text-(--gb-text-dark) in-data-[theme=night]:border-edge in-data-[theme=night]:bg-glass in-data-[theme=night]:text-ink in-data-[theme=night]:backdrop-blur-[24px]"
+      className="flex min-h-[50px] w-full items-center justify-center gap-3 rounded-full border border-(--gb-border) bg-(--gb-bg) px-5 text-base font-semibold text-(--gb-text) transition-transform duration-[120ms] active:transform-[scale(0.97)] in-data-[theme=dark]:border-(--gb-border-dark) in-data-[theme=dark]:bg-(--gb-bg-dark) in-data-[theme=dark]:text-(--gb-text-dark) in-data-[theme=night]:border-edge in-data-[theme=night]:bg-glass in-data-[theme=night]:text-ink in-data-[theme=night]:backdrop-blur-[24px]"
     >
       {/* The colour variables sit in the button's inline style, which beats any class
           on the button itself, so the night override is set one level down. */}

@@ -19,7 +19,7 @@ const WITH_SOLIDS: typeof INSTANTS = [
 ];
 
 const BUTTON =
-  "flex flex-col items-center gap-1 transition-transform duration-[120ms] active:scale-[0.97]";
+  "flex flex-col items-center gap-1 transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 // Spec 2026-12-24 R10: 58 px tiles with 20 px corners.
 const TILE = "flex size-[58px] items-center justify-center rounded-[20px]";
 // Spec 2026-12-30 R30: six to a row are 52 px tiles with 18 px corners. Each

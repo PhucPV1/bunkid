@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import type { HomeAlert } from "@/lib/rules/alerts";
 
 const PILL =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97]";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:transform-[scale(0.97)]";
 
 // Spec 2026-11-26 §5.5 and §7.2: the invite to start an illness episode, on
 // the fever banner whose key is `alertKey` (inviteAlert).

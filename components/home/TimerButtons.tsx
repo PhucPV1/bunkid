@@ -67,7 +67,7 @@ export function TimerButtons({
                 suggested ? `${label}, ${NEXT_SIDE_LABEL.toLowerCase()}` : label
               }
               onClick={() => onTimer(action.button)}
-              className="flex flex-col items-center gap-1 transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50"
+              className="flex flex-col items-center gap-1 transition-transform duration-[120ms] active:transform-[scale(0.97)] disabled:opacity-50"
             >
               <span
                 className={cx(

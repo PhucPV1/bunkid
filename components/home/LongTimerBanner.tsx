@@ -29,7 +29,7 @@ export function LongTimerBanner({
         type="button"
         disabled={busy}
         onClick={onForgot}
-        className="min-h-11 shrink-0 rounded-full border border-warn px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:scale-[0.97] disabled:opacity-50"
+        className="min-h-11 shrink-0 rounded-full border border-warn px-4 text-[15px] font-semibold transition-transform duration-[120ms] active:transform-[scale(0.97)] disabled:opacity-50"
       >
         Quên dừng?
       </button>

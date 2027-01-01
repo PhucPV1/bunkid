@@ -11,7 +11,7 @@ export function LateButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={() => onClick()}
-      className="glass inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-accent-text transition-transform duration-[120ms] active:scale-[0.97]"
+      className="glass inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-accent-text transition-transform duration-[120ms] active:transform-[scale(0.97)]"
     >
       <Icon name="clock" size={16} strokeWidth={2.2} />
       {LATE_BUTTON_LABEL}

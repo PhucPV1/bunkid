@@ -60,7 +60,7 @@ function Article({ article }: { article: ConditionArticle }) {
         <Icon
           name="chevronRight"
           size={16}
-          className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-90"
+          className="shrink-0 text-muted transition-transform duration-200 group-open:transform-[rotate(90deg)]"
         />
       </summary>
       <div className="flex flex-col gap-3 px-4 pb-4 text-base text-ink">
